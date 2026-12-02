@@ -1,0 +1,141 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    outputs:
+      notes: ${{ steps.extract.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Extract the section of the tag
+        id: extract
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          notes="$(awk -v v="$version" '
+            /^## \[/ {
+              if (on) exit
+              if (index($0, "## [" v "]") == 1) { on = 1; next }
+            }
+            on && /^\[[^]]+\]: / { exit }
+            on { print }
+          ' CHANGELOG.md | sed -e '/./,$!d')"
+          if [ -z "$(printf '%s' "$notes" | tr -d '[:space:]')" ]; then
+            echo "::error file=CHANGELOG.md::CHANGELOG.md has no section, or an empty section, for version $version. Add '## [$version] - <date>' and push the tag again."
+            exit 1
+          fi
+          delimiter="EOF_$(openssl rand -hex 8)"
+          {
+            echo "notes<<$delimiter"
+            echo "$notes"
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: changelog
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: [changelog, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+          cache: true
+      - name: Build and pack
+        env:
+          TAG: ${{ github.ref_name }}
+          NOTES: ${{ needs.changelog.outputs.notes }}
+          CGO_ENABLED: "0"
+        run: |
+          version="${TAG#v}"
+          mkdir -p dist
+          printf '%s\n' "$NOTES" > dist/notes.md
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            name="g9t_${version}_${os}_${arch}"
+            mkdir -p "dist/$name"
+            GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X github.com/zeylos/g9t/cmd.version=${TAG}" \
+              -o "dist/$name/g9t" .
+            cp LICENSE README.md THIRD_PARTY_LICENSES.md CHANGELOG.md "dist/$name/"
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+            rm -r "dist/$name"
+          done
+          (cd dist && sha256sum ./*.tar.gz | sed 's#\./##' > checksums.txt)
+          cat dist/checksums.txt
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          flags=()
+          case "$TAG" in
+            *-*) flags+=(--prerelease) ;;
+          esac
+          gh release create "$TAG" \
+            --title "$TAG" \
+            --notes-file dist/notes.md \
+            --verify-tag \
+            "${flags[@]}" \
+            dist/*.tar.gz dist/checksums.txt
+
+  image:
+    needs: [changelog, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compute the tags
+        id: tags
+        env:
+          TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          version="${TAG#v}"
+          image="ghcr.io/${REPOSITORY,,}"
+          {
+            echo "version=$version"
+            echo "tags<<EOF"
+            echo "$image:$version"
+            case "$TAG" in
+              *-*) ;;
+              *) echo "$image:latest" ;;
+            esac
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      # QEMU runs the apk step of the arm64 stage. The Go build uses no emulation.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            VERSION=${{ github.ref_name }}
+            REVISION=${{ github.sha }}

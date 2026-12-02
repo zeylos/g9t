@@ -1,0 +1,9 @@
+.git
+.github
+.claude
+dist
+g9t
+*.md
+!README.md
+!CHANGELOG.md
+!THIRD_PARTY_LICENSES.md
