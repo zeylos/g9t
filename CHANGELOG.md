@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to this project go in this file.
+
+The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-02
+
+### Added
+
+- Status view with the tabs of the unstaged and the staged changes, and a file tree.
+- Diff view with syntax colours and a stronger background for the changed parts of a line.
+- Staging, unstaging and discarding of a hunk or of selected lines.
+- Commit box, with amend, and reset authors and reword of commits.
+- Tables of branches, tags, commits, stash entries and remotes, with a preview of the files.
+- Fetch, push, force push with a lease, pull, branch switch and rebase onto a branch.
+- Interactive rebase from the commit table.
+- Delete of branches, tags, stash entries and remotes, after a confirmation.
+- Review of pull requests with `gh` and of merge requests with `glab` (`:pr` and `:mr`).
+- Review threads of the forge, shown as cards in the diff view.
+- Submit of a review to GitHub or GitLab: comment, approve or request changes.
+- Local review comments on diff lines, a draft file, and a prompt for a coding agent.
+- Yank menu to copy references, paths, patches and prompts, and selection with the mouse.
+- Themes `github` and `opencode`, each with a dark and a light variant, and a theme picker.
+- Commands `:cd` and a directory picker to move to another repository.
+- Raw git window with `!` and `!!`, with variables such as `HASH`, `REF` and `FILE`.
+- Search and filter, a views table, a help view and a refresh when files change.
+- Configuration file `config.toml` for refresh, file tree, diff, theme and copy options.
+
+[Unreleased]: https://github.com/zeylos/g9t/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/zeylos/g9t/releases/tag/v0.1.0

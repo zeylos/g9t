@@ -1,0 +1,486 @@
+# Keys of g9t
+
+The help view of the program is the source of truth. Press `?` in a view to see its keys.
+This page copies the help view of each screen.
+The help view names each part of a view in its headings: diff body, comment card, file tree, table, text view.
+Each view also has the global keys, the motion keys, and the keys of the input states. See the end of this page.
+
+## Legend
+
+The legend shows the keys of the current view in at most 5 columns of 4 rows. The help view lists each key.
+
+| Column | Content |
+|---|---|
+| 1 | Interface: `<:>` prompt, `<!>` git, `<Tab>` pane, `<?>` help. `<Tab>` shows only when the file tree can take the focus (the view has its own file tree, the tree shows and the terminal has 60 columns or more; the help view over a diff shows no `<Tab>`). Else its row (row 3) is empty and `<?>` keeps row 4. |
+| 2 | Read actions: open, move between hunks or files, fold (`z`, toggle context), show, commits, mark base, yank, and `t` in the review table. |
+| 3 | Search actions: filter or search, next and previous match, `t` (toggle tree). |
+| 4 | The extra actions of the view: comment, next and previous comment, reword, submit, or the actions of a comment card. In the commit table it holds `r` (`reword`), `R` (`reset authors`) and `<C-r>` (`rebase -i`) in rows 1 to 3. In the branch table it holds `p` (`pull`), `s` (`switch`), `<C-r>` (`rebase`) and `<C-x>` (`delete`) in rows 1 to 4. In the tag table it holds `<C-x>` (`delete`) in row 4. In the stash table it holds `<C-x>` (`drop`) in row 4. In the remotes table it holds `f` (`fetch`) in row 1 and `<C-x>` (`remove`) in row 4. |
+| 5 | The git write actions of the view: commit, push, fetch, and stage or unstage where they work. In the unstaged view and in the staged view it also shows the key of the other view (`<2> staged` or `<1> unstaged`), which is not a write action. This is column 5 in the diff view and column 4 in the branch table, the commit table, the tag table, the stash table and the remotes table. |
+
+| View | Column 2 | Column 3 | Column 4 | Column 5 |
+|---|---|---|---|---|
+| Diff body, unstaged view or staged view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `S` | `C` `P`, then `2` `s` (unstaged view) or `1` `u` (staged view) |
+| Diff body, a different diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `S` | empty, `P`, `f` |
+| Diff body, cursor on a comment card, unstaged view or staged view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `S` | `C` `P`, then `2` (unstaged view) or `1` (staged view) |
+| Diff body, cursor on a comment card, a different diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `S` | empty, `P`, `f` |
+| Diff, file tree, unstaged view or staged view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `S` (row 4) | `C` `P`, then `2` `s` (unstaged view) or `1` `u` (staged view) |
+| Diff, file tree, a different diff view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `S` (row 4) | empty, `P`, `f` |
+| Branch table | `<CR>` `c` `b` `y` | `/` `t` | `p` `s` `<C-r>` `<C-x>` | none |
+| Commit table | `<CR>` `s` `b` `y` | `/` `t` | `r` `R` `<C-r>` | none |
+| Tag table | `<CR>` `s` `b` `y` | `/` `t` | `<C-x>` (row 4) | none |
+| Stash table | `<CR>`, empty, `b`, `y` | `/` `t` | `<C-x>` (row 4) | none |
+| Remotes table | `<CR>` (row 1), `y` (row 4) | `/` | `f` (row 1), `<C-x>` (row 4) | none |
+| Review table | `<CR>` `s` `y` `t` | `/` | `e` `r` `S` `<C-x>` | none |
+| Pull request table | `<CR>` `c` `s` `y` | `/` | none | none |
+| Views table | `<CR>` | `/` | none | none |
+| Text view | `y` (row 4) | `/` `n` `N` | none | none |
+
+`s` shows as `show` in the commit table, the tag table and the review table. `<C-x>` shows as `delete` in the branch table and the tag table, as `drop` in the stash table, and as `remove` in the remotes table. `p`, `s`, `<C-r>` and `<C-x>` show only when the table body has the focus. In the commit table, `r`, `R` and `<C-r>` show only when the table body has the focus. When the file tree has the focus, these hints go away and the keys do nothing. `f` shows as `fetch` in the remotes table. The remotes table has no `t` hint, because it has no file tree. The legend uses short texts: `pane`, `tree`, `context`, `prev hunk`, `prev file`, `prev match`, `prev comment`. The help view keeps the full texts.
+
+A key keeps its row when the focus moves to the file tree, except `J` and `K` in the diff view: they move one row down, under `<CR>`. The keys `/`, `t`, `S`, `y`, `C`, `P`, `f`, `1`, `2`, `s` and `u` keep their row. A row stays empty when its key does not work in the tree: with the tree in focus, a table shows `<CR>` on row 1 and `y` on row 4, and the review table shows `<CR>`, an empty row, `y` and `t`. A column with no key does not draw. An empty column takes no width, and the next column draws in its place. No view has an empty column before a column with hints.
+
+When the width is too small, the value of the context block gives way first, down to 10 cells. Then the legend drops the columns from the right. The diff view with body focus shows its 5 columns from a width of 99 cells in the unstaged view, 101 cells in the staged view, and with the cursor on a comment card 96 cells in the unstaged view and 98 cells in the staged view. A menu replaces the hints while it is open.
+
+## Diff view
+
+The body has focus.
+
+| Key | Action name | Action |
+|---|---|---|
+| `J` | `next-hunk` | Next hunk |
+| `K` | `previous-hunk` | Previous hunk |
+| `/` | `search` | Search |
+| `n` | `next-match` | Next match |
+| `N` | `previous-match` | Previous match |
+| `z` | `toggle-context` | Toggle between the full file and the hunks |
+| `w` | `toggle-wrap` | Wrap the long lines, or cut them with `…` |
+| `c` | `comment` | Write a comment |
+| `]` | `next-comment` | Next comment card, in the next file with a comment when the file has no more |
+| `[` | `previous-comment` | Previous comment card, in the previous file with a comment when the file has no more |
+| `S` | `submit` | Open the submit menu |
+| `s` | `stage` | Stage the hunk under the cursor, or the selected lines. Then the cursor goes to the next hunk, as with `J`. For a `V` selection, see below |
+| `u` | `unstage` | Unstage the hunk under the cursor, or the selected lines |
+| `<C-x>` | `discard` | Discard the hunk under the cursor, or the selected lines, after a confirmation |
+| `<Left>`, `H` | `scroll-left` | Move the body 8 cells to the left (wrap off only) |
+| `<Right>`, `L` | `scroll-right` | Move the body 8 cells to the right (wrap off only) |
+| `0` | `scroll-start` | Move the body back to the start (wrap off only) |
+
+After `s` stages a hunk, the cursor goes to the next hunk, as with `J`. At the last hunk of a file, it goes to the first hunk of the next file. If no next file exists, the cursor stays.
+
+After `s` stages selected lines, the cursor goes to the first changed line that remains in the hunk after the selection, or else before it. If no changed line remains, the cursor goes to the next hunk. `s` in the file tree does not use this rule.
+
+`s` and `<C-x>` work in the view of the unstaged changes (`:diff`). `u` works in the view of the staged changes (`:diff HEAD INDEX`). In each other view, and on a comment card, they show a warning. `1` and `2` are global keys, but they change the view only in these two views. In each other view, they show the warning `<1> and <2> work in the views of the unstaged and the staged changes (:diff)`.
+
+A body with no lines (a binary file, a rename, a mode change) acts on the whole file, and so does `s` on a file with a merge conflict. The hunk under the cursor is the hunk whose changed lines or three context lines hold the cursor line, in the full file view and in the hunk view.
+
+When the lines have no patch (a large new file), `g9t` shows `No patch for these lines: <cause>`. When the file changed after you saw it, `g9t` shows `The file changed. Try again.`
+
+Cursor on a comment card:
+
+| Key | Action name | Action |
+|---|---|---|
+| `e` | `edit-comment` | Edit |
+| `r` | `resolve-comment` | Resolve |
+| `<C-x>` | `delete-comment` | Delete |
+
+Cursor on a thread card (a thread of the forge, in a pull request diff). A thread is read only:
+
+| Key | Action |
+|---|---|
+| `e`, `r`, `<C-x>` | Show the warning `This thread is on the forge. g9t does not change it.` |
+| `c` | Write a new draft comment on the lines of the thread. There is no reply. |
+| `yt`, `yf` | Copy the thread with the author of each comment, copy the file path |
+| `]`, `[` | Thread cards are in the jump order, with the comment cards |
+
+File tree of the diff view:
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `filter` | Filter |
+| `<CR>`, `l`, `o` | `open` | Open |
+| `h` | `collapse-or-parent` | Close or parent |
+| `za` | `toggle-directory` | Toggle directory |
+| `J` | `next-file` | Next file |
+| `K` | `previous-file` | Previous file |
+| `S` | `submit` | Open the submit menu |
+| `s` | `stage` | Stage the file or the directory |
+| `u` | `unstage` | Unstage the file or the directory |
+| `<C-x>` | `discard` | Discard the changes of the file or the directory, after a confirmation |
+
+The keys act on the rows that `V` selects. A directory acts on the files that the view lists under it. A discard of a directory also deletes the untracked files in it. In the file tree of a table, the keys show a warning.
+
+The title row of the file tree shows the two views as tabs in the unstaged view and in the staged view: `Unstaged - 1   Staged - 2`. The active tab has the style of the title and the other tab is dim. With 16 colours or `NO_COLOR`, the active tab has brackets: `[Unstaged - 1]  Staged - 2`, or ` Unstaged - 1  [Staged - 2]` when the staged tab is active. The tabs need 26 cells, or 27 cells with no painted colours when the staged tab is active.
+
+Yank menu (`y`) of each focus:
+
+- Diff body: `yy` text, `yr` reference, `yp` patch, `yf` file path.
+- Comment card: `yt` comment as prompt, `yf` file path.
+- Thread card: `yt` thread as text, `yf` file path.
+- File tree: `yy` path, `yf` file path, `yp` patch.
+- In a pull request view with a sent review that has a URL, each of these menus has `yu`: the URL of the last sent review of this pull request. The URL stays for the session.
+
+Submit menu (`S`): `Sa` copy the draft comments for an agent. In a pull request view: `Sc` send as a comment, `Sp` send and approve, `Sx` send and request changes. `Sa` marks the comments as `sent`: copy with `yt` first to send them to the forge later.
+
+## Branches
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `filter` | Filter |
+| `<CR>`, `l` | `open` | Open |
+| `<Left>`, `H` | `scroll-left` | Move the table to the left (see "Move to the left and to the right") |
+| `<Right>`, `L` | `scroll-right` | Move the table to the right (see "Move to the left and to the right") |
+| `0` | `scroll-start` | Move the table back to the start |
+| `b` | `mark-base` | Mark base |
+| `c` | `show-commits` | Commits |
+| `p` | `pull` | Run `git pull` on the current branch. The cursor row does not matter. g9t warns when HEAD is detached, when a rebase, a merge or a similar operation runs, or when the branch has no upstream |
+| `s` | `switch-branch` | Switch to the branch under the cursor. On a remote branch, git creates a local tracking branch when none exists. g9t warns when the branch is already the current branch |
+| `<C-r>` | `rebase` | Rebase the current branch onto the branch under the cursor, after a confirmation. When the rebase stops, the output view shows the output of git and the rebase stays in place. g9t warns when the row is the current branch |
+| `<C-x>` | `delete-branch` | Delete the local branch under the cursor or of the `V` selection, after a confirmation. On a remote branch: delete the branch on the remote |
+
+`<CR>` on a branch opens the diff view of the changes in that branch: `base` is the current branch and `compare` is the branch. After `b` on a row, `<CR>` uses the mark as `base`. This works also on the current branch (`compare` is the branch), on `Staged changes` (`compare` is the index) and on `Unstaged changes` (`compare` is the working tree).
+
+`<C-x>` works while the table body has the focus. It asks for a confirmation, and the focus starts on `Cancel`. `Unstaged changes` and `Staged changes` are not branches: `<C-x>` shows a warning. `g9t` does not delete the current branch, a branch that a worktree uses, or the default branch of a remote. The README has the rules of the delete.
+
+Yank menu of the table: `yy` branch name, `yh` full hash.
+
+Yank menu of the file tree: `yy` path, `yf` file path.
+
+## Tags
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `filter` | Filter |
+| `<CR>`, `l` | `open` | Open |
+| `<Left>`, `H` | `scroll-left` | Move the table to the left (see "Move to the left and to the right") |
+| `<Right>`, `L` | `scroll-right` | Move the table to the right (see "Move to the left and to the right") |
+| `0` | `scroll-start` | Move the table back to the start |
+| `b` | `mark-base` | Mark base |
+| `c` | `show-commits` | Commits |
+| `s` | `show-message` | Message |
+| `<C-x>` | `delete-tag` | Delete the local tag under the cursor or of the `V` selection, after a confirmation |
+
+`<C-x>` works while the table body has the focus. It asks for a confirmation, and the focus starts on `Cancel`. It deletes the local tag only. `g9t` never deletes a tag on a remote.
+
+Yank menu of the table: `yy` tag name, `yh` full hash.
+
+Yank menu of the file tree: `yy` path, `yf` file path.
+
+## Commits
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `filter` | Filter |
+| `<CR>`, `l` | `open` | Open |
+| `<Left>`, `H` | `scroll-left` | Move the table to the left (see "Move to the left and to the right") |
+| `<Right>`, `L` | `scroll-right` | Move the table to the right (see "Move to the left and to the right") |
+| `0` | `scroll-start` | Move the table back to the start |
+| `b` | `mark-base` | Mark base |
+| `s` | `show-message` | Message |
+| `r` | `reword` | Reword the commit under the cursor |
+| `R` | `reset-authors` | Reset the authors of the commit under the cursor or of the `V` selection |
+| `<C-r>` | `rebase-interactive` | Start an interactive rebase with the terminal and your editor. The commit under the cursor, or the oldest commit of the `V` selection, is the oldest commit in the todo list |
+
+`R`, `r` and `<C-r>` work only in the commit table of the current branch (`:commits`). In another table they show a warning.
+
+`<C-r>` runs `git rebase -i <first parent of the commit>`, or `git rebase -i --root` for a root commit. The README has the rules.
+
+In the commit table of the current branch, a commit that the upstream has shows its hash in green. A commit that is not on the upstream shows its hash in the usual hash colour (orange or yellow, as the theme has it; red in a terminal with 16 colours and a light background). With no upstream, each hash has the usual colour. In each other commit table, each hash has the usual colour. A terminal with no colour shows no difference. The help view of the commit table of `HEAD` (the tables where `R`, `r` and `<C-r>` work) has a section `Colours of the commit table` with the rows `green hash` (`on the upstream`) and `other hash` (`not on the upstream, or no upstream`). This section shows also with a detached `HEAD` or with no upstream, where each hash has the usual colour. The help view of each other commit table has no such section.
+
+Yank menu of the table: `yy` short hash, `yh` full hash, `ys` subject, `ym` message, `yp` patch.
+
+Yank menu of the file tree: `yy` path, `yf` file path.
+
+## Stash
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `filter` | Filter |
+| `<CR>`, `l` | `open` | Open |
+| `<Left>`, `H` | `scroll-left` | Move the table to the left (see "Move to the left and to the right") |
+| `<Right>`, `L` | `scroll-right` | Move the table to the right (see "Move to the left and to the right") |
+| `0` | `scroll-start` | Move the table back to the start |
+| `b` | `mark-base` | Mark base |
+| `<C-x>` | `drop-stash` | Drop the stash entry under the cursor or of the `V` selection, after a confirmation |
+
+`<C-x>` works while the table body has the focus. It asks for a confirmation, and the focus starts on `Cancel`. The confirmation lists each entry with its name, its short hash and its message. A drop of the entries of a selection runs from the highest index to the lowest.
+
+Yank menu of the table: `yy` stash name.
+
+Yank menu of the file tree: `yy` path, `yf` file path.
+
+## Remotes
+
+The table of `:remotes`. The help view of this table has one row for `<CR>` and `l`, and a row for `f` (`fetch`). In the help view over the table, `f` is the plain `git fetch`. It has no file tree and no preview. The columns are `REMOTE`, `URL`, `PUSH URL` (it shows only when a row has a value) and `BRANCHES`. It has no `b` key, because a remote is not a ref. The legend rows `Base` and `Compare` are empty. When the table is narrow, `PUSH URL` is the first column that gives way. The legend shows the write column from 76 cells of width, the search column from 61 cells and the read column from 48 cells. In the raw git prompt, `REF` and `HASH` have no value in this table. The help view names this context `remotes table`.
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `filter` | Filter |
+| `<CR>`, `l` | `open` | Show the branches of the remote |
+| `<Left>`, `H` | `scroll-left` | Move the table to the left (see "Move to the left and to the right") |
+| `<Right>`, `L` | `scroll-right` | Move the table to the right (see "Move to the left and to the right") |
+| `0` | `scroll-start` | Move the table back to the start |
+| `V` | `select` | Select rows. `f` and `<C-x>` use the selection |
+| `f` | `fetch` | Fetch the remote under the cursor or of the `V` selection |
+| `<C-x>` | `remove-remote` | Remove the remote under the cursor or of the `V` selection, after a confirmation |
+
+`<CR>` shows a branches table with only the remote branches that the remote owns. The `View` row shows `remotes(2) > branches(12) origin`. All keys of the branches table work there, and `f` there is the plain `git fetch`. `<Esc>` goes back to the remotes table.
+
+`f` runs `git fetch --multiple --end-of-options <name>...`, also for one remote: without `--multiple`, git reads a name that is not a remote as a path. It adds no `--prune`, no `--tags` and no `--all`. It asks for no confirmation. The refusals come in this order: `The view is loading.`, `A git command runs`, and with no row `No remote under the cursor`. A name that is not valid gives `The remote name "<name>" is not valid. g9t does not fetch it.`
+
+`<C-x>` runs `git remote remove --end-of-options <name>`. It asks for a confirmation, and the focus starts on `Cancel`. The buttons are `Cancel` and `Remove`. `origin` has no special rule. The confirmation counts the remote branches that the remote owns and that git also removes (a ref that two remotes give has no owner and stays), and the local branches that lose their upstream. The last line says: `The repository at the URL does not change.` `g9t` refuses with a warning when a value of the remote is in a file that is not the configuration file of the repository (`A part of the remote <name> is not in the configuration file of the repository. g9t does not remove it.`), when the remotes changed (`The remotes changed. Try again.`), and for a name that is not valid. A URL shows with no password. Only an `ssh` URL keeps the user name. The query string and the fragment go away, except for the schemes `file`, `ssh`, `git`, `git+ssh` and `ssh+git`, where git reads `?` and `#` as a part of the path. The rule ignores the case of the scheme, and a transport helper prefix such as `foo::` does not change it. A mouse click or a wheel event between `<C-x>` and the confirmation cancels the remove, as a key does. The README has the rules of the remove, the texts and the limits.
+
+Yank menu of the table: `yy` remote name, `yu` URL.
+
+## Review
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `filter` | Filter |
+| `<CR>`, `l` | `open` | Open |
+| `<Left>`, `H` | `scroll-left` | Move the table to the left (see "Move to the left and to the right") |
+| `<Right>`, `L` | `scroll-right` | Move the table to the right (see "Move to the left and to the right") |
+| `0` | `scroll-start` | Move the table back to the start |
+| `e` | `edit-comment` | Edit |
+| `r` | `resolve-comment` | Resolve |
+| `<C-x>` | `delete-comment` | Delete |
+| `S` | `submit` | Open the submit menu |
+| `s` | `show-message` | Show the whole thread under the cursor as text |
+
+Yank menu of the table: `yy` comment, `yr` reference, `yt` agent prompt. On a thread row: `yt` thread as text, `yf` file path.
+
+In a pull request, the table lists the threads of the forge after the comments of the user. The column `STATE` is `thread`, `thread resolved`, `thread outdated` or `thread file`. A draft comment has the flag `not in diff` when a forge does not accept it inline. The comment goes into the main text of the review at the submit.
+`<CR>` on a thread row opens the diff on the thread. An outdated thread or a file thread opens its file. A thread with no place, or a thread on a file that is not in the diff of the pull request, shows as text. `e`, `r` and `<C-x>` on a thread row show a warning.
+
+Yank menu of the file tree: `yy` path, `yf` file path. With a sent review that has a URL, the menus of the table have `yu` too.
+
+Submit menu (`S`): `Sa` copy the draft comments for an agent. In a pull request view: `Sc` send as a comment, `Sp` send and approve, `Sx` send and request changes. `Sa` marks the comments as `sent`: copy with `yt` first to send them to the forge later.
+
+## Pull requests and merge requests
+
+The table of `:pr` (pull requests, tool `gh`) and `:mr` (merge requests, tool `glab`). The command selects the tool. It has no file tree.
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `filter` | Filter |
+| `<CR>`, `l` | `open` | Fetch the head, show the diff |
+| `<Left>`, `H` | `scroll-left` | Move the table to the left (see "Move to the left and to the right") |
+| `<Right>`, `L` | `scroll-right` | Move the table to the right (see "Move to the left and to the right") |
+| `0` | `scroll-start` | Move the table back to the start |
+| `c` | `show-commits` | Fetch the head, show the commits of the pull request |
+| `s` | `show-message` | Show the description |
+| `V` | `select` | Select rows (no action uses the selection) |
+| `<C-l>` | `refresh` | Load the table again with the tool of the command |
+
+Yank menu of the table: `yu` URL, `yn` number, `yb` head branch.
+
+In the views of a pull request, the review is the review of that pull request. `Sa` copies the draft comments with the header of the pull request.
+The diff view of a pull request loads the review threads of the forge when it opens, and again with `<C-l>`. The poll does not load them. The legend row `Review` shows `#12: 2 draft, 3 threads`. After a failed load it shows `#12: 2 draft, 3 threads (not current)`: the threads are the ones of the last good load. A failed load shows a warning and never opens a view. `<C-l>` loads again, also in the `:review` table.
+
+Keys that you type while `g9t` waits in a short state that it opened are kept in order (256 keys at most). After a good save in a box, `g9t` replays only these keys: the motions (a two-key motion such as `gg` or `za` replays when both keys are kept), `N`, `c`, `e`, `S` (only as the last kept key, or when the next kept key is `c`, `p` or `x`), the verdict keys of the submit menu (`c`, `p`, `x`), and the text that goes into a box that a replayed key opened. Any other key ends the replay: it and the keys after it are dropped, with the note `The typed keys were dropped.` A first key of a two-key sequence ends the replay too, when no second key follows or when the sequence is not an allowed action. After a failed save, `g9t` drops all kept keys. A replay never answers a confirmation, never uses a menu other than the submit menu, and ends when it starts a load or an action. A replayed `<Tab>`, `y` or `<C-s>` is dropped. `<CR>` and the focus keys (`<Left>`, `<Right>`, `<S-Tab>`, `h`, `l`) never replay into a confirmation. While the login check runs, `g9t` keeps only text and editing keys for the main text box. `<Esc>` or `<C-c>` in the login check drops them.
+
+## Views table
+
+The table of `<C-a>` and `:views`. It lists each command that opens a view. It has no file tree and uses the full width of the body, also over a diff view. `<Tab>` and `t` do nothing there.
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `filter` | Filter |
+| `<CR>`, `l` | `open` | Open the view, as the typed command with no argument |
+| `V` | `select` | Select rows (no action uses the selection) |
+| `<Left>`, `H` | `scroll-left` | Move the table to the left (see "Move to the left and to the right") |
+| `<Right>`, `L` | `scroll-right` | Move the table to the right (see "Move to the left and to the right") |
+| `0` | `scroll-start` | Move the table back to the start |
+
+The columns are `VIEW` and `DESCRIPTION`. The rows follow the order of the command table: `diff`, `branches`, `tags`, `commits`, `stash`, `pr`, `mr`, `review`, `remotes`, `help`. The row `pr` shows only when `gh` is on your `PATH`, and the row `mr` shows only when `glab` is on your `PATH`. The description of `:remotes` is `The remotes of the repository.` The cursor starts on the row of the view that was on top. `<C-a>` and `:views` do nothing on this table. `<Esc>` goes back to the view under it. The legend shows `<CR>` and `/`.
+
+## File tree in a table view
+
+The file tree previews the row under the cursor. Press `<Tab>` to move the focus to it.
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `filter` | Filter |
+| `<CR>`, `l`, `o` | `open` | Open |
+| `h` | `collapse-or-parent` | Close or parent |
+| `za` | `toggle-directory` | Toggle directory |
+
+Yank menu: `yy` path, `yf` file path. `J` and `K` do nothing there.
+
+## Text view (message view and help view)
+
+| Key | Action name | Action |
+|---|---|---|
+| `/` | `search` | Search |
+| `n` | `next-match` | Next match |
+| `N` | `previous-match` | Previous match |
+| `yy` | `yank` | Yank all text |
+| `w` | `toggle-wrap` | Wrap the long lines, or cut them with `…` |
+| `<Left>`, `H` | `scroll-left` | Move the body 8 cells to the left (wrap off only) |
+| `<Right>`, `L` | `scroll-right` | Move the body 8 cells to the right (wrap off only) |
+| `0` | `scroll-start` | Move the body back to the start (wrap off only) |
+
+## Global keys
+
+| Key | Action name | Action |
+|---|---|---|
+| `:` | `tui-command` | Prompt |
+| `!` | `git-command` | Prompt for a raw git command |
+| `?` | `help` | Help |
+| `<C-a>` | `views` | Table of the views. The legend does not show it |
+| `<Esc>` | `back` | Back one view. It does not change the pane focus |
+| `<Tab>` | `switch-pane` | Switch pane |
+| `t` | `toggle-tree` | Toggle the file tree |
+| `<C-l>` | `refresh` | Refresh |
+| `<C-c>` | `quit` | Quit. It does not quit while a confirmation or the theme picker is open |
+| `y` | `yank` | Open the yank menu |
+| `V` | `select` | Select |
+| `1` | `show-unstaged` | Show the unstaged changes, in place of the staged view. In each other view: a warning |
+| `2` | `show-staged` | Show the staged changes, in place of the unstaged view. In each other view: a warning |
+| `C` | `commit` | Commit the staged changes. Opens a text box. It works only in the unstaged view and in the staged view |
+| `P` | `push` | Push the branch |
+| `<C-p>` | `force-push` | Force push with a lease, after a confirmation. The legend does not show it |
+| `f` | `fetch` | Fetch. In the remotes table: fetch the remote of the row, or of the `V` selection |
+
+Notes on these keys:
+
+- `C` works only in the unstaged view and in the staged view. In each other view, it shows `Commit works in the views of the unstaged and the staged changes (:diff)` and opens nothing. `P` (not in the legend of the branch table), `<C-p>` and `f` work in each view. In the remotes table, `f` fetches the remotes of the row or of the selection. In each other view, `f` runs the plain `git fetch`. `g9t` adds no `--prune` to any fetch: your git configuration applies.
+- `C` shows `Nothing staged` when the index has no change. `g9t` keeps the text of the box as a draft until a commit succeeds. An empty text is refused with `The commit text is empty`, and the box stays open. `<C-s>` checks the index again: with no staged change it shows `Nothing staged` and the box stays open.
+- `<C-a>` in the commit box amends the last commit with the staged changes: `git commit --amend --no-edit --cleanup=verbatim`. It asks for no confirmation. The hooks run. The text in the box is not used: it stays as the draft. g9t does not edit the message. Git removes blank lines at the start of the message, a `prepare-commit-msg` or `commit-msg` hook can change it, and git can encode it again when the encoding settings differ. `g9t` refuses, and the box stays open, when a rebase, merge, cherry-pick, revert or bisect runs (`A rebase or a merge is in progress`), when `HEAD` has no commit (`No commit to amend`), when `HEAD` is a merge commit (`The last commit is a merge commit. g9t does not amend it.`), when nothing is staged (`Nothing staged`), when an action runs (`A git command runs`), and when the terminal is too small (`The terminal is too small for this dialog.`). A detached `HEAD` is allowed. Directly before the amend, `g9t` checks again that no operation runs, that `HEAD` and the current branch are as at the check, and that the index still has changes. A difference amends nothing: `The history changed. Try again.` for `HEAD` or the branch, `Nothing staged` for the index, `A rebase or a merge is in progress` for an operation. The result is `Amended <short hash> <subject>`. When the old commit is on the upstream, the result is a warning: `Amended <short hash> <subject>. The old commit is on the upstream: a normal push will fail.` Only a key that you press in an open commit box starts the amend. `g9t` drops a kept or replayed `<C-a>` with the note `The typed keys were dropped.` A `<C-a>` that you press after `C` and before the box shows is the global key: it opens the views table, then the commit box opens over it, and no amend runs. The key does nothing in the first 0.3 seconds after the box opens, while the box saves, and while a question is open. In the commit box, `<C-a>` does not move the cursor to the start of the line. Use `<Home>`. To undo an amend, run `git reflog` and find the reflog entry before the amend. Then run `git reset --soft HEAD@{1}`. `HEAD@{1}` is correct only directly after the amend. `<C-a>` outside a text box opens the views table. In the other text boxes, `<C-a>` moves to the start of the line.
+- While an action runs, `C` shows `A git command runs`.
+- The push destination follows git: `push.default`, `remote.pushDefault` and `branch.<name>.pushRemote`. When git has no single destination, `g9t` shows the reason as a warning and pushes nothing. When the branch or the destination changes between the key and the push, `g9t` shows a warning and pushes nothing.
+- `P` on a branch with no upstream and one remote asks for a confirmation, then runs `git push --set-upstream`. With `push.autoSetupRemote` set, a plain push of a branch with no upstream uses the same first-push confirmation, with the remote that git uses.
+- `<C-p>` runs `git push --force-with-lease --force-if-includes`. It never runs a plain `--force`.
+- The commands run with no terminal, so a passphrase prompt fails. Use `!!commit` or `!!push` then.
+
+`1` and `2` show the other view of the two in place: the stack does not grow and `<Esc>` goes where it went before. The pane focus stays. The new view opens the same file when the other list has it, and else its first file. They show `A git command runs` while an action runs, and `The view is loading.` while the view loads. They give no warning when the view of the key is on the screen and ready. They never go into the queue and they never replay: they drop the kept keys with `The next keys were dropped.` A kept or replayed `1` or `2` ends a replay with `The typed keys were dropped.` `C` gives `The view is loading.` in each of these cases: a switch (`1` or `2`) is pending; the view on top loads for the first time (also the start view directly after the start of the program, and the view of `:diff` until its data shows); kept motion keys wait for a load. A refresh of a view that is already loaded (the poll, `<C-l>`) does not refuse `C`. When the result of a switch arrives while a box or a confirmation is open, the switch does not happen: `Switch was cancelled: another input was open.`
+
+Keys that you type while a stage, unstage or discard action runs wait in a queue of 64 keys until the view shows the new state. The queue holds motions, `J`, `K`, `s`, `u`, `V`, `z`, `w` and `<Tab>`, and replays them in order. A queued `<Tab>` switches the pane and ends the replay: `g9t` drops the keys after it, with the note `The next keys were dropped.` `<Esc>`, `:`, `!`, `<C-x>`, a view change or a failed action clears it. The move keys `<Left>`, `H`, `<Right>`, `L` and `0` run at once. They do not enter the queue and they do not clear it: the kept keys stay and replay as if you did not type the move key.
+
+## Motion keys
+
+| Key | Action name | Action |
+|---|---|---|
+| `j`, `<Down>` | `down` | Down |
+| `k`, `<Up>` | `up` | Up |
+| `gg`, `<Home>` | `top` | First |
+| `G`, `<End>` | `bottom` | Last |
+| `<C-d>` | `half-page-down` | Half page down |
+| `<C-u>` | `half-page-up` | Half page up |
+| `<C-f>`, `<PageDown>` | `page-down` | Page down |
+| `<C-b>`, `<PageUp>` | `page-up` | Page up |
+
+## Move to the left and to the right
+
+The keys `<Left>`, `H`, `<Right>`, `L` and `0` act on the body: the diff body, each table and the text views. They never move the file tree, the legend, the bars, a dialog, a text box or the raw git window. When the file tree has the focus, they do nothing. In an input state, each key keeps its sense. In the diff body and in a text view, each key press moves the body by 8 cells, and `0` goes back to offset 0. A table has offset 0 for the present layout. The first `<Right>` goes to offset 1, which shows the full layout with no shift. Each larger offset shows the full layout from the cell offset - 1, and each key press moves by 8 cells. `<Left>` from an offset above 1 stops at 1. `<Left>` from 1 goes to 0, and `0` goes to 0. The limit is F - T + 1 when the full layout F is wider than the pane T, 1 when F fits but the present layout hides a column or cuts a cell, and 0 else. A move key runs at once, also while a stage action settles, and it does not enter or clear the queue of kept keys. Only while a review loads, a move key is kept too and can replay. A press at the limit does nothing and shows no message. The legend shows no hint for these keys.
+
+With wrap on, the move keys do nothing in the diff body and in a text view, because no text is hidden, and the offset is 0. A table never wraps, so these keys always work in a table. When you turn wrap off, the offset starts at 0.
+
+## Wrap of long lines
+
+The key `w` (action `toggle-wrap`) wraps the long lines of the view on the screen, or cuts them with `…`. It works in the diff body and in each text view (help, output, message, description, thread, configuration view). It does nothing in a table, in the file tree, in a dialog, in the text box and in the raw git window. The raw git window keeps the cut and has no move keys and no wrap key.
+
+With wrap on, a long line continues on the next screen rows. A continuation row starts at the indent of the line, at most half of the text width, and it has no line number and no sign. Each row of the cursor line has the cursor colour. `j` and `k` move by lines of the file. The body scrolls by screen rows: the wheel scrolls 3 rows, `<C-d>` and `<C-u>` half a screen, `<C-f>` and `<C-b>` a screen. A comment card shows below the last row of its last line.
+
+Each view has its own setting. The setting stays while the view lives, and the keys `1` and `2` keep it. A new view starts with the value of the option `diff.wrap`. The default is `true`. The legend shows no hint for `w`. The help view lists it.
+
+## Input states
+
+| State | Key | Action |
+|---|---|---|
+| Prompt (`:` or `!`) | `<CR>` | Run the text |
+| Prompt | `<Tab>` | Accept the ghost completion |
+| Prompt | `<Up>`, `<Down>` | Move in the history of the prompt |
+| Prompt | `<Esc>`, `<C-c>` | Cancel |
+| Git output window | `j`, `k`, `<Down>`, `<Up>`, `<C-d>`, `<C-u>`, `gg`, `G`, wheel | Scroll. The window follows the end of the output until you scroll up |
+| Git output window | `y` | Copy the output |
+| Git output window | `<C-c>` | Stop the running command (SIGTERM, then SIGKILL after 2 s) |
+| Git output window | `<Esc>`, `q` | Close the window after the command ends |
+| Filter input, search input | Text keys | Change the text |
+| Filter input, search input | `<CR>` | Close the input and keep the result |
+| Filter input, search input | `<Esc>`, `<C-c>` | Close the input and remove the filter or the search |
+| Text box | `<C-s>` | Save the text |
+| Commit box | `<C-a>` | Amend the last commit with the staged changes, with no confirmation. In the other text boxes, `<C-a>` moves to the start of the line |
+| Text box, saving | `<C-c>` | In the box of the main text of a review, cancel the preparation and return to the box. In another box, ask `Stop <action>?` when an action runs, else quit `g9t` |
+| Text box | `<Esc>` | Cancel. When the text changed, ask for a confirmation first. In the commit box, the question says that the text stays as a draft |
+| Text box | `<C-e>` | Move the text to `$VISUAL` or `$EDITOR`, then take the result back |
+| Text box | `<CR>` | Add a line |
+| Confirmation | `<Left>`, `<Right>`, `<Tab>`, `<S-Tab>`, `h`, `l` | Move the focus to the other button. The focus starts on `Cancel`. In the first 0.3 seconds after a confirmation opens, `<CR>` and the focus keys do nothing. `y`, `n` and `<Esc>` answer at once. With 16 colours or no colour, the focused button has brackets: `[Cancel]` |
+| Confirmation | `<CR>` | Answer with the focused button |
+| Confirmation | `y` | Run the action |
+| Confirmation | `n`, `<Esc>` | Cancel |
+| Stop question (`Stop <action>?`) | `<Left>`, `<Right>`, `<Tab>`, `<S-Tab>`, `h`, `l` | Move the focus to the other button. The focus starts on `Stop` |
+| Stop question | `<CR>` | Answer with the focused button (`Continue` or `Stop`) |
+| Quit question (`Stop <action> and quit?`) | `<Left>`, `<Right>`, `<Tab>`, `<S-Tab>`, `h`, `l` | Move the focus to the other button. The focus starts on `Continue`. The buttons are `Continue` and `Stop and quit` |
+| Stop question | `y` | Stop the action |
+| Stop question | `n` | Let the action go on |
+| Stop question | `<Esc>` | Nothing. The question stays open and a held write request stays held |
+| Notice (`Submit review: ended`) | `y`, `n`, `<CR>`, `<Esc>` | Close the notice. It has one button, `OK` |
+
+## Theme picker
+
+`:theme` with no argument opens the picker `Themes`. When the terminal is too small, the picker does not show, the message row shows `The terminal is too small for this dialog.`, and only `<Esc>` and `q` work. Each move applies the theme at once. The picker stays for the session only.
+
+| Key | Action |
+| --- | --- |
+| `j`, `<Down>`, `<C-n>` | Move down. The move wraps at the end |
+| `k`, `<Up>`, `<C-p>` | Move up. The move wraps at the start |
+| `g`, `<Home>` | Go to the first row |
+| `G`, `<End>` | Go to the last row |
+| `<CR>` | Keep the theme and close the picker |
+| `<Esc>`, `q` | Close the picker and restore the theme and the mode from before |
+
+## Directory picker
+
+`:cd` with no argument opens the directory picker. It starts in the parent of the repository, with the cursor on the repository. The title shows the directory. Rows that are repositories have a mark. Hidden directories show only when the filter starts with `.`. The picker does not open while a write action runs. When the terminal is too small, the message row shows `The terminal is too small for this dialog.`, and only `<Esc>` and `<C-c>` work.
+
+| Key | Action |
+| --- | --- |
+| Text, paste | Filter the rows |
+| `<Up>`, `<Down>`, `<C-n>`, `<C-p>` | Move the cursor. The move wraps at the ends |
+| `<PageUp>`, `<PageDown>` | Move the cursor by one page |
+| `<Home>`, `<End>` | Go to the first or the last row |
+| `<Tab>`, `<Right>` | Enter the directory under the cursor |
+| `<BS>` | Remove the last character of the filter. On an empty filter, go to the parent |
+| `<Left>` | Go to the parent |
+| `<CR>` | Open the repository under the cursor, or enter a plain directory |
+| `<C-o>` | Open the repository that contains the directory shown. A directory outside a repository gives the same warning as `:cd <path>` |
+| `<Esc>`, `<C-c>` | Close the picker |
+
+## Mouse
+
+| Event | Action |
+|---|---|
+| Wheel | Scroll the pane under the pointer. With wrap on, in the diff body and in a text view, it scrolls by 3 screen rows |
+| Shift and wheel, horizontal wheel | Move the body to the left or to the right, with the step and the limits of the move keys (see "Move to the left and to the right"). Only the body moves, not the tree and not the legend. With wrap on, in the diff body and in a text view, it does nothing |
+| Click | Move the focus to the pane and the cursor to the row or line. A click on any row of a wrapped line puts the cursor on that line |
+| Double click | Same as `<CR>` |
+| Drag | Select free text in one pane. The release of the button copies the text. It copies the cells of the screen, so a wrapped line copies as several lines, each with the cells of its gutter and its indent (a known limit). Use the yank keys to copy the lines of the file |
+| Shift and drag | The selection of the terminal itself |
+
+## Raw git command
+
+`!` opens the prompt with the sign `!`. It has its own history. The command gets your normal environment, plus the variables below.
+
+- `!<text>` runs `sh -c "git <text>"` in the root of the worktree, with no terminal, and shows the output in a floating window.
+- `!!<text>` runs the same command with the terminal, for an editor, a pager or a prompt. After the command, any key returns to `g9t`.
+
+At the end of each form, `g9t` refreshes all views.
+
+| Variable | Value | Has a value in |
+|---|---|---|
+| `HASH` | Full hash of the commit under the cursor | Commit, branch, tag and stash tables |
+| `REF` | Branch, tag or `stash@{n}` under the cursor | Branch, tag and stash tables |
+| `FILE` | File path, relative to the repository root | File tree, diff body, review view (the comment under the cursor) |
+| `RANGE` | Lines on the `compare` side: `12` or `12-34`. Same rule as `yr`. In the review table: the lines of the comment | Diff body, review table |
+| `BASE`, `COMPARE` | The two sides of the diff | Diff view, when the side is a ref |
+| `BRANCH` | The current branch | All views, when `HEAD` is not detached |
+| `UPSTREAM`, `REMOTE` | Upstream of the current branch, and its remote | All views, when an upstream exists |
+| `HASHES` | Hashes of the selection, oldest first, separated by spaces | Commit table |
+| `FIRST`, `LAST` | Oldest and newest commit of the selection | Commit table |
+| `FILES` | Files of the selection, one for each line | File tree |
+
+With `!!`, `<C-c>` and `<C-\>` stop the command, not `g9t`. A signal that ends the wrapper shows `stopped by a signal`. In the help view, `!` uses the variables of the nearest view below it. A used variable without a value gives a warning, and the command does not run. A variable in single quotes, after `\`, or as `$$` is not used. `g9t` removes each variable without a value from the environment.
+
+## TUI commands
+
+`:diff [<base> [<compare>]]`, `:branches`, `:tags`, `:commits [<ref>]`, `:stash`, `:pr`, `:mr`, `:review [clear [all]]`, `:remotes`, `:theme [<name>] [<mode>]` (with no argument, it opens the theme picker), `:cd [<path>]` (with no argument, it opens the directory picker), `:cd -`, `:help`, `:views`, `:q`. `:pr` always runs `gh` and `:mr` always runs `glab`.
