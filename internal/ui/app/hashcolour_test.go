@@ -135,7 +135,8 @@ func TestHashColourFollowsFetch(t *testing.T) {
 	addRemote(t, r)
 	r.Write("n.txt", "n\n")
 	r.Commit("new")
-	r.Git("push", "-q", r.Git("remote", "get-url", "origin"), "main")
+	// The remote takes the commit itself, so that no git version moves origin/main before the fetch.
+	r.Git("--git-dir", r.Git("remote", "get-url", "origin"), "fetch", "-q", r.Dir, "main:main")
 	h := historyHarness(t, r)
 	h.keys("j")
 	wantColours(t, h, "plain", "pushed", "pushed")
