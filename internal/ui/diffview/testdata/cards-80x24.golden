@@ -1,0 +1,24 @@
+   1   1   package store                                                        ┃
+   2   2                                                                        ┃
+   3   3   import (                                                             ┃
+|  4   4       "fmt"                                                            │
+>      5 +     "io"                                                             │
+|  5   6       "os"                                                             │
+  ╭─ draft · L4-6 · 5m ────────────────────────────────────────────────────────╮│
+  │ Return the error. Do not log it here.                                      ││
+  ╰────────────────────────────────────────────────────────────────────────────╯│
+   6   7       "strings"                                                        │
+|  7   8   )                                                                    │
+  ╭─ sent · L8 · 2h ───────────────────────────────────────────────────────────╮│
+  │ Sent comment                                                               ││
+  │ with two lines.                                                            ││
+  ╰────────────────────────────────────────────────────────────────────────────╯│
+   8   9                                                                        │
+|  9  10   // Store keeps the items.                                            │
+| 10  11   type Store struct {                                                  │
+| 11  12       path  string                                                     │
+  ╭─ draft · L10-12 · 3d · stale · not in diff ────────────────────────────────╮│
+  │ This comment has a long body that must wrap at the word boundaries of the  ││
+  │ box, and a                                                                 ││
+  │ verylongwordthatdoesnotfitinsideoneboxlineatall_xxxxxxxxxxxxxxxxxxxxxxxxxx ││
+  │ xxxxxxxxxxxx.                                                              ││

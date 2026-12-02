@@ -1,0 +1,24 @@
+           @@ -2,6 +2,7 @@                                                      ┃
+   2   2                                                                        ┃
+   3   3   import (                                                             ┃
+   4   4       "fmt"                                                            ┃
+>      5 +     "io"                                                             ┃
+   5   6       "os"                                                             ┃
+   6   7       "strings"                                                        ┃
+   7   8   )                                                                    ┃
+           @@ -33,7 +34,8 @@                                                    ┃
+  33  34   // Func2 does the job number 2.                                      ┃
+  34  35   func (s *Store) Func2(key string) (string, error) {                  ┃
+  35  36       v, ok := s.items[key]                                            ┃
+  36     -     if !ok {                                                         ┃
+      37 +     v, ok := s.items[strings.ToLower(key)]                           ┃
+      38 +     // The key is case insensitive.                                  ┃
+  37  39           return "", fmt.Errorf("missing %q in func 2", key)           │
+  38  40       }                                                                │
+  39  41       return strings.TrimSpace(v), nil                                 │
+           @@ -61,9 +63,9 @@                                                    │
+  61  63   func (s *Store) Func5(key string) (string, error) {                  │
+  62  64       v, ok := s.items[key]                                            │
+  63  65       if !ok {                                                         │
+  64     -         return "", fmt.Errorf("missing %q in func 5", key)           │
+      66 +     if !ok {                                                         │

@@ -1,0 +1,132 @@
+diff --git a/store.go b/store.go
+new file mode 100644
+--- /dev/null
++++ b/store.go
+@@ -0,0 +1,127 @@
++package store
++
++import (
++	"fmt"
++	"io"
++	"os"
++	"strings"
++)
++
++// Store keeps the items.
++type Store struct {
++	path  string
++	items map[string]string
++}
++
++// Func0 does the job number 0.
++func (s *Store) Func0(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++		return "", fmt.Errorf("missing %q in func 0", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++// Func1 does the job number 1.
++func (s *Store) Func1(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++		return "", fmt.Errorf("missing %q in func 1", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++// Func2 does the job number 2.
++func (s *Store) Func2(key string) (string, error) {
++	v, ok := s.items[key]
++	v, ok := s.items[strings.ToLower(key)]
++	// The key is case insensitive.
++		return "", fmt.Errorf("missing %q in func 2", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++// Func3 does the job number 3.
++func (s *Store) Func3(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++		return "", fmt.Errorf("missing %q in func 3", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++// Func4 does the job number 4.
++func (s *Store) Func4(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++		return "", fmt.Errorf("missing %q in func 4", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++// Func5 does the job number 5.
++func (s *Store) Func5(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++	if !ok {
++		return "", os.ErrNotExist
++	}
++}
++
++// Func6 does the job number 6.
++func (s *Store) Func6(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++		return "", fmt.Errorf("missing %q in func 6", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++// Func7 does the job number 7.
++func (s *Store) Func7(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++		return "", fmt.Errorf("missing %q in func 7", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++// Func8 does the job number 8.
++func (s *Store) Func8(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++		return "", fmt.Errorf("missing %q in func 8", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++// Func9 does the job number 9.
++func (s *Store) Func9(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++		return "", fmt.Errorf("missing %q in func 9", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++// Func10 does the job number 10.
++func (s *Store) Func10(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++		return "", fmt.Errorf("missing %q in func 10", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++// Func11 does the job number 11.
++func (s *Store) Func11(key string) (string, error) {
++	v, ok := s.items[key]
++	if !ok {
++		return "", fmt.Errorf("missing %q in func 11", key)
++	}
++	return strings.TrimSpace(v), nil
++}
++
++
++// Close	ends the store.   	Wide: 日本語
++func (s *Store) Close() error { return nil }

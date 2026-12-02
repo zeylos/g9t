@@ -1,0 +1,24 @@
+>  1     - package store                                                        ┃
+   2     -                                                                      ┃
+   3     - import (                                                             ┃
+   4     -     "fmt"                                                            ┃
+   5     -     "os"                                                             │
+   6     -     "strings"                                                        │
+   7     - )                                                                    │
+   8     -                                                                      │
+   9     - // Store keeps the items.                                            │
+  10     - type Store struct {                                                  │
+  11     -     path  string                                                     │
+  12     -     items map[string]string                                          │
+  13     - }                                                                    │
+  14     -                                                                      │
+  15     - // Func0 does the job number 0.                                      │
+  16     - func (s *Store) Func0(key string) (string, error) {                  │
+  17     -     v, ok := s.items[key]                                            │
+  18     -     if !ok {                                                         │
+  19     -         return "", fmt.Errorf("missing %q in func 0", key)           │
+  20     -     }                                                                │
+  21     -     return strings.TrimSpace(v), nil                                 │
+  22     - }                                                                    │
+  23     -                                                                      │
+  24     - // Func1 does the job number 1.                                      │

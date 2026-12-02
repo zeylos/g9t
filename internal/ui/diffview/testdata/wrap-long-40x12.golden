@@ -1,0 +1,12 @@
+               ) (resultOne string, resu│
+               ltTwo error) { return "",│
+                nil } // a trailing comm┃
+               ent that runs on         ┃
+>  4     -     func veryLongName(argumen┃
+>              tOne string, argumentTwo │
+>              int, argumentThree []byte│
+>              ) (resultOne string, resu│
+>              ltTwo error) { return "",│
+>               nil } // a trailing comm│
+>              ent that runs on         │
+       4 +     func veryLongName(argumen│

@@ -1,0 +1,50 @@
+   1   1   package store                                                                                                                                        ┃
+   2   2                                                                                                                                                        ┃
+   3   3   import (                                                                                                                                             ┃
+|  4   4       "fmt"                                                                                                                                            ┃
+>      5 +     "io"                                                                                                                                             ┃
+|  5   6       "os"                                                                                                                                             ┃
+  ╭─ draft · L4-6 · 5m ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮┃
+  │ Return the error. Do not log it here.                                                                                                                      │┃
+  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯┃
+   6   7       "strings"                                                                                                                                        ┃
+|  7   8   )                                                                                                                                                    ┃
+  ╭─ sent · L8 · 2h ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮┃
+  │ Sent comment                                                                                                                                               │┃
+  │ with two lines.                                                                                                                                            │┃
+  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯┃
+   8   9                                                                                                                                                        ┃
+|  9  10   // Store keeps the items.                                                                                                                            ┃
+| 10  11   type Store struct {                                                                                                                                  │
+| 11  12       path  string                                                                                                                                     │
+  ╭─ draft · L10-12 · 3d · stale · not in diff ────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮│
+  │ This comment has a long body that must wrap at the word boundaries of the box, and a                                                                       ││
+  │ verylongwordthatdoesnotfitinsideoneboxlineatall_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.                                                                    ││
+  │                                                                                                                                                            ││
+  │ Last line.                                                                                                                                                 ││
+  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯│
+  12  13       items map[string]string                                                                                                                          │
+  13  14   }                                                                                                                                                    │
+  14  15                                                                                                                                                        │
+  15  16   // Func0 does the job number 0.                                                                                                                      │
+  16  17   func (s *Store) Func0(key string) (string, error) {                                                                                                  │
+  17  18       v, ok := s.items[key]                                                                                                                            │
+  18  19       if !ok {                                                                                                                                         │
+  19  20           return "", fmt.Errorf("missing %q in func 0", key)                                                                                           │
+  20  21       }                                                                                                                                                │
+  21  22       return strings.TrimSpace(v), nil                                                                                                                 │
+  22  23   }                                                                                                                                                    │
+  23  24                                                                                                                                                        │
+  24  25   // Func1 does the job number 1.                                                                                                                      │
+  25  26   func (s *Store) Func1(key string) (string, error) {                                                                                                  │
+  26  27       v, ok := s.items[key]                                                                                                                            │
+  27  28       if !ok {                                                                                                                                         │
+  28  29           return "", fmt.Errorf("missing %q in func 1", key)                                                                                           │
+  29  30       }                                                                                                                                                │
+  30  31       return strings.TrimSpace(v), nil                                                                                                                 │
+  31  32   }                                                                                                                                                    │
+  32  33                                                                                                                                                        │
+  33  34   // Func2 does the job number 2.                                                                                                                      │
+  34  35   func (s *Store) Func2(key string) (string, error) {                                                                                                  │
+  35  36       v, ok := s.items[key]                                                                                                                            │
+  36     -     if !ok {                                                                                                                                         │

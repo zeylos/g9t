@@ -1,0 +1,50 @@
+>  1     - package store                                                                                                                                        ┃
+   2     -                                                                                                                                                      ┃
+   3     - import (                                                                                                                                             ┃
+   4     -     "fmt"                                                                                                                                            ┃
+   5     -     "os"                                                                                                                                             ┃
+   6     -     "strings"                                                                                                                                        ┃
+   7     - )                                                                                                                                                    ┃
+   8     -                                                                                                                                                      ┃
+   9     - // Store keeps the items.                                                                                                                            ┃
+  10     - type Store struct {                                                                                                                                  ┃
+  11     -     path  string                                                                                                                                     ┃
+  12     -     items map[string]string                                                                                                                          ┃
+  13     - }                                                                                                                                                    ┃
+  14     -                                                                                                                                                      ┃
+  15     - // Func0 does the job number 0.                                                                                                                      ┃
+  16     - func (s *Store) Func0(key string) (string, error) {                                                                                                  ┃
+  17     -     v, ok := s.items[key]                                                                                                                            ┃
+  18     -     if !ok {                                                                                                                                         ┃
+  19     -         return "", fmt.Errorf("missing %q in func 0", key)                                                                                           ┃
+  20     -     }                                                                                                                                                ┃
+  21     -     return strings.TrimSpace(v), nil                                                                                                                 │
+  22     - }                                                                                                                                                    │
+  23     -                                                                                                                                                      │
+  24     - // Func1 does the job number 1.                                                                                                                      │
+  25     - func (s *Store) Func1(key string) (string, error) {                                                                                                  │
+  26     -     v, ok := s.items[key]                                                                                                                            │
+  27     -     if !ok {                                                                                                                                         │
+  28     -         return "", fmt.Errorf("missing %q in func 1", key)                                                                                           │
+  29     -     }                                                                                                                                                │
+  30     -     return strings.TrimSpace(v), nil                                                                                                                 │
+  31     - }                                                                                                                                                    │
+  32     -                                                                                                                                                      │
+  33     - // Func2 does the job number 2.                                                                                                                      │
+  34     - func (s *Store) Func2(key string) (string, error) {                                                                                                  │
+  35     -     v, ok := s.items[key]                                                                                                                            │
+  36     -     if !ok {                                                                                                                                         │
+  37     -         return "", fmt.Errorf("missing %q in func 2", key)                                                                                           │
+  38     -     }                                                                                                                                                │
+  39     -     return strings.TrimSpace(v), nil                                                                                                                 │
+  40     - }                                                                                                                                                    │
+  41     -                                                                                                                                                      │
+  42     - // Func3 does the job number 3.                                                                                                                      │
+  43     - func (s *Store) Func3(key string) (string, error) {                                                                                                  │
+  44     -     v, ok := s.items[key]                                                                                                                            │
+  45     -     if !ok {                                                                                                                                         │
+  46     -         return "", fmt.Errorf("missing %q in func 3", key)                                                                                           │
+  47     -     }                                                                                                                                                │
+  48     -     return strings.TrimSpace(v), nil                                                                                                                 │
+  49     - }                                                                                                                                                    │
+  50     -                                                                                                                                                      │

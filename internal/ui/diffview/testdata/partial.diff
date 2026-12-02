@@ -1,0 +1,40 @@
+diff --git a/store.go b/store.go
+--- a/store.go
++++ b/store.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"fmt"
++	"io"
+ 	"os"
+ 	"strings"
+ )
+@@ -33,7 +34,8 @@
+ // Func2 does the job number 2.
+ func (s *Store) Func2(key string) (string, error) {
+ 	v, ok := s.items[key]
+-	if !ok {
++	v, ok := s.items[strings.ToLower(key)]
++	// The key is case insensitive.
+ 		return "", fmt.Errorf("missing %q in func 2", key)
+ 	}
+ 	return strings.TrimSpace(v), nil
+@@ -61,9 +63,9 @@
+ func (s *Store) Func5(key string) (string, error) {
+ 	v, ok := s.items[key]
+ 	if !ok {
+-		return "", fmt.Errorf("missing %q in func 5", key)
++	if !ok {
++		return "", os.ErrNotExist
+ 	}
+-	return strings.TrimSpace(v), nil
+ }
+ 
+ // Func6 does the job number 6.
+@@ -120,3 +122,6 @@
+ 	return strings.TrimSpace(v), nil
+ }
+ 
++
++// Close	ends the store.   	Wide: 日本語
++func (s *Store) Close() error { return nil }

@@ -1,0 +1,50 @@
+   1   1   …ong                                                                                                                                                  
+   2   2                                                                                                                                                         
+   3   3   …veryLongName(argumentOne string, argumentTwo int, argumentThree []byte) (resultOne string, resultTwo error) { return "", nil } // a trailing commen… 
+>  4     - …veryLongName(argumentOne string, argumentTwo int, argumentThree []byte) (resultOne string, resultTwo error) { return "", nil } // a trailing commen… 
+       4 + …veryLongName(argumentOne string, argumentTwo int, argumentThree []byte) (resultOne string, resultTwo error) { return "", nil } // a trailing commen… 
+   5   5   short                                                                                                                                                 
+   6   6   …901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345… 
+       7 + …本語のコメント 日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本日本… 
+   7   8   …                                                                                                                                                     
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 
+                                                                                                                                                                 

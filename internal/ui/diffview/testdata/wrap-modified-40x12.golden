@@ -1,0 +1,12 @@
+   1   1   package store                ┃
+   2   2                                │
+   3   3   import (                     │
+   4   4       "fmt"                    │
+>      5 +     "io"                     │
+   5   6       "os"                     │
+   6   7       "strings"                │
+   7   8   )                            │
+   8   9                                │
+   9  10   // Store keeps the items.    │
+  10  11   type Store struct {          │
+  11  12       path  string             │
