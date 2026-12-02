@@ -1,0 +1,4 @@
+Base:    main (marked)                                                                 <y> text     
+Compare: feature/long-branch (working tree)                                            <r> reference
+View:    branches > commits(100) main > diff(7) > comment card on a very long file …   <p> patch    
+                                                                                       <f> file path

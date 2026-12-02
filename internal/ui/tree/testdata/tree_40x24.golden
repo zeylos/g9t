@@ -1,0 +1,24 @@
+ Unstaged ──────────────────────────────
+ ▾ .github/workflows                    
+ │ ci.yml                              M
+ ▾ a b                                  
+ │ with space.txt                      M
+ ▾ assets/日本語                        
+ │ ファイル.txt                        A
+ ▾ cmd/g9t                              
+ │ flags.go                            A
+ │ main.go                             M
+ ▾ docs                                 
+ │ ▾ guide/intro                        
+ │ │ index.md                          T
+ │ │ Setup.md                          U
+ │ README.md                           M
+ ▾ internal                             
+ │ ▾ git                                
+ │ │ ▾ diff                             
+ │ │ │ parse.go                        R
+ │ │ │ parse_test.go                   C
+ │ │ exec.go                           D
+ │ ▾ ui                                 
+ │ │ ▾ text                             
+ │ │ │ text.go                         M

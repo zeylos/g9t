@@ -1,0 +1,16 @@
+commit title                            
+Fix the stale cache of the branch list  
+                                        
+The branch list kept the data of the    
+last refresh when the user changed the  
+repository from the command palette, so 
+the table showed branches that do not   
+exist in the new repository. This change
+clears the cache on each switch.        
+                                        
+  - first item of a list that has a long
+  text, which must continue under the   
+  dash with the indent                  
+  * second item with the path           
+  internal/ui/overlay/textview_with_a_ve
+  ry_long_name_that_does_not_break.go   

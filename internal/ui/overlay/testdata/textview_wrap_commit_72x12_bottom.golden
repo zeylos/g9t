@@ -1,0 +1,12 @@
+commit title                                                            
+  .go inside                                                            
+                                                                        
+    func example() { return strings.Repeat("indented code block of a    
+    commit message", 3) }                                               
+    Tab line with a long text that wraps after the tab was expanded to  
+    four cells of blank                                                 
+                                                                        
+日本語の長い行のテスト日本語の長い行のテスト and some text after the    
+wide characters                                                         
+                                                                        
+Signed-off-by: A Person <a.person@example.com>                          

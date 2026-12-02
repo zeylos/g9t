@@ -1,0 +1,4 @@
+Base:    main (marked)             <CR> open            <y> yank      <!>   git command   <?>   help
+Compare: feature/long-branch (w…   <J>  next hunk       <s> stage     </>   search        <C-c> quit
+View:    branches > commits(100…   <K>  previous hunk   <u> unstage   <t>   toggle tree             
+                                   <c>  comment         <:> prompt    <C-l> refresh                 

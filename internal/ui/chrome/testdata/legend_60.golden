@@ -1,0 +1,4 @@
+Base:    main               <CR> open            <y> yank   
+Compare: feature/long-br…   <J>  next hunk       <s> stage  
+View:    branches > comm…   <K>  previous hunk   <u> unstage
+                            <c>  comment         <:> prompt 

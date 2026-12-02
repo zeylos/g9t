@@ -1,0 +1,10 @@
+ Unstaged ────────────────────
+ ▾ .github/workflows          
+ │ ci.yml                    M
+ ▾ a b                        
+ │ with space.txt            M
+ ▾ assets/日本語              
+ │ ファイル.txt              A
+ ▾ cmd/g9t                    
+ │ flags.go                  A
+ │ main.go                   M

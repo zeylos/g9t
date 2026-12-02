@@ -1,0 +1,12 @@
+help title                                                              
+Keys of the diff view                                                   
+                                                                        
+  j / k / Down / Up      move the cursor one line down or up in the     
+  current table or view                                                 
+  Ctrl-d / Ctrl-u        move half a screen down or up                  
+  gg / G                 go to the first or to the last line of the text
+  /  n  N                search in the text, then go to the next or to  
+  the previous match                                                    
+  w                      wrap or cut the long lines of the text in the  
+  view on the screen                                                    
+  q / Esc                close the view and go back to the table of the 
