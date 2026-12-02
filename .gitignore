@@ -1,0 +1,8 @@
+/g9t
+/dist
+.DS_Store
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
