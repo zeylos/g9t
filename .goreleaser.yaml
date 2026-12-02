@@ -1,0 +1,51 @@
+version: 2
+
+project_name: g9t
+
+builds:
+  - env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/zeylos/g9t/cmd.version={{ .Tag }}
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    wrap_in_directory: true
+    files:
+      - LICENSE
+      - README.md
+      - THIRD_PARTY_LICENSES.md
+      - CHANGELOG.md
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  prerelease: auto
+
+dockers_v2:
+  - dockerfile: Dockerfile.goreleaser
+    images:
+      - ghcr.io/zeylos/g9t
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    extra_files:
+      - LICENSE
+      - THIRD_PARTY_LICENSES.md
+    labels:
+      org.opencontainers.image.title: g9t
+      org.opencontainers.image.description: A terminal user interface for git
+      org.opencontainers.image.source: https://github.com/zeylos/g9t
+      org.opencontainers.image.url: https://github.com/zeylos/g9t
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"

@@ -7,6 +7,11 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- GoReleaser builds the archives, the checksums and the container image of a release.
+- The documentation of the model, the forges, the raw git command and the configuration is in `docs/`.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

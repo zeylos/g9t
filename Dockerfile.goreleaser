@@ -1,0 +1,10 @@
+# GoReleaser builds this image from the binaries of the release. Dockerfile builds the same image from the source.
+FROM alpine:3.24
+ARG TARGETPLATFORM
+RUN apk add --no-cache git \
+    && git config --system --add safe.directory '*'
+COPY $TARGETPLATFORM/g9t /usr/local/bin/g9t
+COPY LICENSE THIRD_PARTY_LICENSES.md /usr/share/licenses/g9t/
+ENV HOME=/tmp
+WORKDIR /repo
+ENTRYPOINT ["g9t"]
