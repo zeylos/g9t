@@ -1,0 +1,53 @@
+[
+  {
+    "id": "6a9c1750b37d513a43987b574953fceb50b03ce7",
+    "individual_note": false,
+    "notes": [
+      {"id": 1126, "type": "DiscussionNote", "body": "discussion text", "author": {"id": 9, "username": "alice"},
+       "created_at": "2026-11-11T21:54:39.668Z", "system": false, "resolved": false, "resolvable": true}
+    ]
+  },
+  {
+    "id": "87805b7c09016a7058e91bdbe7b29d1f284a39e6",
+    "individual_note": false,
+    "notes": [
+      {
+        "id": 1128, "type": "DiffNote", "body": "diff comment",
+        "author": {"id": 9, "username": "alice"},
+        "created_at": "2026-11-11T09:17:22.520Z", "system": false,
+        "position": {
+          "base_sha": "1162f719d711319a2efb2a35566f3bfdadee8bab",
+          "start_sha": "2262f719d711319a2efb2a35566f3bfdadee8bab",
+          "head_sha": "e82eb4a098e32c796079ca3915e07487fc4db24c",
+          "old_path": "pkg/tui/review.go", "new_path": "pkg/tui/review.go",
+          "position_type": "text", "old_line": null, "new_line": 27,
+          "line_range": {
+            "start": {"line_code": "588440f66559714280628a4f9799f0c4eb880a4a_25_25", "type": "new", "old_line": null, "new_line": 25},
+            "end": {"line_code": "588440f66559714280628a4f9799f0c4eb880a4a_26_27", "type": "new", "old_line": null, "new_line": 27}
+          }
+        },
+        "resolved": false, "resolvable": true
+      },
+      {
+        "id": 1130, "type": "DiffNote", "body": "reply",
+        "author": {"id": 15, "username": "bob"},
+        "created_at": "2026-11-11T10:00:00.000Z", "system": false,
+        "position": {"head_sha": "e82eb4a098e32c796079ca3915e07487fc4db24c", "old_path": "pkg/tui/review.go", "new_path": "pkg/tui/review.go", "position_type": "text", "old_line": null, "new_line": 27},
+        "resolved": true, "resolvable": true
+      },
+      {
+        "id": 1131, "type": null, "body": "changed the description",
+        "author": {"id": 15, "username": "bob"},
+        "created_at": "2026-11-11T10:05:00.000Z", "system": true, "resolved": false, "resolvable": false
+      }
+    ]
+  },
+  {
+    "id": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "individual_note": true,
+    "notes": [
+      {"id": 1140, "type": null, "body": "added 1 commit", "author": {"id": 15, "username": "bob"},
+       "created_at": "2026-11-12T03:29:40.000Z", "system": true, "resolvable": false, "resolved": false}
+    ]
+  }
+]

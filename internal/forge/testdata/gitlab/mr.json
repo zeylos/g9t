@@ -1,0 +1,25 @@
+{
+  "id": 155016530,
+  "iid": 133,
+  "project_id": 4242,
+  "title": "Add review pane",
+  "description": "Adds the review pane.\n\nCloses #12",
+  "state": "opened",
+  "updated_at": "2026-11-12T03:38:31.354Z",
+  "target_branch": "main",
+  "source_branch": "feature/review-pane",
+  "author": {"id": 15, "username": "bob", "name": "Bob Example"},
+  "source_project_id": 4300,
+  "target_project_id": 4242,
+  "draft": false,
+  "work_in_progress": false,
+  "detailed_merge_status": "mergeable",
+  "sha": "e82eb4a098e32c796079ca3915e07487fc4db24c",
+  "web_url": "https://git.example.com/acme/tools/g9t/-/merge_requests/133",
+  "head_pipeline": {"id": 538317940, "iid": 1877, "sha": "e82eb4a098e32c796079ca3915e07487fc4db24c", "status": "success"},
+  "diff_refs": {
+    "base_sha": "1162f719d711319a2efb2a35566f3bfdadee8bab",
+    "head_sha": "e82eb4a098e32c796079ca3915e07487fc4db24c",
+    "start_sha": "2262f719d711319a2efb2a35566f3bfdadee8bab"
+  }
+}

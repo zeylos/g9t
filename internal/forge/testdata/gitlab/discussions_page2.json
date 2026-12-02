@@ -1,0 +1,32 @@
+[
+  {
+    "id": "removed-line",
+    "individual_note": false,
+    "notes": [
+      {"id": 1200, "type": "DiffNote", "body": "why remove this?", "author": {"id": 9, "username": "alice"},
+       "created_at": "2026-11-11T11:00:00.000Z", "system": false,
+       "position": {"head_sha": "e82eb4a098e32c796079ca3915e07487fc4db24c", "old_path": "old/name.go", "new_path": "new/name.go", "position_type": "text", "old_line": 9, "new_line": null},
+       "resolved": true, "resolvable": true}
+    ]
+  },
+  {
+    "id": "unchanged-line-outdated",
+    "individual_note": false,
+    "notes": [
+      {"id": 1201, "type": "DiffNote", "body": "context line", "author": {"id": 9, "username": "alice"},
+       "created_at": "2026-11-11T12:00:00.000Z", "system": false,
+       "position": {"head_sha": "0000000000000000000000000000000000000000", "old_path": "a.go", "new_path": "a.go", "position_type": "text", "old_line": 40, "new_line": 42},
+       "resolved": false, "resolvable": true}
+    ]
+  },
+  {
+    "id": "file-level",
+    "individual_note": false,
+    "notes": [
+      {"id": 1202, "type": "DiffNote", "body": "file note", "author": {"id": 9, "username": "alice"},
+       "created_at": "2026-11-11T12:00:00.000Z", "system": false,
+       "position": {"head_sha": "e82eb4a098e32c796079ca3915e07487fc4db24c", "old_path": "a.go", "new_path": "a.go", "position_type": "file"},
+       "resolved": false, "resolvable": true}
+    ]
+  }
+]

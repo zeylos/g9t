@@ -1,0 +1,8 @@
+{"data":{"repository":{"pullRequest":{"reviewThreads":{"pageInfo":{"hasNextPage":true,"endCursor":"Y3Vyc29yOnYyOpHOAAAAAQ=="},"nodes":[
+ {"id":"PRRT_kwDOAAAAAc5aaa","isResolved":false,"isOutdated":false,"path":"src/login.go","line":24,"startLine":22,"diffSide":"RIGHT","comments":{"nodes":[
+  {"author":{"login":"bob"},"body":"This can be nil.","createdAt":"2026-03-04T11:05:00Z"},
+  {"author":{"login":"alice"},"body":"Fixed in the next push.","createdAt":"2026-03-04T12:00:00Z"},
+  {"author":{"login":"bob"},"body":"Thanks.","createdAt":"2026-03-04T12:30:00Z"}]}},
+ {"id":"PRRT_kwDOAAAAAc5bbb","isResolved":false,"isOutdated":false,"path":"src/old.go","line":12,"startLine":null,"diffSide":"LEFT","comments":{"nodes":[
+  {"author":{"login":"bob"},"body":"Why was this removed?","createdAt":"2026-03-04T11:06:00Z"}]}}
+]}}}}}
