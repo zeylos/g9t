@@ -781,3 +781,42 @@ func TestCellStyle(t *testing.T) {
 		}
 	})
 }
+
+func TestFilterWords(t *testing.T) {
+	m := New(theme.Default(true))
+	m.SetColumns([]Column{{Title: "A"}, {Title: "B"}})
+	m.SetSize(40, 8)
+	m.SetRows([]Row{
+		{ID: "1", Cells: []string{"alpha", "one two"}},
+		{ID: "2", Cells: []string{"Beta", "two"}},
+		{ID: "3", Cells: []string{"alpha beta", "x"}},
+	})
+	tests := []struct {
+		name, filter string
+		want         []string
+	}{
+		{"one word", "alpha", []string{"1", "3"}},
+		{"two cells", "alpha two", []string{"1"}},
+		{"one cell reverse", "beta alpha", []string{"3"}},
+		{"missing word", "alpha zzz", nil},
+		{"extra spaces", "  alpha \t  two  ", []string{"1"}},
+		{"smart case per word", "Beta two", []string{"2"}},
+		{"smart case lower word", "beta two", []string{"2"}},
+		{"upper word is case sensitive", "Alpha two", nil},
+		{"spaces", "   ", []string{"1", "2", "3"}},
+	}
+	for _, tc := range tests {
+		m.SetFilter(tc.filter)
+		var got []string
+		for _, i := range m.visible {
+			got = append(got, m.rows[i].ID)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: filter %q got %v, want %v", tc.name, tc.filter, got, tc.want)
+		}
+	}
+	m.SetFilter("   ")
+	if m.Filter() != "" {
+		t.Errorf("filter of spaces = %q, want empty", m.Filter())
+	}
+}

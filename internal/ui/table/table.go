@@ -127,6 +127,9 @@ func (m *Model) SetFilter(s string) {
 	oldID, hadID := m.cursorID()
 	anchorID, hadAnchor := m.anchorRowID()
 	m.filter = text.Clean(s)
+	if len(strings.Fields(m.filter)) == 0 {
+		m.filter = ""
+	}
 	m.refilter()
 
 	m.cursor, m.anchor = 0, -1
@@ -386,20 +389,28 @@ func (m *Model) normalize() {
 
 func (m *Model) refilter() {
 	m.visible = m.visible[:0]
+	words := strings.Fields(m.filter)
 	for i, r := range m.rows {
-		if m.filter == "" || matches(r, m.filter) {
+		if matches(r, words) {
 			m.visible = append(m.visible, i)
 		}
 	}
 }
 
-func matches(r Row, s string) bool {
-	for _, c := range r.Cells {
-		if text.Contains(text.Clean(c), s) {
-			return true
+func matches(r Row, words []string) bool {
+	for _, w := range words {
+		found := false
+		for _, c := range r.Cells {
+			if text.Contains(text.Clean(c), w) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 func (m *Model) ensureWidths() {
