@@ -96,6 +96,7 @@ func bindingsOf(c Context) []Binding {
 			b(Reword, "reword", 1, "r"),
 			b(ResetAuthors, "reset authors", 1, "R"),
 			b(RebaseInteractive, "rebase -i", 1, "<C-r>"),
+			b(ResetMixed, "reset --mixed", 1, "<C-x>"),
 		}
 	case TableStash:
 		return []Binding{

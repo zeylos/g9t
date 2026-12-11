@@ -9,6 +9,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `<C-x>` in the commit table of the current branch runs `git reset --mixed` on the parent of the commit under the cursor, after a confirmation. It refuses a path with a staged change and an unstaged change, a sparse checkout, and a rebase or a merge in progress.
 - `:keys` shows a table of all keys, commands and variables of the git prompt, with a filter. `?` opens it with the filter set to the view below.
 
 ### Changed

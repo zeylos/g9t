@@ -202,6 +202,10 @@ func (s *tableScreen) update(a *Model, msg tea.Msg) tea.Cmd {
 		if m.key == s.key("history") && a.current(m.key, m.seq) {
 			return s.onHistoryCheck(a, m)
 		}
+	case loaded[git.ResetInfo]:
+		if m.key == s.key("reset") && a.current(m.key, m.seq) {
+			return s.onResetCheck(a, m)
+		}
 	case loaded[deleteCheck]:
 		if m.key == s.key("delete") && a.current(m.key, m.seq) {
 			return s.onDeleteCheck(a, m)
@@ -497,6 +501,8 @@ func (s *tableScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {
 		return true, s.startRewrite(a, git.RebaseReword)
 	case keys.ResetAuthors:
 		return true, s.startRewrite(a, git.RebaseResetAuthors)
+	case keys.ResetMixed:
+		return true, s.startResetMixed(a)
 	case keys.RebaseInteractive:
 		if s.kind == kindCommits {
 			return true, s.startInteractiveRebase(a)
@@ -736,7 +742,7 @@ func (s *tableScreen) legendSpecs(*Model) [][]hintSpec {
 		extra = []hintSpec{{}, {}, {}, hintOf(keys.DeleteTag, "")}
 	case kindCommits:
 		read = []hintSpec{open, show, mark, yank}
-		extra = []hintSpec{hintOf(keys.Reword, ""), hintOf(keys.ResetAuthors, ""), hintOf(keys.RebaseInteractive, "")}
+		extra = []hintSpec{hintOf(keys.Reword, ""), hintOf(keys.ResetAuthors, ""), hintOf(keys.RebaseInteractive, ""), hintOf(keys.ResetMixed, "")}
 	default:
 		read = []hintSpec{open, {}, mark, yank}
 		extra = []hintSpec{{}, {}, {}, hintOf(keys.DropStash, "")}

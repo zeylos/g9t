@@ -42,6 +42,7 @@ const (
 	Fetch             Action = "fetch"
 	Reword            Action = "reword"
 	ResetAuthors      Action = "reset-authors"
+	ResetMixed        Action = "reset-mixed"
 	RebaseInteractive Action = "rebase-interactive"
 	DropStash         Action = "drop-stash"
 	DeleteBranch      Action = "delete-branch"

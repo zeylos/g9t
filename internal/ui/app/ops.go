@@ -44,6 +44,8 @@ func refusalOf(err error) string {
 		return "HEAD is detached"
 	case errors.Is(err, git.ErrOperationRunning):
 		return "A rebase or a merge is in progress"
+	case errors.Is(err, git.ErrStagedDiffers), errors.Is(err, git.ErrSparse):
+		return err.Error()
 	case errors.Is(err, git.ErrNotAncestor):
 		return "The commit is not in the history of HEAD"
 	case errors.Is(err, git.ErrAlreadyOnBranch), errors.Is(err, git.ErrRebaseOntoSelf), errors.Is(err, git.ErrInteractivePull),

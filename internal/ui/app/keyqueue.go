@@ -121,7 +121,7 @@ func (a *Model) shown(s *diffScreen) bool {
 // guardKey refuses a key that would act on a view that is not ready.
 func (a *Model) guardKey(act keys.Action) (tea.Cmd, bool) {
 	switch act {
-	case keys.Stage, keys.Unstage, keys.Discard, keys.Reword, keys.ResetAuthors, keys.RebaseInteractive, keys.DropStash, keys.DeleteBranch, keys.Pull, keys.SwitchBranch, keys.RebaseBranch, keys.DeleteTag, keys.RemoveRemote,
+	case keys.Stage, keys.Unstage, keys.Discard, keys.Reword, keys.ResetAuthors, keys.ResetMixed, keys.RebaseInteractive, keys.DropStash, keys.DeleteBranch, keys.Pull, keys.SwitchBranch, keys.RebaseBranch, keys.DeleteTag, keys.RemoveRemote,
 		keys.ShowUnstaged, keys.ShowStaged:
 		if _, loading := a.waiting(); loading || len(a.ahead) > 0 {
 			return a.warn(viewLoadingText), true
