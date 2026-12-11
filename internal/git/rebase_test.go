@@ -104,7 +104,14 @@ func checkAndRun(t *testing.T, f *rebaseFixture, kind RebaseKind, selected []str
 	if err != nil {
 		t.Fatalf("RebaseCheck: %v", err)
 	}
-	out, err := f.r.RebaseRun(context.Background(), info, message, editor)
+	var messages map[string]string
+	if kind == RebaseReword {
+		messages = map[string]string{}
+		for _, h := range info.Selected {
+			messages[h] = message
+		}
+	}
+	out, err := f.r.RebaseRun(context.Background(), info, messages, editor)
 	return info, out, err
 }
 
@@ -310,7 +317,7 @@ func TestRebaseHooks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := f.r.RebaseRun(context.Background(), info, "new text", copyEditor)
+		out, err := f.r.RebaseRun(context.Background(), info, map[string]string{f.hashes[1]: "new text"}, copyEditor)
 		if err == nil {
 			t.Fatal("no error")
 		}
@@ -344,12 +351,6 @@ func TestRebaseCheckRefusals(t *testing.T) {
 	t.Run("no commit", func(t *testing.T) {
 		f := newRebaseFixture(t, 2)
 		if _, err := f.r.RebaseCheck(ctx, RebaseResetAuthors, nil); !errors.Is(err, ErrNoCommitSelected) {
-			t.Errorf("error %v", err)
-		}
-	})
-	t.Run("reword two", func(t *testing.T) {
-		f := newRebaseFixture(t, 3)
-		if _, err := f.r.RebaseCheck(ctx, RebaseReword, f.hashes[:2]); !errors.Is(err, ErrRewordMany) {
 			t.Errorf("error %v", err)
 		}
 	})
@@ -508,6 +509,33 @@ func TestRebaseUpstream(t *testing.T) {
 	}
 }
 
+func TestRebaseNotOnUpstream(t *testing.T) {
+	f := newRebaseFixture(t, 5)
+	bare := filepath.Join(t.TempDir(), "origin.git")
+	f.tr.Git("init", "-q", "--bare", bare)
+	f.tr.Git("remote", "add", "origin", bare)
+	f.tr.Git("push", "-q", "origin", f.hashes[1]+":refs/heads/main")
+	f.tr.Git("fetch", "-q", "origin")
+	f.tr.Git("branch", "-q", "--set-upstream-to=origin/main", "main")
+	ctx := context.Background()
+	for _, tc := range []struct {
+		sel       []string
+		want, all int
+	}{
+		{[]string{f.hashes[0]}, 3, 5},
+		{[]string{f.hashes[1], f.hashes[3]}, 3, 4},
+		{[]string{f.hashes[3]}, 0, 2},
+	} {
+		info, err := f.r.RebaseCheck(ctx, RebaseReword, tc.sel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.NotOnUpstream != tc.want || info.Rewritten != tc.all {
+			t.Errorf("%v: NotOnUpstream %d, Rewritten %d", tc.sel, info.NotOnUpstream, info.Rewritten)
+		}
+	}
+}
+
 func TestRebaseSpacesInPaths(t *testing.T) {
 	isolate(t)
 	tr := testutil.NewRepo(t)
@@ -561,7 +589,7 @@ func TestRebaseCancel(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	start := time.Now()
-	_, err = f.r.RebaseRun(ctx, info, "new text", copyEditor)
+	_, err = f.r.RebaseRun(ctx, info, map[string]string{f.hashes[1]: "new text"}, copyEditor)
 	if err == nil {
 		t.Fatal("no error")
 	}
@@ -588,7 +616,7 @@ func TestRebaseRunHistoryChanged(t *testing.T) {
 	}
 	f.tr.Write("more.txt", "more\n")
 	f.tr.Commit("more")
-	if _, err := f.r.RebaseRun(context.Background(), info, "", copyEditor); !errors.Is(err, ErrHistoryChanged) {
+	if _, err := f.r.RebaseRun(context.Background(), info, nil, copyEditor); !errors.Is(err, ErrHistoryChanged) {
 		t.Errorf("error %v", err)
 	}
 }

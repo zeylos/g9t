@@ -84,14 +84,14 @@ func TestRewordDraftStaysWhenTheBoxDoesNotFit(t *testing.T) {
 	r := historyRepo(t, 3)
 	h := historyHarness(t, r)
 	head := strings.TrimSpace(r.Git("rev-parse", "HEAD"))
-	h.a.rewrites = rewriteState{draftHash: head, draftText: "kept text"}
+	h.a.rewrites = rewriteState{drafts: map[string]string{head: "kept text"}}
 	h.resize(120, 6)
 	h.keys("r")
 	h.run(nil)
 	if tb := h.a.textBox(); tb != nil {
 		t.Skipf("the box opened at 120x6; the test needs a smaller terminal")
 	}
-	if got := h.a.rewrites; got.draftHash != head || got.draftText != "kept text" {
+	if got := h.a.rewrites; got.drafts[head] != "kept text" {
 		t.Errorf("the draft was lost: %+v (message %q)", got, h.a.msg.text)
 	}
 	h.resize(120, 36)

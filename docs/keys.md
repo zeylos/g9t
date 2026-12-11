@@ -209,12 +209,14 @@ Yank menu of the file tree: `yy` path, `yf` file path.
 | `0` | `scroll-start` | Move the table back to the start |
 | `b` | `mark-base` | Mark base |
 | `s` | `show-message` | Message |
-| `r` | `reword` | Reword the commit under the cursor |
+| `r` | `reword` | Reword the commit under the cursor, or each commit of the `V` selection |
 | `R` | `reset-authors` | Reset the authors of the commit under the cursor or of the `V` selection |
 | `<C-r>` | `rebase-interactive` | Start an interactive rebase with the terminal and your editor. The commit under the cursor, or the oldest commit of the `V` selection, is the oldest commit in the todo list |
 | `<C-x>` | `reset-mixed` | Reset the branch to the first parent of the commit under the cursor, after a confirmation. The commit and each newer commit leave the branch. Their changes stay in the working tree as unstaged changes |
 
 `R`, `r`, `<C-r>` and `<C-x>` work only in the commit table of the current branch (`:commits`). In another table they show a warning.
+
+With a `V` selection of many commits, `r` opens one text box for each commit, from the oldest to the newest. `<C-s>` keeps the text and opens the next box. A commit with an unchanged text stays as it is. When no text changed, `g9t` shows `No change`. `g9t` refuses an empty text. `<Esc>` cancels all the boxes, and it asks first when an earlier box holds a changed text. One confirmation follows the last box, and one rebase rewords all the changed commits. An answer of no shows the last box again. After a failed rebase, the next `r` offers each failed text once.
 
 `<C-r>` runs `git rebase -i <first parent of the commit>`, or `git rebase -i --root` for a root commit.
 

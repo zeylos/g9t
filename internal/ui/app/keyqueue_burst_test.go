@@ -507,7 +507,7 @@ func TestRewordFailureShowsCauseAndKeepsDraft(t *testing.T) {
 	h.keys("<C-s>")
 	h.wantDialog("Reword?")
 	h.keys("y")
-	if h.a.rewrites.draftText == "" {
+	if len(h.a.rewrites.drafts) == 0 {
 		t.Error("the draft is not saved before the action")
 	}
 	h.finishOps()
@@ -518,7 +518,7 @@ func TestRewordFailureShowsCauseAndKeepsDraft(t *testing.T) {
 	if h.a.top().name() != "output" || !strings.Contains(h.screen(), "g9t aborted the rebase. The repository is as before.") {
 		t.Errorf("no note in the output view:\n%s", h.screen())
 	}
-	if h.a.rewrites.draftText == "" {
+	if len(h.a.rewrites.drafts) == 0 {
 		t.Error("the draft is lost after the failure")
 	}
 }
@@ -530,12 +530,12 @@ func TestRewordDraftSurvivesStop(t *testing.T) {
 	h.keys("r")
 	h.typeText(" kept")
 	h.keys("<C-s>", "y")
-	if !strings.Contains(h.a.rewrites.draftText, "kept") {
-		t.Fatalf("draft %q", h.a.rewrites.draftText)
+	if d := h.a.rewrites.drafts; len(d) != 1 || !strings.Contains(fmt.Sprint(d), "kept") {
+		t.Fatalf("drafts %v", d)
 	}
 	h.finishOps()
-	if h.a.rewrites.draftText != "" {
-		t.Errorf("the draft stays after success: %q", h.a.rewrites.draftText)
+	if len(h.a.rewrites.drafts) != 0 {
+		t.Errorf("the draft stays after success: %v", h.a.rewrites.drafts)
 	}
 }
 

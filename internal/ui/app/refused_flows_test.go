@@ -290,10 +290,10 @@ func TestRewordDraftSurvivesAFlowThatAnInputStopped(t *testing.T) {
 	r := historyRepo(t, 3)
 	h := historyHarness(t, r)
 	head := strings.TrimSpace(r.Git("rev-parse", "HEAD"))
-	h.a.rewrites = rewriteState{draftHash: head, draftText: "kept text"}
+	h.a.rewrites = rewriteState{drafts: map[string]string{head: "kept text"}}
 	start := h.heldKeys("r")
 	h.wantRefusedByInput(start, "Reword")
-	if got := h.a.rewrites; got.draftHash != head || got.draftText != "kept text" {
+	if got := h.a.rewrites; got.drafts[head] != "kept text" {
 		t.Fatalf("the draft was lost: %+v", got)
 	}
 	h.keys("r")

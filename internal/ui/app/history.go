@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -14,20 +15,19 @@ import (
 
 const (
 	noExecutableText = "g9t cannot find its own program file"
-	rewordManyText   = "Reword works on one commit"
 	emptyTextText    = "The commit text is empty"
 )
 
-// rewriteState keeps the text of the last failed reword. The next reword of the same commit offers it once.
+// rewriteState keeps the texts of the last failed reword, by commit hash. The next reword of a commit offers its text once.
 type rewriteState struct {
-	draftHash string
-	draftText string
+	drafts map[string]string
 }
 
 type rewriteRequest struct {
 	kind   git.RebaseKind
 	hashes []string
 	labels []string
+	shorts []string
 	branch string
 	short  string
 	index  int
@@ -35,10 +35,10 @@ type rewriteRequest struct {
 
 // historyCheck is the result of the check command that precedes a reset of authors or a reword.
 type historyCheck struct {
-	req   rewriteRequest
-	info  git.RebaseInfo
-	body  string
-	ident string
+	req    rewriteRequest
+	info   git.RebaseInfo
+	bodies []string // the text of each commit of info.Selected
+	ident  string
 }
 
 // showsHead reports whether a commit table of ref shows the history of HEAD.
@@ -115,13 +115,12 @@ func (s *tableScreen) startRewrite(a *Model, kind git.RebaseKind) tea.Cmd {
 	switch {
 	case a.executable == "":
 		return a.warn(noExecutableText)
-	case kind == git.RebaseReword && len(rows) > 1:
-		return a.warn(rewordManyText)
 	}
 	req := rewriteRequest{kind: kind, short: cur.name, index: s.index[cur.id], branch: s.data.head.Branch}
 	for _, r := range rows {
 		req.hashes = append(req.hashes, r.hash)
 		req.labels = append(req.labels, commitLabel(r.commit))
+		req.shorts = append(req.shorts, r.commit.Short)
 	}
 	repo := a.repo
 	return load(a, s.key("history"), func(ctx context.Context) (historyCheck, error) {
@@ -132,8 +131,14 @@ func (s *tableScreen) startRewrite(a *Model, kind git.RebaseKind) tea.Cmd {
 		}
 		res.info = info
 		if kind == git.RebaseReword {
-			res.body, err = repo.CommitBody(ctx, info.Oldest)
-			return res, err
+			for _, h := range info.Selected {
+				body, err := repo.CommitBody(ctx, h)
+				if err != nil {
+					return res, err
+				}
+				res.bodies = append(res.bodies, body)
+			}
+			return res, nil
 		}
 		res.ident = authorIdent(ctx, repo)
 		return res, nil
@@ -176,8 +181,6 @@ func refusalText(err error) string {
 	switch {
 	case errors.Is(err, git.ErrNoCommitSelected):
 		return "No commit is selected"
-	case errors.Is(err, git.ErrRewordMany):
-		return rewordManyText
 	case errors.Is(err, git.ErrMergeInRange):
 		return "The range has a merge commit"
 	case errors.Is(err, git.ErrUnknownCommit):
@@ -238,7 +241,7 @@ func (s *tableScreen) confirmReset(a *Model, c historyCheck) tea.Cmd {
 		summary: rebaseSummary,
 		note:    rebaseAbortNote,
 		run: func(ctx context.Context) (string, error) {
-			return repo.RebaseRun(ctx, info, "", editor)
+			return repo.RebaseRun(ctx, info, nil, editor)
 		},
 		success: func(a *Model, _ string) tea.Cmd {
 			s.placeAt = req.index + 1
@@ -266,38 +269,95 @@ func rewrittenLine(n int) string {
 	return fmt.Sprintf("%d commits get a new hash", n)
 }
 
-func (s *tableScreen) openReword(a *Model, c historyCheck) tea.Cmd {
-	info, req := c.info, c.req
-	original := c.body
-	initial := original
-	st := &a.rewrites
-	restored := st.draftHash == info.Oldest
-	if restored {
-		initial = st.draftText
+func (r rewriteRequest) indexOf(hash string) int {
+	for i, h := range r.hashes {
+		if h == hash {
+			return i
+		}
 	}
-	opened := a.openTextBox("Reword "+req.short, initial, func(text string) tea.Cmd {
-		switch {
-		case strings.TrimSpace(text) == "":
+	return -1
+}
+
+func (s *tableScreen) openReword(a *Model, c historyCheck) tea.Cmd {
+	return s.openRewordAt(a, c, 0, nil)
+}
+
+// openRewordAt opens the box of the commit at position pos of info.Selected. texts has the changed texts of the earlier boxes.
+func (s *tableScreen) openRewordAt(a *Model, c historyCheck, pos int, texts map[string]string) tea.Cmd {
+	info, req := c.info, c.req
+	hash, original := info.Selected[pos], c.bodies[pos]
+	short := req.shorts[req.indexOf(hash)]
+	title := "Reword " + short
+	if n := len(info.Selected); n > 1 {
+		title += fmt.Sprintf(" (%d of %d)", pos+1, n)
+	}
+	initial := original
+	draft, restored := a.rewrites.drafts[hash]
+	if restored {
+		initial = draft
+	}
+	opened := a.openTextBox(title, initial, func(text string) tea.Cmd {
+		if strings.TrimSpace(text) == "" {
 			return a.boxRefuse(emptyTextText)
-		case strings.TrimSpace(text) == strings.TrimSpace(original):
+		}
+		next := maps.Clone(texts)
+		if next == nil {
+			next = map[string]string{}
+		}
+		if strings.TrimSpace(text) == strings.TrimSpace(original) {
+			delete(next, hash)
+		} else {
+			next[hash] = text
+		}
+		switch {
+		case pos+1 < len(info.Selected):
+			a.textBox().refused = true
+			a.closeInput()
+			return s.openRewordAt(a, c, pos+1, next)
+		case len(next) == 0:
 			return a.info("No change")
 		}
-		return s.confirmReword(a, c, text)
+		return s.confirmReword(a, c, next)
 	})
-	if opened && restored {
-		*st = rewriteState{}
+	if opened {
+		a.textBox().askClose = len(texts) > 0
+		if restored {
+			delete(a.rewrites.drafts, hash)
+		}
 	}
 	return nil
 }
 
+// rewordedFrom counts the commits from the oldest one with a new text to HEAD.
+func rewordedFrom(info git.RebaseInfo, texts map[string]string) int {
+	for i, h := range info.Range {
+		if _, ok := texts[h]; ok {
+			return len(info.Range) - i
+		}
+	}
+	return 0
+}
+
 // confirmReword puts the confirmation over the text box. An answer of no shows the box again with its text.
-func (s *tableScreen) confirmReword(a *Model, c historyCheck, text string) tea.Cmd {
+func (s *tableScreen) confirmReword(a *Model, c historyCheck, texts map[string]string) tea.Cmd {
 	info, req := c.info, c.req
 	tb := a.textBox()
 	tb.refused = true
-	tail := []string{rewrittenLine(info.Rewritten)}
-	if info.OnUpstream {
+	var changed, items []string
+	for _, h := range info.Selected {
+		if _, ok := texts[h]; ok {
+			changed = append(changed, h)
+			items = append(items, "  "+req.labels[req.indexOf(h)])
+		}
+	}
+	from := rewordedFrom(info, texts)
+	tail := []string{rewrittenLine(from)}
+	if info.OnUpstream && from > info.NotOnUpstream {
 		tail = append(tail, upstreamWarning)
+	}
+	title := "Reword?"
+	if len(changed) > 1 {
+		title = fmt.Sprintf("Reword %d commits?", len(changed))
 	}
 	editor := sequenceEditor(a.executable)
 	repo := a.repo
@@ -307,22 +367,25 @@ func (s *tableScreen) confirmReword(a *Model, c historyCheck, text string) tea.C
 		summary: rebaseSummary,
 		note:    rebaseAbortNote,
 		run: func(ctx context.Context) (string, error) {
-			return repo.RebaseRun(ctx, info, text, editor)
+			return repo.RebaseRun(ctx, info, texts, editor)
 		},
 		success: func(a *Model, _ string) tea.Cmd {
 			s.placeAt = req.index + 1
 			a.rewrites = rewriteState{}
-			return a.info("Reworded " + req.short)
+			if len(changed) == 1 {
+				return a.info("Reworded " + req.shorts[req.indexOf(changed[0])])
+			}
+			return a.info("Reworded " + plural(len(changed), "commit", "commits"))
 		},
 	}
-	box := overlay.NewConfirmList(a.th, "Reword?", rewriteHead(req, info), rewriteItems(req), tail, maxListedCommits).WithLabels("Reword", cancelLabel)
+	box := overlay.NewConfirmList(a.th, title, rewriteHead(req, info), items, tail, maxListedCommits).WithLabels("Reword", cancelLabel)
 	if !box.FitsAll(a.dialogW(), a.geo.bodyH) {
 		return a.warn(tooSmallDialog)
 	}
 	a.input = &confirmState{
 		c: box,
 		yes: func() tea.Cmd {
-			a.rewrites = rewriteState{draftHash: info.Oldest, draftText: text}
+			a.rewrites = rewriteState{drafts: texts}
 			return a.startOp(o)
 		},
 		prev:   tb,

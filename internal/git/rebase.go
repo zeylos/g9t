@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -22,7 +23,6 @@ const (
 
 var (
 	ErrNoCommitSelected = errors.New("no commit is selected")
-	ErrRewordMany       = errors.New("reword accepts one commit only")
 	ErrDetachedHead     = errors.New("HEAD is detached")
 	ErrOperationRunning = errors.New("a rebase, a merge, a cherry-pick, a revert or a bisect is in progress")
 	ErrNotAncestor      = errors.New("the commit is not an ancestor of HEAD")
@@ -40,11 +40,13 @@ type RebaseInfo struct {
 	Oldest     string   // full hash of the oldest selected commit
 	Parent     string   // full hash of its first parent; empty when Oldest is a root commit
 	Root       bool
-	Rewritten  int      // commits that get a new hash: from Oldest to HEAD
-	OnUpstream bool     // at least one rewritten commit is on the upstream of the current branch
-	Head       string   // full hash of HEAD at the check
-	Branch     string   // full ref of HEAD at the check
-	Range      []string // full hashes from Oldest to HEAD at the check, oldest first
+	Rewritten  int  // commits that get a new hash: from Oldest to HEAD
+	OnUpstream bool // at least one rewritten commit is on the upstream of the current branch
+	// NotOnUpstream counts the commits of Range that the upstream lacks. They are the newest ones.
+	NotOnUpstream int
+	Head          string   // full hash of HEAD at the check
+	Branch        string   // full ref of HEAD at the check
+	Range         []string // full hashes from Oldest to HEAD at the check, oldest first
 }
 
 var fullHash = regexp.MustCompile(`^[0-9a-fA-F]{4,64}$`)
@@ -119,9 +121,6 @@ func (r *Repo) RebaseCheck(ctx context.Context, kind RebaseKind, selected []stri
 	if len(selected) == 0 {
 		return info, ErrNoCommitSelected
 	}
-	if kind == RebaseReword && len(selected) > 1 {
-		return info, ErrRewordMany
-	}
 	if r.operationRunning() {
 		return info, ErrOperationRunning
 	}
@@ -190,6 +189,11 @@ func (r *Repo) RebaseCheck(ctx context.Context, kind RebaseKind, selected []stri
 	if err != nil {
 		return info, err
 	}
+	if info.OnUpstream {
+		if info.NotOnUpstream, err = r.countNotOnUpstream(ctx, oldest); err != nil {
+			return info, err
+		}
+	}
 	return info, r.checkNoStaged(ctx)
 }
 
@@ -239,16 +243,25 @@ func (r *Repo) rewritesUpstream(ctx context.Context, oldest string) (bool, error
 	return r.isAncestor(ctx, oldest, upstream)
 }
 
+func (r *Repo) countNotOnUpstream(ctx context.Context, oldest string) (int, error) {
+	out, err := r.run(ctx, "rev-list", "--count", "HEAD", "--not", oldest+"^@", "@{upstream}")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(strings.TrimSpace(string(out)))
+}
+
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// RebaseRun rewrites the commits. message is the new text for RebaseReword and is ignored for RebaseResetAuthors.
+// RebaseRun rewrites the commits. messages maps the hash of a selected commit to its new text for RebaseReword.
+// A selected commit that has no entry keeps its text. RebaseResetAuthors ignores messages.
 // editor returns the shell command that git runs as the sequence editor, without the todo file argument.
 // On a failure it aborts the rebase that this run started: git restores HEAD, the index, the working tree and the autostash.
 // It never aborts a rebase that it did not start.
 // The returned error has the cause of the failure as its text; the returned string has the full output.
-func (r *Repo) RebaseRun(ctx context.Context, info RebaseInfo, message string, editor func(prepared string) string) (string, error) {
+func (r *Repo) RebaseRun(ctx context.Context, info RebaseInfo, messages map[string]string, editor func(prepared string) string) (string, error) {
 	if info.Kind != RebaseResetAuthors && info.Kind != RebaseReword {
 		return "", ErrUnknownRebase
 	}
@@ -270,7 +283,14 @@ func (r *Repo) RebaseRun(ctx context.Context, info RebaseInfo, message string, e
 	}
 	defer os.RemoveAll(dir)
 
-	prepared, err := writeRebaseTodo(dir, info, message, list, selected)
+	if info.Kind == RebaseReword {
+		for h := range messages {
+			if !selected[h] {
+				return "", fmt.Errorf("%w: %s", ErrUnknownCommit, h)
+			}
+		}
+	}
+	prepared, err := writeRebaseTodo(dir, info, messages, list, selected)
 	if err != nil {
 		return "", err
 	}
@@ -342,23 +362,29 @@ func verifyRebaseRange(info RebaseInfo, list []rangeCommit) error {
 	return nil
 }
 
-func writeRebaseTodo(dir string, info RebaseInfo, message string, list []rangeCommit, selected map[string]bool) (string, error) {
+func writeRebaseTodo(dir string, info RebaseInfo, messages map[string]string, list []rangeCommit, selected map[string]bool) (string, error) {
 	// --allow-empty: without it, the amend of an empty commit fails with "No changes".
 	// --cleanup=verbatim and --cleanup=whitespace: a commit.cleanup=strip setting must not remove the lines that start with #.
 	execLine := "exec git commit --amend --reset-author --no-edit --no-verify --allow-empty --allow-empty-message --cleanup=verbatim"
-	if info.Kind == RebaseReword {
-		messagePath := filepath.Join(dir, "message")
-		if err := os.WriteFile(messagePath, []byte(message), 0o600); err != nil {
-			return "", err
-		}
-		execLine = "exec git commit --amend --allow-empty --cleanup=whitespace -F " + shellQuote(messagePath)
-	}
 	var todo strings.Builder
 	for _, c := range list {
 		todo.WriteString("pick " + c.hash + "\n")
-		if selected[c.hash] {
-			todo.WriteString(execLine + "\n")
+		if !selected[c.hash] {
+			continue
 		}
+		if info.Kind != RebaseReword {
+			todo.WriteString(execLine + "\n")
+			continue
+		}
+		message, ok := messages[c.hash]
+		if !ok {
+			continue
+		}
+		messagePath := filepath.Join(dir, "message-"+c.hash)
+		if err := os.WriteFile(messagePath, []byte(message), 0o600); err != nil {
+			return "", err
+		}
+		todo.WriteString("exec git commit --amend --allow-empty --cleanup=whitespace -F " + shellQuote(messagePath) + "\n")
 	}
 	prepared := filepath.Join(dir, "todo")
 	if err := os.WriteFile(prepared, []byte(todo.String()), 0o600); err != nil {

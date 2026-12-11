@@ -306,15 +306,6 @@ func TestRewordCancelKeepsText(t *testing.T) {
 	}
 }
 
-func TestRewordTwoRows(t *testing.T) {
-	t.Parallel()
-	h := historyHarness(t, historyRepo(t, 3))
-	h.keys("V", "j", "r")
-	if h.message() != "Reword works on one commit" || h.a.input != nil {
-		t.Errorf("message %q, input %v", h.message(), h.a.input)
-	}
-}
-
 func TestRewordFailureKeepsText(t *testing.T) {
 	t.Parallel()
 	r := historyRepo(t, 3)

@@ -14,6 +14,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `r` in the commit table rewords all the commits of the `V` selection in one rebase. A text box opens for each commit, and one confirmation follows the last box.
 - A table filter with more than one word shows the rows that contain each word, in any cell.
 - The first view is the staged changes when no unstaged change exists, and the commits view when no change exists and no review comment shows in the unstaged changes.
 - GoReleaser builds the archives, the checksums and the container image of a release.

@@ -21,7 +21,7 @@ func TestRebaseRunRefusesWhenAnotherRebaseRuns(t *testing.T) {
 	f.tr.Git("commit", "-q", "-m", "user commit during rebase")
 	head := f.tr.Git("rev-parse", "HEAD")
 	log := f.tr.Git("log", "--format=%s")
-	out, err := f.r.RebaseRun(bg, info, "", copyEditor)
+	out, err := f.r.RebaseRun(bg, info, nil, copyEditor)
 	if !errors.Is(err, ErrOperationRunning) {
 		t.Fatalf("err = %v, out = %q", err, out)
 	}
@@ -83,7 +83,7 @@ func TestRebaseRunHistoryChangedByAmend(t *testing.T) {
 			f.tr.Git("commit", "-q", "--amend", "-m", "amended elsewhere")
 			amended := f.tr.Git("rev-parse", "HEAD")
 			before := readCommits(t, f.tr)
-			if _, err := f.r.RebaseRun(bg, info, "", copyEditor); !errors.Is(err, ErrHistoryChanged) {
+			if _, err := f.r.RebaseRun(bg, info, nil, copyEditor); !errors.Is(err, ErrHistoryChanged) {
 				t.Fatalf("err = %v", err)
 			}
 			if got := f.tr.Git("rev-parse", "HEAD"); got != amended {
@@ -117,7 +117,7 @@ func TestRebaseRefusesStagedChanges(t *testing.T) {
 	}
 	f.tr.Git("add", "f0.txt")
 	state := f.tr.Git("status", "--porcelain=v1")
-	if _, err := f.r.RebaseRun(bg, info, "", copyEditor); !errors.Is(err, ErrStagedChanges) {
+	if _, err := f.r.RebaseRun(bg, info, nil, copyEditor); !errors.Is(err, ErrStagedChanges) {
 		t.Errorf("run: err = %v", err)
 	}
 	if got := f.tr.Git("status", "--porcelain=v1"); got != state {
@@ -140,7 +140,7 @@ func TestRebaseEndToEndEditorRefusesOtherCommits(t *testing.T) {
 		script := `echo "pick ` + f.hashes[0][:10] + ` extra" >> "$2"; exec ` + quoted(bin) + ` sequence-editor "$1" "$2"`
 		return "sh -c " + quoted(script) + " sh " + quoted(prepared)
 	}
-	out, err := f.r.RebaseRun(bg, info, "", editor)
+	out, err := f.r.RebaseRun(bg, info, nil, editor)
 	if err == nil {
 		t.Fatalf("no error, out %q", out)
 	}
@@ -213,7 +213,7 @@ func TestRebaseErrorTextIsTheCause(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := f.r.RebaseRun(bg, info, "new text", copyEditor)
+	out, err := f.r.RebaseRun(bg, info, map[string]string{f.hashes[1]: "new text"}, copyEditor)
 	if err == nil {
 		t.Fatal("no error")
 	}
@@ -256,7 +256,7 @@ func TestRebaseRunRefusesAfterASwitchToAnotherBranchAtTheSameCommit(t *testing.T
 	}
 	f.tr.Git("checkout", "-q", "twin")
 	head := f.tr.Git("rev-parse", "twin")
-	out, err := f.r.RebaseRun(bg, info, "", copyEditor)
+	out, err := f.r.RebaseRun(bg, info, nil, copyEditor)
 	if !errors.Is(err, ErrHistoryChanged) {
 		t.Fatalf("err = %v, out = %q", err, out)
 	}

@@ -254,6 +254,8 @@ type textBoxState struct {
 	closed  func(text string)
 	draft   bool
 	pending bool
+	// askClose makes <Esc> ask the close question even when this box has no edit: an earlier box of a sequence holds a text.
+	askClose bool
 	// keepNote is optional. It is the line of the question for <Esc>: the text stays after the close.
 	keepNote string
 	// cancel is optional. It runs for <C-c> in the saving state, instead of the quit.
@@ -383,6 +385,9 @@ func (s *textBoxState) update(a *Model, msg tea.Msg) tea.Cmd {
 		return nil
 	}
 	ev, cmd := s.box.Update(msg)
+	if ev == overlay.BoxCancelled && s.askClose {
+		ev = overlay.BoxCancelAsk
+	}
 	switch ev {
 	case overlay.BoxSaved:
 		if !a.boxFits(s) {
