@@ -544,6 +544,7 @@ func TestSwitchKeyIsNeverKeptOrReplayed(t *testing.T) {
 	for _, act := range []string{"1", "2"} {
 		r := amendRepo(t)
 		h := newHarness(t, r, 120, 36)
+		h.command("diff")
 		h.keys("C")
 		h.typeText("text")
 		_, save := h.a.Update(keyMsg("<C-s>"))

@@ -23,6 +23,31 @@ func (r *Repo) Status(ctx context.Context) ([]StatusEntry, error) {
 	return parseStatus(out)
 }
 
+// PendingChanges reports whether the working tree has unstaged changes (untracked and conflicted files count) and whether the index has staged changes.
+func (r *Repo) PendingChanges(ctx context.Context) (unstaged, staged bool, err error) {
+	out, err := r.run(ctx, "status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignore-submodules=untracked")
+	if err != nil {
+		return false, false, err
+	}
+	entries, err := parseStatus(out)
+	if err != nil {
+		return false, false, err
+	}
+	unstaged, staged = pendingChanges(entries)
+	return unstaged, staged, nil
+}
+
+func pendingChanges(entries []StatusEntry) (unstaged, staged bool) {
+	for _, e := range entries {
+		if e.Untracked || e.Unmerged || e.Y != '.' {
+			unstaged = true
+		} else if e.X != '.' {
+			staged = true
+		}
+	}
+	return unstaged, staged
+}
+
 // Unmerged lists the paths that have a merge conflict. It reads only the index, so it is much faster than Status in a large repository.
 func (r *Repo) Unmerged(ctx context.Context) ([]string, error) {
 	out, err := r.run(ctx, "ls-files", "-u", "-z")

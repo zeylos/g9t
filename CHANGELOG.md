@@ -9,6 +9,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The first view is the staged changes when no unstaged change exists, and the commits view when no change exists and no review comment shows in the unstaged changes.
 - GoReleaser builds the archives, the checksums and the container image of a release.
 - The documentation of the model, the forges, the raw git command and the configuration is in `docs/`.
 

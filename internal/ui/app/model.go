@@ -279,7 +279,7 @@ func (a *Model) Init() tea.Cmd {
 		warn,
 		requestBG,
 		holdLimit,
-		a.showDiff(git.Pair{Kind: git.PairSides, Base: git.Index(), Compare: git.Worktree()}, "", "", modeReset),
+		a.showStart(),
 		a.startPoll(),
 		a.loadRefNames(),
 		a.loadUpstream(),

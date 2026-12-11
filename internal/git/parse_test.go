@@ -152,3 +152,27 @@ func TestErrorFirstLine(t *testing.T) {
 		t.Errorf("Error = %q", got)
 	}
 }
+
+func TestPendingChanges(t *testing.T) {
+	tests := []struct {
+		name             string
+		in               []StatusEntry
+		unstaged, staged bool
+	}{
+		{"no entry", nil, false, false},
+		{"unstaged only", []StatusEntry{{X: '.', Y: 'M'}}, true, false},
+		{"staged only", []StatusEntry{{X: 'M', Y: '.'}, {X: 'A', Y: '.'}}, false, true},
+		{"staged and unstaged in one file", []StatusEntry{{X: 'M', Y: 'M'}}, true, false},
+		{"staged and unstaged in two files", []StatusEntry{{X: 'M', Y: '.'}, {X: '.', Y: 'D'}}, true, true},
+		{"untracked", []StatusEntry{{X: '?', Y: '?', Untracked: true}}, true, false},
+		{"conflict", []StatusEntry{{X: 'U', Y: 'U', Unmerged: true}}, true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			unstaged, staged := pendingChanges(tt.in)
+			if unstaged != tt.unstaged || staged != tt.staged {
+				t.Fatalf("got %v, %v, want %v, %v", unstaged, staged, tt.unstaged, tt.staged)
+			}
+		})
+	}
+}

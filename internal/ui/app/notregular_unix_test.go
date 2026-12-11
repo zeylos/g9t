@@ -18,6 +18,7 @@ func TestReadErrorNotRegularFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := newHarness(t, r, 120, 30)
+	h.command("diff")
 	rp := h.diff().rp
 	change := git.FileChange{Path: "pipe", Status: '?'}
 	if res := h.a.readFile(context.Background(), rp, change, 3); res.msg != "Not a regular file" || res.err != nil {

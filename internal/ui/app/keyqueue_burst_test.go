@@ -388,6 +388,7 @@ func TestPushBusyFirst(t *testing.T) {
 	t.Parallel()
 	r, _ := remoteRepo(t, false)
 	h := newHarness(t, r, 120, 36)
+	h.command("diff")
 	h.startOp(okOp("Commit"))
 	h.keys("P")
 	h.wantExactMessage("A git command runs")
@@ -401,6 +402,7 @@ func TestPushTargetChangedIsWarning(t *testing.T) {
 	r.Write("b.txt", "two\n")
 	r.Commit("second")
 	h := newHarness(t, r, 120, 36)
+	h.command("diff")
 	h.keys("P")
 	if len(h.ops) != 1 {
 		t.Fatalf("%d actions", len(h.ops))

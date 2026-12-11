@@ -167,6 +167,57 @@ func TestStatusReal(t *testing.T) {
 	}
 }
 
+func TestPendingChangesReal(t *testing.T) {
+	tr, r := newRepo(t)
+	ctx := context.Background()
+	check := func(name string, wantUnstaged, wantStaged bool) {
+		t.Helper()
+		unstaged, staged, err := r.PendingChanges(ctx)
+		if err != nil || unstaged != wantUnstaged || staged != wantStaged {
+			t.Fatalf("%s: got %v, %v, %v, want %v, %v", name, unstaged, staged, err, wantUnstaged, wantStaged)
+		}
+	}
+	check("clean", false, false)
+	tr.Write("seed.txt", "changed\n")
+	tr.Git("add", "seed.txt")
+	check("staged", false, true)
+	tr.Write("seed.txt", "changed again\n")
+	check("staged and unstaged", true, false)
+	tr.Git("add", "seed.txt")
+	tr.Write("new.txt", "x\n")
+	check("untracked", true, true)
+}
+
+func TestPendingChangesSubmodule(t *testing.T) {
+	tr, r := newRepo(t)
+	sub := testutil.NewRepo(t)
+	sub.Write("f.txt", "f\n")
+	sub.Commit("sub")
+	tr.Git("-c", "protocol.file.allow=always", "submodule", "add", "-q", sub.Dir, "sm")
+	tr.Commit("add submodule")
+	ctx := context.Background()
+	check := func(name string, wantUnstaged bool) {
+		t.Helper()
+		unstaged, staged, err := r.PendingChanges(ctx)
+		if err != nil || unstaged != wantUnstaged || staged {
+			t.Fatalf("%s: got %v, %v, %v, want %v, false", name, unstaged, staged, err, wantUnstaged)
+		}
+		if listed := tr.Git("diff", "--name-status") != ""; listed != wantUnstaged {
+			t.Fatalf("%s: git diff lists the change = %v, want %v", name, listed, wantUnstaged)
+		}
+	}
+	check("clean", false)
+	tr.Write("sm/untracked.txt", "u\n")
+	check("untracked in submodule", false)
+	tr.Write("sm/f.txt", "changed\n")
+	check("modified file in submodule", true)
+	tr.Git("-C", "sm", "checkout", "-q", "f.txt")
+	check("restored", false)
+	tr.Write("sm/f.txt", "changed\n")
+	tr.Git("-C", "sm", "commit", "-q", "-am", "next")
+	check("new commit in submodule", true)
+}
+
 func TestStatusConflict(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow test")

@@ -14,6 +14,7 @@ import (
 	"github.com/zeylos/g9t/internal/diff"
 	"github.com/zeylos/g9t/internal/git"
 	"github.com/zeylos/g9t/internal/highlight"
+	"github.com/zeylos/g9t/internal/review"
 	"github.com/zeylos/g9t/internal/ui/diffview"
 	"github.com/zeylos/g9t/internal/ui/keys"
 	"github.com/zeylos/g9t/internal/ui/text"
@@ -46,6 +47,7 @@ type diffOpen struct {
 	pr                      *prContext
 	headBase                bool
 	from                    *diffScreen
+	start                   bool
 }
 
 // diffWant is the file, the card and the line that a new diff screen shows first.
@@ -60,6 +62,9 @@ type diffResolved struct {
 	head    git.Head
 	fullRef string
 	label   string
+	pair    git.Pair
+	clean   bool
+	rev     review.Review
 }
 
 type fileResult struct {
@@ -149,12 +154,58 @@ func newDiffScreen(a *Model, pair git.Pair, baseLabel, compareLabel string) *dif
 	}
 }
 
+var unstagedPair = sidesPair(git.Index(), git.Worktree())
+
 // startPlaceholder is the diff view that shows Loading... until the first open result replaces it.
 func (a *Model) startPlaceholder() *diffScreen {
-	s := newDiffScreen(a, git.Pair{Kind: git.PairSides, Base: git.Index(), Compare: git.Worktree()}, "", "")
+	s := newDiffScreen(a, unstagedPair, "", "")
 	s.placeholder = true
 	s.showLoading()
 	return s
+}
+
+// showStart picks the first view from the state of the repository: unstaged changes, else staged changes, else the commits.
+func (a *Model) showStart() tea.Cmd {
+	a.opening = &diffOpen{pair: unstagedPair, mode: modeReset, gen: a.stackGen, start: true}
+	store := a.rv.store
+	return load(a, keyDiffOpen, func(ctx context.Context) (diffResolved, error) { return a.resolveStart(ctx, store) })
+}
+
+func (a *Model) resolveStart(ctx context.Context, store *review.Store) (diffResolved, error) {
+	pair := unstagedPair
+	if unstaged, staged, err := a.repo.PendingChanges(ctx); err == nil && !unstaged {
+		if !staged {
+			return a.resolveClean(ctx, store)
+		}
+		pair = sidesPair(git.Ref("HEAD"), git.Index())
+	}
+	res, err := a.resolvePair(ctx, pair)
+	res.pair = pair
+	return res, err
+}
+
+// resolveClean also resolves the unstaged pair and loads the draft file, so that onDiffOpen can look for comments of the unstaged view.
+func (a *Model) resolveClean(ctx context.Context, store *review.Store) (diffResolved, error) {
+	var rev review.Review
+	if store != nil {
+		rev, _ = store.Load()
+	}
+	if len(rev.Comments) > 0 {
+		if res, err := a.resolvePair(ctx, unstagedPair); err == nil {
+			res.pair, res.clean, res.rev = unstagedPair, true, rev
+			return res, nil
+		}
+	}
+	head, err := a.repo.Head(ctx)
+	return diffResolved{clean: true, head: head}, err
+}
+
+// hasStartComments reports whether a comment of the draft file shows in the unstaged view.
+func (a *Model) hasStartComments(res diffResolved) bool {
+	base, compare := a.sideIDs(res.rp)
+	return slices.ContainsFunc(res.rev.Comments, func(c review.Comment) bool {
+		return review.Shows(c, base, compare) != review.Hidden
+	})
 }
 
 // showDiff resolves the pair first. When it fails, the stack stays as it was.
@@ -225,6 +276,12 @@ func (a *Model) onDiffOpen(m loaded[diffResolved]) tea.Cmd {
 		}
 		return tea.Batch(a.resolveFailure(m.err, o.pair, baseLabel, o.compareLabel), a.refreshAfterNotFound(m.err))
 	}
+	if o.start && m.value.clean && !a.hasStartComments(m.value) {
+		return a.startClean(m.value.head, late)
+	}
+	if o.start {
+		o.pair, o.headBase = m.value.pair, m.value.pair.Base.Kind == git.SideRef
+	}
 	if o.compareLabel == "" {
 		o.compareLabel = m.value.label
 	}
@@ -253,6 +310,20 @@ func (a *Model) onDiffOpen(m loaded[diffResolved]) tea.Cmd {
 		}
 		return cmd
 	}
+	return a.placeStart(s, late)
+}
+
+func (a *Model) startClean(head git.Head, late bool) tea.Cmd {
+	a.noteResolved(git.Resolved{}, head, "")
+	cmd := a.placeStart(newTableScreen(a, kindCommits, "", ""), late)
+	if a.msg.text == "" {
+		return tea.Batch(cmd, a.info("Working tree is clean"))
+	}
+	return cmd
+}
+
+// placeStart shows the first view. A late first view goes under the views that the user opened.
+func (a *Model) placeStart(s screen, late bool) tea.Cmd {
 	if late {
 		return a.replaceStart(s)
 	}
@@ -261,8 +332,8 @@ func (a *Model) onDiffOpen(m loaded[diffResolved]) tea.Cmd {
 	return tea.Batch(cmd, a.showStartView())
 }
 
-// replaceStart puts the first diff view in the place of the start placeholder and keeps the views above it.
-func (a *Model) replaceStart(s *diffScreen) tea.Cmd {
+// replaceStart puts the first view in the place of the start placeholder and keeps the views above it.
+func (a *Model) replaceStart(s screen) tea.Cmd {
 	a.forgetScreen(a.stack[0].scr)
 	a.stack[0].scr = s
 	cmd := s.init(a)

@@ -81,6 +81,7 @@ func TestCommitNothingStaged(t *testing.T) {
 	t.Parallel()
 	r, _ := remoteRepo(t, true)
 	h := newHarness(t, r, 120, 36)
+	h.command("diff")
 	h.keys("C")
 	if h.a.input != nil || h.message() != "Nothing staged" {
 		t.Errorf("input %T, message %q", h.a.input, h.message())

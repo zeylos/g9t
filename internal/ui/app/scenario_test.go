@@ -325,7 +325,7 @@ func TestScenarioStash(t *testing.T) {
 	r.Write("untracked.txt", "only in the stash\n")
 	r.Git("stash", "push", "-u", "-q")
 	s := startScenario(t, r)
-	s.see("No changes")
+	s.see("Working tree is clean")
 	s.command("stash")
 	s.see("stash@{0}", "WIP on main", "View: stash(1)")
 	s.keys("<CR>")
@@ -586,9 +586,9 @@ func treeOf(screen string) string {
 func TestScenarioCleanRepository(t *testing.T) {
 	t.Parallel()
 	s := startScenario(t, cleanRepo(t))
-	s.see("No changes", "Working tree is clean", "View: diff(0)")
-	s.command("commits")
-	s.see("first", "View: commits(1)")
+	s.see("first", "Working tree is clean", "View: commits(1)")
+	s.command("diff")
+	s.see("No changes", "View: diff(0)")
 }
 
 func TestScenarioNoCommit(t *testing.T) {

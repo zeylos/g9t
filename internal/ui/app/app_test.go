@@ -200,11 +200,15 @@ func TestCleanAndUnusualRepositories(t *testing.T) {
 	slow(t)
 	t.Parallel()
 	h := newHarness(t, cleanRepo(t), 100, 30)
-	if !strings.Contains(h.screen(), "No changes") {
-		t.Error("no `No changes` in the body")
+	if h.top().name() != kindCommits {
+		t.Errorf("view %q, want the commits view", h.a.viewPath())
 	}
 	if h.message() != "Working tree is clean" {
 		t.Errorf("message %q", h.message())
+	}
+	h.command("diff")
+	if !strings.Contains(h.screen(), "No changes") {
+		t.Error("no `No changes` in the body")
 	}
 
 	r := testutil.NewRepo(t)

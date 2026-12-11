@@ -48,6 +48,9 @@ g9t --help
 
 `g9t` shows the repository of `directory`. The default is the current directory.
 The first screen is the diff view of the unstaged changes: `base` is the index and `compare` is the working tree.
+If no unstaged change exists, the first screen is the diff view of the staged changes.
+If no staged change exists either, the first screen is the diff view of the unstaged changes when a review comment shows there.
+If no review comment shows there, the first screen is the commits view.
 The body shows the first changed file. The file tree shows all changed files.
 The title of the file tree shows two tabs, `Unstaged - 1   Staged - 2`. Press `2` to see the staged changes and `1` to go back.
 Press `?` to see the keys. To quit, type `:q` and press `<CR>`, or press `<C-c>`. `:q` while an action runs asks `Stop <action> and quit?`.

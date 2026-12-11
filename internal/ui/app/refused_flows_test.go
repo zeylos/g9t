@@ -101,6 +101,7 @@ func TestReadRefusalKeepsItsMessageWhenAnInputIsOpen(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHarness(t, r, 120, 36)
+			h.command("diff")
 			if strings.Contains(c.name, "production") {
 				h.a.after = func(_ time.Duration, msg tea.Msg) tea.Cmd {
 					h.timers = append(h.timers, msg)

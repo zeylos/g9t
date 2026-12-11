@@ -312,6 +312,7 @@ func TestYankMenuLegendAndKeys(t *testing.T) {
 func TestYankNothingHere(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, cleanRepo(t), 120, 30)
+	h.command("diff")
 	h.keys("y")
 	if h.message() != "Nothing to yank here" || h.a.input != nil {
 		t.Errorf("message %q input %v", h.message(), h.a.input)
