@@ -248,10 +248,10 @@ func TestCommandCompletionOfPAndM(t *testing.T) {
 	}
 }
 
-func TestHelpViewNamesTheTableOfTheKind(t *testing.T) {
+func TestKeysViewFiltersTheTableOfTheKind(t *testing.T) {
 	cases := []struct{ cmd, want, not string }{
-		{"pr", "pull request table", "merge request table"},
-		{"mr", "merge request table", "pull request table"},
+		{"pr", ":pr", ":mr"},
+		{"mr", ":mr", ":pr"},
 	}
 	for _, c := range cases {
 		t.Run(c.cmd, func(t *testing.T) {
@@ -262,8 +262,8 @@ func TestHelpViewNamesTheTableOfTheKind(t *testing.T) {
 			h.command(c.cmd)
 			h.keys("?")
 			s := h.screen()
-			if !strings.Contains(s, c.want) || strings.Contains(s, c.not) {
-				t.Errorf("help of :%s:\n%s", c.cmd, s)
+			if keysView(t, h).tb.Filter() != c.want || !strings.Contains(s, c.want) || strings.Contains(s, c.not+" ") {
+				t.Errorf("keys of :%s:\n%s", c.cmd, s)
 			}
 		})
 	}

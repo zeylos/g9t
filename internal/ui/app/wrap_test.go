@@ -163,9 +163,9 @@ func TestWrapOptionStartsTheTextViews(t *testing.T) {
 			t.Errorf("the line does not show on several rows:\n%s", h.screen())
 		}
 		h.keys("<Esc>")
-		h.keys("?")
-		if h.a.top().name() != "help" || h.textWrap() != wrap {
-			t.Errorf("wrap %v: the help view has wrap %v", wrap, h.textWrap())
+		h.run(h.a.push(newTextScreen(h.a, "message", "message", "x")))
+		if h.a.top().name() != "message" || h.textWrap() != wrap {
+			t.Errorf("wrap %v: the message view has wrap %v", wrap, h.textWrap())
 		}
 	}
 }
@@ -204,7 +204,6 @@ func TestWrapKeyDoesNothingWithTheTreeFocus(t *testing.T) {
 func TestWrapKeyInTheTextViews(t *testing.T) {
 	t.Parallel()
 	open := map[string]func(h *harness){
-		"help":    func(h *harness) { h.keys("?") },
 		"output":  func(h *harness) { h.startOp(failOp("Stage xy", longText+"\nline two\n")); h.finishOps() },
 		"message": func(h *harness) { h.run(h.a.push(newTextScreen(h.a, "message", "message", longText+"\n"))) },
 	}
@@ -220,7 +219,7 @@ func TestWrapKeyInTheTextViews(t *testing.T) {
 			if h.textWrap() || h.message() != "" {
 				t.Errorf("after w: wrap %v, message %q", h.textWrap(), h.message())
 			}
-			if name != "help" && !h.bodyCut() {
+			if !h.bodyCut() {
 				t.Errorf("the line is not cut:\n%s", h.screen())
 			}
 			h.keys("w")
@@ -312,17 +311,17 @@ func TestWrapEachViewHasItsOwnSetting(t *testing.T) {
 	if !h.wrapped() {
 		t.Fatal("w does not turn wrap on")
 	}
-	h.keys("?")
+	h.run(h.a.push(newTextScreen(h.a, "message", "message", "x")))
 	if h.textWrap() {
-		t.Error("the help view does not start with the option value")
+		t.Error("the message view does not start with the option value")
 	}
 	h.keys("w", "<Esc>")
-	if h.a.top().name() == "help" || !h.wrapped() {
+	if h.a.top().name() == "message" || !h.wrapped() {
 		t.Errorf("the diff view lost its setting: wrap %v", h.wrapped())
 	}
-	h.keys("?")
+	h.run(h.a.push(newTextScreen(h.a, "message", "message", "x")))
 	if h.textWrap() {
-		t.Error("a new help view does not start with the option value")
+		t.Error("a new message view does not start with the option value")
 	}
 }
 
@@ -817,14 +816,14 @@ func TestWrapHasNoLegendHint(t *testing.T) {
 	}
 }
 
-func TestWrapHelpListsTheKey(t *testing.T) {
+func TestWrapKeysListTheKey(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, dirtyRepo(t), 120, 40)
 	h.keys("?")
-	body := helpText(t, h)
-	for _, want := range []string{"toggle-wrap", "wrap or cut long lines"} {
+	body := keysText(h)
+	for _, want := range []string{"w  wrap or cut long lines  :diff", "w  wrap or cut long lines  text-view"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("the help view lacks %q", want)
+			t.Errorf("the keys view lacks %q", want)
 		}
 	}
 }

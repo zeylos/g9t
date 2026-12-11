@@ -172,28 +172,17 @@ func TestRemotesFailedRefreshKeepsTheRowsAndWarns(t *testing.T) {
 	}
 }
 
-func TestRemotesHelpViewListsEachRowOneTime(t *testing.T) {
+func TestRemotesKeysListEachRowOneTime(t *testing.T) {
 	t.Parallel()
 	h := remotesAt(t, plainRepo(t), 140)
-	text := h.a.helpText()
-	rows := 0
-	for _, l := range strings.Split(text, "\n") {
-		if strings.HasPrefix(squash(l), "<CR>, l open") {
-			rows++
-		}
+	h.keys("?")
+	rows := allKeys(keysView(t, h))
+	if n := countRows(rows, "<CR>, l", "open", ":remotes"); n != 1 {
+		t.Errorf("the keys view has %d rows for <CR>, l", n)
 	}
-	if rows != 1 {
-		t.Errorf("the help view has %d rows for <CR>, l", rows)
-	}
-	i := strings.Index(text, "Keys of the view remotes (remotes table)\n")
-	if i < 0 {
-		t.Fatal("no section of the remotes table")
-	}
-	section, _, _ := strings.Cut(text[i:], "\n\n")
-	section = squash(strings.ReplaceAll(section, "\n", " | "))
-	for _, want := range []string{"f fetch fetch", "<C-x> remove-remote remove"} {
-		if !strings.Contains(section, want) {
-			t.Errorf("the section lacks %q:\n%s", want, section)
+	for _, want := range [][2]string{{"f", "fetch"}, {"<C-x>", "remove"}} {
+		if !hasRow(rows, want[0], want[1], ":remotes") {
+			t.Errorf("no row %v of :remotes", want)
 		}
 	}
 }

@@ -17,7 +17,6 @@ import (
 	"github.com/zeylos/g9t/internal/diff"
 	"github.com/zeylos/g9t/internal/git"
 	"github.com/zeylos/g9t/internal/ui/chrome"
-	"github.com/zeylos/g9t/internal/ui/text"
 )
 
 const keyUpstream = "refs.upstream"
@@ -379,13 +378,16 @@ func (a *Model) rawVars() map[string]string {
 	return vars
 }
 
-// rawScreen returns the top view, or the nearest view below it that has values when the top view is a text view. It also tells whether that view has the body focus.
+// rawScreen returns the top view, or the nearest view below it that has values when the top view is a text view or the keys view. It also tells whether that view has the body focus.
 func (a *Model) rawScreen() (screen, bool) {
+	covered := false
 	for _, f := range slices.Backward(a.stack) {
-		if _, isText := f.scr.(*textScreen); isText {
+		switch f.scr.(type) {
+		case *textScreen, *keysScreen:
+			covered = true
 			continue
 		}
-		return f.scr, f.body || f.scr.tree() == nil || !a.geo.hasTree
+		return f.scr, f.body || f.scr.tree() == nil || (!covered && !a.geo.hasTree)
 	}
 	return nil, true
 }
@@ -478,22 +480,4 @@ func rawTreeVars(cursor func() (string, bool, bool), selected func() []string, s
 		set("FILE", path)
 	}
 	set("FILES", strings.Join(selected(), "\n"))
-}
-
-func (a *Model) rawGitHelp() helpSection {
-	sec := helpSection{title: "Variables of the git prompt (!)"}
-	sec.rows = append(sec.rows,
-		[]string{"!<text>", "Run git <text> in a floating window. No terminal."},
-		[]string{"!!<text>", "Run git <text> with the terminal: editor, pager, prompt."},
-	)
-	vars := a.rawVars()
-	for _, n := range rawVarNames {
-		v, ok := vars[n]
-		if !ok {
-			v = "(no value)"
-		}
-		v = text.Truncate(text.Clean(strings.ReplaceAll(v, "\n", " ")), 60)
-		sec.rows = append(sec.rows, []string{"$" + n, v})
-	}
-	return sec
 }

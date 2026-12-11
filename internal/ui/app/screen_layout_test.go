@@ -124,7 +124,7 @@ func TestTextBoxOfEditIsBelowTheCard(t *testing.T) {
 	}
 }
 
-func TestHelpKeyShowsAtEachWidth(t *testing.T) {
+func TestKeysKeyShowsAtEachWidth(t *testing.T) {
 	t.Parallel()
 	steps := map[string]func(h *harness){
 		"diff body": func(h *harness) {},
@@ -138,7 +138,7 @@ func TestHelpKeyShowsAtEachWidth(t *testing.T) {
 		"commits":       func(h *harness) { h.command("commits") },
 		"stash":         func(h *harness) { h.command("stash") },
 		"review":        func(h *harness) { h.command("review") },
-		"help":          func(h *harness) { h.keys("?") },
+		"keys":          func(h *harness) { h.keys("?") },
 	}
 	for name, step := range steps {
 		for _, w := range []int{60, 80, 140} {
@@ -158,8 +158,8 @@ func TestHelpKeyShowsAtEachWidth(t *testing.T) {
 					h.comment(diff.Added, `"new", 1`, "note")
 				}
 				step(h)
-				if !strings.Contains(squash(h.legend()), "<?> help") {
-					t.Errorf("no help key in the legend:\n%s", h.legend())
+				if !strings.Contains(squash(h.legend()), "<?> keys") {
+					t.Errorf("no keys key in the legend:\n%s", h.legend())
 				}
 			})
 		}
@@ -202,15 +202,15 @@ func TestLegendFirstColumn(t *testing.T) {
 			}
 		}
 	}
-	firstColumn(": prompt", "! git", "<Tab> pane", "? help")
+	firstColumn(": prompt", "! git", "<Tab> pane", "? keys")
 	h.keys("<Tab>")
-	firstColumn(": prompt", "! git", "<Tab> pane", "? help")
+	firstColumn(": prompt", "! git", "<Tab> pane", "? keys")
 	h.command("branches")
-	firstColumn(": prompt", "! git", "<Tab> pane", "? help")
+	firstColumn(": prompt", "! git", "<Tab> pane", "? keys")
 	h.command("review")
-	firstColumn(": prompt", "! git", "<Tab> pane", "? help")
+	firstColumn(": prompt", "! git", "<Tab> pane", "? keys")
 	h.keys("?")
-	firstColumn(": prompt", "! git", "", "? help")
+	firstColumn(": prompt", "! git", "", "? keys")
 }
 
 func TestMarkIsRemovedInADiffView(t *testing.T) {
@@ -235,18 +235,18 @@ func TestMarkIsRemovedInADiffView(t *testing.T) {
 	h.hasNot("(marked)")
 }
 
-func TestMarkIsRemovedInATextView(t *testing.T) {
+func TestMarkIsRemovedInTheKeysView(t *testing.T) {
 	slow(t)
 	t.Parallel()
 	h := newTableHarness(t, branchRepo(t), 120, 24)
 	h.command("branches")
 	h.moveTo("refs/heads/feature")
 	h.keys("b", "?")
-	h.keys("<Esc>")
+	h.keys("<Esc>", "<Esc>")
 	if got := h.message(); got != "The mark is removed" {
 		t.Errorf("message %q", got)
 	}
-	if h.a.top().name() != "help" {
+	if h.a.top().name() != "keys" {
 		t.Errorf("top view is %s", h.a.top().name())
 	}
 	h.keys("<Esc>")

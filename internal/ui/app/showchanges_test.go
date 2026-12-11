@@ -372,7 +372,7 @@ func TestSwitchKeysInOtherViewsGiveTheWarning(t *testing.T) {
 			h.command("commits")
 			return h
 		}},
-		{"help", func(t *testing.T) *harness {
+		{"keys", func(t *testing.T) *harness {
 			h := newHarness(t, branchRepo(t), 140, 36)
 			h.keys("?")
 			return h
@@ -829,7 +829,7 @@ func TestCommitKeyGivesTheWarningOutsideTheTwoChangeViews(t *testing.T) {
 			h.command("stash")
 			return h
 		}},
-		{"help", func(t *testing.T) *harness {
+		{"keys", func(t *testing.T) *harness {
 			h := baseHarness(t, baseRepo(t))
 			h.keys("?")
 			return h
@@ -953,13 +953,13 @@ func TestLegendHintsOfTheTwoChangeViews(t *testing.T) {
 	}
 }
 
-func TestHelpListsTheSwitchKeys(t *testing.T) {
+func TestKeysListTheSwitchKeys(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, changesRepo(t), 140, 36)
-	help := squash(h.a.helpText())
-	for _, want := range []string{"1 show-unstaged show the unstaged changes", "2 show-staged show the staged changes"} {
+	help := squash(keysText(h))
+	for _, want := range []string{"1 show the unstaged changes global", "2 show the staged changes global"} {
 		if !strings.Contains(help, want) {
-			t.Errorf("the help lacks %q:\n%s", want, h.a.helpText())
+			t.Errorf("the keys view lacks %q:\n%s", want, keysText(h))
 		}
 	}
 }

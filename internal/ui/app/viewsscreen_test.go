@@ -14,7 +14,7 @@ import (
 	"github.com/zeylos/g9t/internal/ui/theme/themetest"
 )
 
-var wantViewRows = []string{"diff", "branches", "tags", "commits", "stash", "pr", "mr", "review", "remotes", "help"}
+var wantViewRows = []string{"diff", "branches", "tags", "commits", "stash", "pr", "mr", "review", "remotes", "keys"}
 
 // notViews lists the commands of the command table that open no view.
 var notViews = []string{"theme", "q", "views", "cd"}
@@ -98,11 +98,11 @@ func TestViewsKeyOpensTheTableFromEachView(t *testing.T) {
 			h.run(h.a.push(newTextScreen(h.a, "output", "output", "text\n")))
 			return h
 		}, "diff"},
-		{"help", func(t *testing.T) *harness {
+		{"keys", func(t *testing.T) *harness {
 			h := newHarness(t, branchRepo(t), 120, 30)
 			h.keys("?")
 			return h
-		}, "help"},
+		}, "keys"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -164,7 +164,7 @@ func TestViewsEnterOpensTheViewOfTheTypedCommand(t *testing.T) {
 			}
 			h.keys("<CR>")
 			under := 0
-			if name == "help" {
+			if name == "keys" {
 				under = 1
 			}
 			if got := outcome(h, under); got != want {
@@ -199,7 +199,7 @@ func TestViewsTableMoves(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, branchRepo(t), 140, 36)
 	h.keys("<C-a>", "G")
-	if got := h.viewsCursor(); got != "help" {
+	if got := h.viewsCursor(); got != "keys" {
 		t.Errorf("G: cursor on %q", got)
 	}
 	h.keys("gg", "j")
@@ -248,7 +248,7 @@ func TestViewsKeyKeepsTheFocusOfTheTree(t *testing.T) {
 func TestToggleTreeNeedsATreeOnTheScreen(t *testing.T) {
 	t.Parallel()
 	h := diffHarness(t, longRepo(t))
-	h.keys("<C-a>", "?", "t", "<Esc>", "<Esc>")
+	h.keys("<C-a>", "?", "t", "<Esc>", "<Esc>", "<Esc>")
 	if h.treeHiddenFlag() || !h.a.geo.hasTree {
 		t.Errorf("t over the views table hid the tree of the diff view")
 	}
@@ -422,7 +422,7 @@ func TestViewsCursorStartsOnMROnGitLab(t *testing.T) {
 func TestViewsTableHasNoAliasColumn(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, branchRepo(t), 120, 30)
-	h.run(h.a.push(newViewsScreen(h.a, []viewRow{{name: "tags", desc: "The tags."}, {name: "help", desc: "The help."}})))
+	h.run(h.a.push(newViewsScreen(h.a, []viewRow{{name: "tags", desc: "The tags."}, {name: "keys", desc: "The help."}})))
 	h.has(":tags", "The tags.")
 	h.hasNot("ALIASES")
 	h.has("VIEW", "DESCRIPTION")
@@ -496,19 +496,19 @@ func TestViewsTableFollowsTheTheme(t *testing.T) {
 	}
 }
 
-func TestHelpListsTheViewsKeyAndCommand(t *testing.T) {
+func TestKeysListTheViewsKeyAndCommand(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, branchRepo(t), 140, 36)
-	text := h.a.helpText()
+	text := keysText(h)
 	if !strings.Contains(text, "<C-a>") || !strings.Contains(text, ":views") {
-		t.Error("the help view lacks <C-a> or :views")
+		t.Error("the keys view lacks <C-a> or :views")
 	}
 }
 
 func TestViewsRowsFollowTheToolsOnPath(t *testing.T) {
 	t.Parallel()
 	base := []string{"diff", "branches", "tags", "commits", "stash"}
-	tail := []string{"review", "remotes", "help"}
+	tail := []string{"review", "remotes", "keys"}
 	cases := []struct {
 		name  string
 		tools []string

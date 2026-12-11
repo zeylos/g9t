@@ -90,7 +90,7 @@ func TestDeleteResultAfterYankKey(t *testing.T) {
 	}
 }
 
-func TestDeleteResultUnderTheHelpView(t *testing.T) {
+func TestDeleteResultUnderTheKeysView(t *testing.T) {
 	t.Parallel()
 	r := refRepo(t)
 	h := branchTable(t, r, "merged")

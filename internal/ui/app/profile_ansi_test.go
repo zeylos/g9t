@@ -45,7 +45,7 @@ func profileScenes() []profileScene {
 		{"comment card", func(h *harness) { h.comment(diff.Added, "new", "A note") }},
 		{"text box", func(h *harness) { h.keys("c"); h.typeText("A long note\nsecond row") }},
 		{"yank menu", func(h *harness) { h.keys("y") }},
-		{"help", func(h *harness) { h.keys("?") }},
+		{"keys", func(h *harness) { h.keys("?") }},
 		{"warning", func(h *harness) { h.run(h.a.warn("A warning message")) }},
 		{"confirm", func(h *harness) { h.a.confirmOp("Discard a.go?", []string{"Discard"}, "Discard", okOp("Discard")) }},
 		{"output view", func(h *harness) { h.startOp(failOp("Stage xy", "line one\nline two\n")); h.finishOps() }},

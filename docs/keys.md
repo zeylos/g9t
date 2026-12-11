@@ -1,17 +1,49 @@
 # Keys of g9t
 
-The help view of the program is the source of truth. Press `?` in a view to see its keys.
-This page copies the help view of each screen.
-The help view names each part of a view in its headings: diff body, comment card, file tree, table, text view.
+The keys view of the program is the source of truth. Press `?` in a view to see its keys, or type `:keys`.
+This page describes each view in more detail.
+The headings of this page name each part of a view: diff body, comment card, file tree, table, text view.
 Each view also has the global keys, the motion keys, and the keys of the input states. See the end of this page.
 
-## Legend
+## Keys view
 
-The legend shows the keys of the current view in at most 5 columns of 4 rows. The help view lists each key.
+The keys view is a table of all keys, all TUI commands and the variables of the git prompt. It lists the keys of all views, not only of the view below it. It uses the full width of the body, also over a diff view.
 
 | Column | Content |
 |---|---|
-| 1 | Interface: `<:>` prompt, `<!>` git, `<Tab>` pane, `<?>` help. `<Tab>` shows only when the file tree can take the focus (the view has its own file tree, the tree shows and the terminal has 60 columns or more; the help view over a diff shows no `<Tab>`). Else its row (row 3) is empty and `<?>` keeps row 4. |
+| `KEY` | The keys of the binding, separated by `, `. For a command: its usage, for example `:diff [<base> [<compare>]]`. For a variable of the git prompt: `$NAME`. For the mouse: the event. |
+| `ACTION` | The hint of the binding, for example `next hunk`. For a command: its note or its description. For a variable: its present value, or `(no value)`. |
+| `WHERE` | The place of the row. |
+
+The values of `WHERE`:
+
+- The command of a view with the colon: `:diff`, `:branches`, `:tags`, `:commits`, `:stash`, `:pr`, `:mr`, `:review`, `:remotes`, `:views`, `:keys`. A diff that you open from a table row is a `:diff` view. The yank menu and the submit menu of a view also use the command of the view. Their `ACTION` starts with `yank menu:` or `submit menu:`. A menu row of the second part and of the later parts of the view ends with the name of the part, for example `(file tree)`.
+- `global` and `motion`: the keys that work in each view.
+- `text-view`: the message view, the output view and the other text views.
+- `prompt`, `filter input`, `text box`, `confirmation`, `theme picker`, `directory picker`, `git output`: the keys of the input states.
+- `mouse`, `command` and `git prompt`: the mouse events, the TUI commands, and `!`, `!!` with the variables.
+
+The row order with no filter: global keys, motion keys, each view in the order of the views table (then `:views` and `:keys`), the text view, the input states, the mouse, the commands, the variables. Two rows with the same text in the three columns show as one row. For example, `s`, `stage`, `:diff` is one row for the file tree and the diff body. A row that differs in one column stays, for example `J`, `next hunk`, `:diff` and `J`, `next file`, `:diff`.
+
+`?` opens the keys view with the filter set to the `WHERE` text of the view below: `:diff` over a diff view, `:commits` over the commit table, `text-view` over a message view or an output view. `:keys` opens the view with no filter. Both push the view on the stack. `<Esc>` goes back. If the keys view is on top, `?` and `:keys` do nothing.
+
+The filter is the normal filter of a table (see "Filter of a table"). It shows in the legend. `/` opens the filter input with the present filter text. The first `<Esc>` removes the filter and shows all rows. The second `<Esc>` closes the view. The cursor starts on the first row that shows.
+
+Keys in the keys view: the motion keys, `/`, `<Esc>`, `:`, `!` and the other global keys. `<CR>` does nothing. `y` shows `Nothing to yank here`, because the view has no yank menu. `?` does nothing. `!` uses the variables of the nearest view below. The legend shows `/` only.
+
+The rows of the variables show the values at the moment the view opens.
+
+## Filter of a table
+
+`/` in a table opens the filter input. The filter has words, separated by spaces. A row shows when each word is in some cell of the row. The words can be in different cells. A word with an upper case letter must match the case. Other words ignore the case. For example, the filter `:diff yank` in the keys view shows the rows with `:diff` in one cell and `yank` in a cell. A filter with only spaces is no filter.
+
+## Legend
+
+The legend shows the keys of the current view in at most 5 columns of 4 rows. The keys view lists each key.
+
+| Column | Content |
+|---|---|
+| 1 | Interface: `<:>` prompt, `<!>` git, `<Tab>` pane, `<?>` keys. `<Tab>` shows only when the file tree can take the focus (the view has its own file tree, the tree shows and the terminal has 60 columns or more; the keys view over a diff shows no `<Tab>`). Else its row (row 3) is empty and `<?>` keeps row 4. |
 | 2 | Read actions: open, move between hunks or files, fold (`z`, toggle context), show, commits, mark base, yank, and `t` in the review table. |
 | 3 | Search actions: filter or search, next and previous match, `t` (toggle tree). |
 | 4 | The extra actions of the view: comment, next and previous comment, reword, submit, or the actions of a comment card. In the commit table it holds `r` (`reword`), `R` (`reset authors`) and `<C-r>` (`rebase -i`) in rows 1 to 3. In the branch table it holds `p` (`pull`), `s` (`switch`), `<C-r>` (`rebase`) and `<C-x>` (`delete`) in rows 1 to 4. In the tag table it holds `<C-x>` (`delete`) in row 4. In the stash table it holds `<C-x>` (`drop`) in row 4. In the remotes table it holds `f` (`fetch`) in row 1 and `<C-x>` (`remove`) in row 4. |
@@ -33,9 +65,10 @@ The legend shows the keys of the current view in at most 5 columns of 4 rows. Th
 | Review table | `<CR>` `s` `y` `t` | `/` | `e` `r` `S` `<C-x>` | none |
 | Pull request table | `<CR>` `c` `s` `y` | `/` | none | none |
 | Views table | `<CR>` | `/` | none | none |
+| Keys view | `/` | none | none | none |
 | Text view | `y` (row 4) | `/` `n` `N` | none | none |
 
-`s` shows as `show` in the commit table, the tag table and the review table. `<C-x>` shows as `delete` in the branch table and the tag table, as `drop` in the stash table, and as `remove` in the remotes table. `p`, `s`, `<C-r>` and `<C-x>` show only when the table body has the focus. In the commit table, `r`, `R` and `<C-r>` show only when the table body has the focus. When the file tree has the focus, these hints go away and the keys do nothing. `f` shows as `fetch` in the remotes table. The remotes table has no `t` hint, because it has no file tree. The legend uses short texts: `pane`, `tree`, `context`, `prev hunk`, `prev file`, `prev match`, `prev comment`. The help view keeps the full texts.
+`s` shows as `show` in the commit table, the tag table and the review table. `<C-x>` shows as `delete` in the branch table and the tag table, as `drop` in the stash table, and as `remove` in the remotes table. `p`, `s`, `<C-r>` and `<C-x>` show only when the table body has the focus. In the commit table, `r`, `R` and `<C-r>` show only when the table body has the focus. When the file tree has the focus, these hints go away and the keys do nothing. `f` shows as `fetch` in the remotes table. The remotes table has no `t` hint, because it has no file tree. The legend uses short texts: `pane`, `tree`, `context`, `prev hunk`, `prev file`, `prev match`, `prev comment`, `filter`, `search`. The keys view keeps the full texts. For example, `/` is `filter the file tree` in the file tree of a diff and `search in the diff` in the diff body, and the legend shows `filter` and `search`.
 
 A key keeps its row when the focus moves to the file tree, except `J` and `K` in the diff view: they move one row down, under `<CR>`. The keys `/`, `t`, `S`, `y`, `C`, `P`, `f`, `1`, `2`, `s` and `u` keep their row. A row stays empty when its key does not work in the tree: with the tree in focus, a table shows `<CR>` on row 1 and `y` on row 4, and the review table shows `<CR>`, an empty row, `y` and `t`. A column with no key does not draw. An empty column takes no width, and the next column draws in its place. No view has an empty column before a column with hints.
 
@@ -49,14 +82,14 @@ The body has focus.
 |---|---|---|
 | `J` | `next-hunk` | Next hunk |
 | `K` | `previous-hunk` | Previous hunk |
-| `/` | `search` | Search |
+| `/` | `search` | Search in the diff |
 | `n` | `next-match` | Next match |
 | `N` | `previous-match` | Previous match |
 | `z` | `toggle-context` | Toggle between the full file and the hunks |
 | `w` | `toggle-wrap` | Wrap the long lines, or cut them with `…` |
 | `c` | `comment` | Write a comment |
-| `]` | `next-comment` | Next comment card, in the next file with a comment when the file has no more |
-| `[` | `previous-comment` | Previous comment card, in the previous file with a comment when the file has no more |
+| `]` | `next-comment` | Next comment card or thread card, in the next file with a comment when the file has no more |
+| `[` | `previous-comment` | Previous comment card or thread card, in the previous file with a comment when the file has no more |
 | `S` | `submit` | Open the submit menu |
 | `s` | `stage` | Stage the hunk under the cursor, or the selected lines. Then the cursor goes to the next hunk, as with `J`. For a `V` selection, see below |
 | `u` | `unstage` | Unstage the hunk under the cursor, or the selected lines |
@@ -96,7 +129,7 @@ File tree of the diff view:
 
 | Key | Action name | Action |
 |---|---|---|
-| `/` | `filter` | Filter |
+| `/` | `filter` | Filter the file tree |
 | `<CR>`, `l`, `o` | `open` | Open |
 | `h` | `collapse-or-parent` | Close or parent |
 | `za` | `toggle-directory` | Toggle directory |
@@ -184,7 +217,7 @@ Yank menu of the file tree: `yy` path, `yf` file path.
 
 `<C-r>` runs `git rebase -i <first parent of the commit>`, or `git rebase -i --root` for a root commit.
 
-In the commit table of the current branch, a commit that the upstream has shows its hash in green. A commit that is not on the upstream shows its hash in the usual hash colour (orange or yellow, as the theme has it; red in a terminal with 16 colours and a light background). With no upstream, each hash has the usual colour. In each other commit table, each hash has the usual colour. A terminal with no colour shows no difference. The help view of the commit table of `HEAD` (the tables where `R`, `r` and `<C-r>` work) has a section `Colours of the commit table` with the rows `green hash` (`on the upstream`) and `other hash` (`not on the upstream, or no upstream`). This section shows also with a detached `HEAD` or with no upstream, where each hash has the usual colour. The help view of each other commit table has no such section.
+Colours of the commit table. In the commit table of the current branch (`:commits`), a commit that the upstream has shows its hash in green (`green hash`: on the upstream). A commit that is not on the upstream shows its hash in the usual hash colour (`other hash`: not on the upstream, or no upstream). The usual colour is orange or yellow, as the theme has it; red in a terminal with 16 colours and a light background. With no upstream or with a detached `HEAD`, each hash has the usual colour. In each other commit table, each hash has the usual colour. A terminal with no colour shows no difference. The keys view does not list these colours.
 
 Yank menu of the table: `yy` short hash, `yh` full hash, `ys` subject, `ym` message, `yp` patch.
 
@@ -210,7 +243,7 @@ Yank menu of the file tree: `yy` path, `yf` file path.
 
 ## Remotes
 
-The table of `:remotes`. The help view of this table has one row for `<CR>` and `l`, and a row for `f` (`fetch`). In the help view over the table, `f` is the plain `git fetch`. It has no file tree and no preview. The columns are `REMOTE`, `URL`, `PUSH URL` (it shows only when a row has a value) and `BRANCHES`. It has no `b` key, because a remote is not a ref. The legend rows `Base` and `Compare` are empty. When the table is narrow, `PUSH URL` is the first column that gives way. The legend shows the write column from 76 cells of width, the search column from 61 cells and the read column from 48 cells. In the raw git prompt, `REF` and `HASH` have no value in this table. The help view names this context `remotes table`.
+The table of `:remotes`. In the keys view, `<CR>` and `l` are one row, and `f` is a row with the hint `fetch`. `f` in the remotes table fetches the remote of the row or of the selection. It has no file tree and no preview. The columns are `REMOTE`, `URL`, `PUSH URL` (it shows only when a row has a value) and `BRANCHES`. It has no `b` key, because a remote is not a ref. The legend rows `Base` and `Compare` are empty. When the table is narrow, `PUSH URL` is the first column that gives way. The legend shows the write column from 76 cells of width, the search column from 61 cells and the read column from 48 cells. In the raw git prompt, `REF` and `HASH` have no value in this table.
 
 | Key | Action name | Action |
 |---|---|---|
@@ -291,7 +324,7 @@ The table of `<C-a>` and `:views`. It lists each command that opens a view. It h
 | `<Right>`, `L` | `scroll-right` | Move the table to the right (see "Move to the left and to the right") |
 | `0` | `scroll-start` | Move the table back to the start |
 
-The columns are `VIEW` and `DESCRIPTION`. The rows follow the order of the command table: `diff`, `branches`, `tags`, `commits`, `stash`, `pr`, `mr`, `review`, `remotes`, `help`. The row `pr` shows only when `gh` is on your `PATH`, and the row `mr` shows only when `glab` is on your `PATH`. The description of `:remotes` is `The remotes of the repository.` The cursor starts on the row of the view that was on top. `<C-a>` and `:views` do nothing on this table. `<Esc>` goes back to the view under it. The legend shows `<CR>` and `/`.
+The columns are `VIEW` and `DESCRIPTION`. The rows follow the order of the command table: `diff`, `branches`, `tags`, `commits`, `stash`, `pr`, `mr`, `review`, `remotes`, `keys`. The row `pr` shows only when `gh` is on your `PATH`, and the row `mr` shows only when `glab` is on your `PATH`. The description of `:remotes` is `The remotes of the repository.` The cursor starts on the row of the view that was on top. `<C-a>` and `:views` do nothing on this table. `<Esc>` goes back to the view under it. The legend shows `<CR>` and `/`.
 
 ## File tree in a table view
 
@@ -306,7 +339,7 @@ The file tree previews the row under the cursor. Press `<Tab>` to move the focus
 
 Yank menu: `yy` path, `yf` file path. `J` and `K` do nothing there.
 
-## Text view (message view and help view)
+## Text view (message view and output view)
 
 | Key | Action name | Action |
 |---|---|---|
@@ -325,13 +358,13 @@ Yank menu: `yy` path, `yf` file path. `J` and `K` do nothing there.
 |---|---|---|
 | `:` | `tui-command` | Prompt |
 | `!` | `git-command` | Prompt for a raw git command |
-| `?` | `help` | Help |
+| `?` | `keys` | Open the keys view, with the filter set to the place of the view below |
 | `<C-a>` | `views` | Table of the views. The legend does not show it |
 | `<Esc>` | `back` | Back one view. It does not change the pane focus |
 | `<Tab>` | `switch-pane` | Switch pane |
 | `t` | `toggle-tree` | Toggle the file tree |
 | `<C-l>` | `refresh` | Refresh |
-| `<C-c>` | `quit` | Quit. It does not quit while a confirmation or the theme picker is open |
+| `<C-c>` | `quit` | Quit. While a write action runs, it asks to stop the action instead. It does not quit while a confirmation or the theme picker is open |
 | `y` | `yank` | Open the yank menu |
 | `V` | `select` | Select |
 | `1` | `show-unstaged` | Show the unstaged changes, in place of the staged view. In each other view: a warning |
@@ -377,11 +410,11 @@ With wrap on, the move keys do nothing in the diff body and in a text view, beca
 
 ## Wrap of long lines
 
-The key `w` (action `toggle-wrap`) wraps the long lines of the view on the screen, or cuts them with `…`. It works in the diff body and in each text view (help, output, message, description, thread, configuration view). It does nothing in a table, in the file tree, in a dialog, in the text box and in the raw git window. The raw git window keeps the cut and has no move keys and no wrap key.
+The key `w` (action `toggle-wrap`) wraps the long lines of the view on the screen, or cuts them with `…`. It works in the diff body and in each text view (output, message, description, thread, configuration view). It does nothing in a table, in the file tree, in a dialog, in the text box and in the raw git window. The raw git window keeps the cut and has no move keys and no wrap key.
 
 With wrap on, a long line continues on the next screen rows. A continuation row starts at the indent of the line, at most half of the text width, and it has no line number and no sign. Each row of the cursor line has the cursor colour. `j` and `k` move by lines of the file. The body scrolls by screen rows: the wheel scrolls 3 rows, `<C-d>` and `<C-u>` half a screen, `<C-f>` and `<C-b>` a screen. A comment card shows below the last row of its last line.
 
-Each view has its own setting. The setting stays while the view lives, and the keys `1` and `2` keep it. A new view starts with the value of the option `diff.wrap`. The default is `true`. The legend shows no hint for `w`. The help view lists it.
+Each view has its own setting. The setting stays while the view lives, and the keys `1` and `2` keep it. A new view starts with the value of the option `diff.wrap`. The default is `true`. The legend shows no hint for `w`. The keys view lists it.
 
 ## Input states
 
@@ -479,8 +512,8 @@ At the end of each form, `g9t` refreshes all views.
 | `FIRST`, `LAST` | Oldest and newest commit of the selection | Commit table |
 | `FILES` | Files of the selection, one for each line | File tree |
 
-With `!!`, `<C-c>` and `<C-\>` stop the command, not `g9t`. A signal that ends the wrapper shows `stopped by a signal`. In the help view, `!` uses the variables of the nearest view below it. A used variable without a value gives a warning, and the command does not run. A variable in single quotes, after `\`, or as `$$` is not used. `g9t` removes each variable without a value from the environment.
+With `!!`, `<C-c>` and `<C-\>` stop the command, not `g9t`. A signal that ends the wrapper shows `stopped by a signal`. In the keys view, `!` uses the variables of the nearest view below it. A used variable without a value gives a warning, and the command does not run. A variable in single quotes, after `\`, or as `$$` is not used. `g9t` removes each variable without a value from the environment.
 
 ## TUI commands
 
-`:diff [<base> [<compare>]]`, `:branches`, `:tags`, `:commits [<ref>]`, `:stash`, `:pr`, `:mr`, `:review [clear [all]]`, `:remotes`, `:theme [<name>] [<mode>]` (with no argument, it opens the theme picker), `:cd [<path>]` (with no argument, it opens the directory picker), `:cd -`, `:help`, `:views`, `:q`. `:pr` always runs `gh` and `:mr` always runs `glab`.
+`:diff [<base> [<compare>]]`, `:branches`, `:tags`, `:commits [<ref>]`, `:stash`, `:pr`, `:mr`, `:review [clear [all]]`, `:remotes`, `:theme [<name>] [<mode>]` (with no argument, it opens the theme picker), `:cd [<path>]` (with no argument, it opens the directory picker), `:cd -`, `:keys`, `:views`, `:q`. `:help` does not exist. `:pr` always runs `gh` and `:mr` always runs `glab`.

@@ -67,3 +67,18 @@ func TestFlexColumnNeverNegative(t *testing.T) {
 		}
 	}
 }
+
+func TestSoftMaxCutsOnlyThePresentLayout(t *testing.T) {
+	m := New(theme.Default(true))
+	m.SetColumns([]Column{{Title: "KEY", Max: 6, Soft: true}, {Title: "TEXT", Flex: true, MinFlex: 10}})
+	m.SetRows([]Row{{ID: "1", Cells: []string{"abcdefghijkl", "x"}}})
+	m.SetSize(40, 3)
+	row := func() string { return ansi.Strip(strings.Split(m.View(), "\n")[1]) }
+	if r := row(); strings.Contains(r, "abcdefghijkl") || !strings.Contains(r, "…") {
+		t.Errorf("present layout: %q", r)
+	}
+	m.ScrollX(1)
+	if r := row(); !strings.Contains(r, "abcdefghijkl") {
+		t.Errorf("full layout: %q", r)
+	}
+}

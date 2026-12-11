@@ -91,7 +91,7 @@ func TestThemeCommandAutoAsksTerminalOnce(t *testing.T) {
 
 func TestThemeCommandPaintsOpenViews(t *testing.T) {
 	for name, open := range map[string]func(h *harness){
-		"help":         func(h *harness) { h.keys("?") },
+		"keys":         func(h *harness) { h.keys("?") },
 		"confirmation": func(h *harness) { h.a.confirmOp("Discard a.go?", []string{"Discard"}, "Discard", okOp("Discard")) },
 	} {
 		h := newHarness(t, shortRepo(t), 80, 24)

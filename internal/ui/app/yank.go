@@ -17,7 +17,7 @@ const (
 	reviewNotLoaded = "The review is not loaded yet"
 )
 
-// yankFocus is the yank entries of one pane or card of a view, for the help view.
+// yankFocus is the yank entries of one pane or card of a view, for the keys view.
 type yankFocus struct {
 	name  string
 	items []overlay.MenuItem

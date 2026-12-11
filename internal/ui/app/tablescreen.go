@@ -469,10 +469,6 @@ func (s *tableScreen) kindContext() keys.Context {
 	return keys.TableStash
 }
 
-func (s *tableScreen) helpContexts() []keys.Context {
-	return []keys.Context{keys.Table, s.kindContext(), keys.Tree}
-}
-
 func (s *tableScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {
 	if act == keys.Filter || act == keys.Search {
 		return true, a.openSearch()

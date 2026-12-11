@@ -486,7 +486,7 @@ func TestActionKeysInEveryView(t *testing.T) {
 		{"diff body", func() {}, true},
 		{"file tree", func() { h.keys("<Tab>") }, true},
 		{"table", func() { h.keys(":"); h.typeText("branches"); h.keys("<CR>") }, false},
-		{"help", func() { h.keys("?") }, false},
+		{"keys", func() { h.keys("?") }, false},
 	}
 	for _, v := range views {
 		v.open()
@@ -568,7 +568,7 @@ func TestLegendShowsTheActionHintsWhereThereIsRoom(t *testing.T) {
 		}
 	}
 	legend := h.legend()
-	for _, want := range []string{`<\?>\s+help`, `<p>\s+pull`, `<s>\s+switch`, `<C-r>\s+rebase`} {
+	for _, want := range []string{`<\?>\s+keys`, `<p>\s+pull`, `<s>\s+switch`, `<C-r>\s+rebase`} {
 		if !regexp.MustCompile(want).MatchString(legend) {
 			t.Errorf("legend lacks %q:\n%s", want, legend)
 		}
@@ -579,7 +579,7 @@ func TestLegendShowsTheActionHintsWhereThereIsRoom(t *testing.T) {
 	h.keys("<Esc>")
 	h.command("diff")
 	legend = h.legend()
-	for _, want := range []string{`<\?>\s+help`, `<C>\s+commit`, `<P>\s+push`, `<2>\s+staged`} {
+	for _, want := range []string{`<\?>\s+keys`, `<C>\s+commit`, `<P>\s+push`, `<2>\s+staged`} {
 		if !regexp.MustCompile(want).MatchString(legend) {
 			t.Errorf("legend of the unstaged view lacks %q:\n%s", want, legend)
 		}
@@ -592,13 +592,13 @@ func remoteDirty(t *testing.T) *testutil.Repo {
 	return r
 }
 
-func TestHelpListsTheActionKeys(t *testing.T) {
+func TestKeysListTheActionKeys(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, cleanRepo(t), 120, 36)
-	help := h.a.helpText()
+	help := keysText(h)
 	for _, want := range []string{"commit", "push", "force push", "fetch", "<C-p>"} {
 		if !strings.Contains(help, want) {
-			t.Errorf("help lacks %q", want)
+			t.Errorf("the keys view lacks %q", want)
 		}
 	}
 }

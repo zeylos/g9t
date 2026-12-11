@@ -536,11 +536,11 @@ func TestStalePreviewResultIsDropped(t *testing.T) {
 	h.has("s.txt A")
 }
 
-func TestHelpListsTableKeys(t *testing.T) {
+func TestKeysViewListsTableKeys(t *testing.T) {
 	slow(t)
 	t.Parallel()
 	h := newTableHarness(t, branchRepo(t), 120, 40)
 	h.command("tags")
 	h.keys("?")
-	h.has("Keys of the view tags (table)", "mark-base", "show-message", "(file tree)")
+	h.has(":tags", "mark base", "message", "filter the file tree")
 }

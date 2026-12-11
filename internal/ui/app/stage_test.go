@@ -792,14 +792,14 @@ func TestStageHints(t *testing.T) {
 	}
 }
 
-func TestStageHelpRows(t *testing.T) {
+func TestStageKeysRows(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, stageRepo(t), 140, 60)
 	h.keys("?")
-	s := h.screen()
-	for _, want := range []string{"<C-x>", "discard", "stage", "unstage"} {
-		if strings.Count(s, want) < 2 {
-			t.Errorf("the help lacks two rows with %q:\n%s", want, s)
+	rows := visibleKeys(keysView(t, h))
+	for _, want := range [][2]string{{"<C-x>", "discard"}, {"s", "stage"}, {"u", "unstage"}} {
+		if n := countRows(rows, want[0], want[1], ":diff"); n != 1 {
+			t.Errorf("%d rows of %v, want one row that merges the file tree and the diff body:\n%s", n, want, linesOf(rows))
 		}
 	}
 }

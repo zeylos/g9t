@@ -359,24 +359,17 @@ func TestThemePickerTypeAheadDoesNotReachIt(t *testing.T) {
 	}
 }
 
-func TestThemeHelpSaysThatNoWordOpensThePicker(t *testing.T) {
+func TestThemeKeysSayThatNoWordOpensThePicker(t *testing.T) {
 	t.Parallel()
-	var b strings.Builder
-	for _, r := range commandHelp().rows {
-		b.WriteString(strings.Join(r, " ") + "\n")
+	h := newHarness(t, dirtyRepo(t), 120, 40)
+	body := keysText(h)
+	if !strings.Contains(body, "no word, :theme opens the picker") {
+		t.Errorf("the command rows do not name the picker:\n%s", body)
 	}
-	if !strings.Contains(b.String(), "no word, :theme opens the picker") {
-		t.Errorf("the command help does not name the picker:\n%s", b.String())
-	}
-	var keysHelp strings.Builder
-	for _, sec := range inputHelp() {
-		keysHelp.WriteString(sec.title + "\n")
-	}
-	if !strings.Contains(keysHelp.String(), "Theme picker keys") {
-		t.Error("no section of the picker keys")
-	}
-	if !strings.Contains(keysHelp.String(), "Directory picker keys") {
-		t.Error("no section of the directory picker keys")
+	for _, want := range []string{"theme picker\n", "directory picker\n"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no rows of %q", want)
+		}
 	}
 }
 

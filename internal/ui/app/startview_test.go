@@ -132,11 +132,11 @@ func TestStartCommitsViewKeepsTheViewsAbove(t *testing.T) {
 	h, start := newHarnessLazy(t, cleanRepo(t), 120, 36, testConfig())
 	h.keys("?")
 	h.run(start)
-	if len(h.a.stack) != 2 || h.top().name() != "help" {
+	if len(h.a.stack) != 2 || h.top().name() != "keys" {
 		t.Fatalf("view %q", h.a.viewPath())
 	}
 	if _, ok := h.a.stack[0].scr.(*tableScreen); !ok {
-		t.Errorf("the commits view is not under the help view: %q", h.a.viewPath())
+		t.Errorf("the commits view is not under the keys view: %q", h.a.viewPath())
 	}
 }
 

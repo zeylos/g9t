@@ -73,7 +73,7 @@ func TestSizeSweep(t *testing.T) {
 		{"tags", func(h *harness) { h.command("tags") }, nil},
 		{"stash", func(h *harness) { h.command("stash") }, nil},
 		{"review", func(h *harness) { h.command("review") }, nil},
-		{"help", func(h *harness) { h.keys("?") }, nil},
+		{"keys", func(h *harness) { h.keys("?") }, nil},
 		{"output", func(h *harness) {
 			h.run(h.a.push(newTextScreen(h.a, "output", "output", strings.Repeat("a long line of output text\n", 50))))
 		}, nil},

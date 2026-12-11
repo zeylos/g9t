@@ -451,18 +451,18 @@ func TestShowsHeadOnlyForCurrentBranch(t *testing.T) {
 	}
 }
 
-func TestHistoryHintsAndHelp(t *testing.T) {
+func TestHistoryHintsAndKeys(t *testing.T) {
 	t.Parallel()
 	r := historyRepo(t, 3)
 	addRemote(t, r)
 	r.Write("n.txt", "n\n")
 	r.Commit("new")
 	h := historyHarness(t, r)
-	h.legendHas("<R> reset authors", "<r> reword", "<?> help")
-	help := h.a.helpText()
-	for _, want := range []string{"reset-authors", "reset authors", "reword"} {
+	h.legendHas("<R> reset authors", "<r> reword", "<?> keys")
+	help := keysText(h)
+	for _, want := range []string{"reset authors", "reword"} {
 		if !strings.Contains(help, want) {
-			t.Errorf("help has no %q", want)
+			t.Errorf("the keys view has no %q", want)
 		}
 	}
 }

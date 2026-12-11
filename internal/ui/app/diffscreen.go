@@ -942,10 +942,6 @@ func (s *diffScreen) contexts(a *Model) []keys.Context {
 	return []keys.Context{keys.DiffBody}
 }
 
-func (s *diffScreen) helpContexts() []keys.Context {
-	return []keys.Context{keys.DiffBody, keys.Card, keys.Tree, keys.TreeDiff}
-}
-
 func (s *diffScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {
 	switch act {
 	case keys.Comment, keys.EditComment, keys.ResolveComment, keys.DeleteComment, keys.Submit:

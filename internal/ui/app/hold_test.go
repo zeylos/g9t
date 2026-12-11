@@ -107,11 +107,11 @@ func TestHoldKeepsTheKeysThatArriveDuringTheHold(t *testing.T) {
 	}
 	h.send(tea.ColorProfileMsg{Profile: colorprofile.TrueColor})
 	h.send(tea.BackgroundColorMsg{Color: color.White})
-	if h.top().title() != "help" {
+	if h.top().title() != "keys" {
 		t.Fatalf("the key of the hold is lost: the top screen is %q", h.top().title())
 	}
-	if view := ansi.Strip(h.a.View().Content); !strings.Contains(view, "Keys of the view diff") {
-		t.Error("the first frame does not show the help view that the key opened")
+	if view := ansi.Strip(h.a.View().Content); !strings.Contains(view, "WHERE") {
+		t.Error("the first frame does not show the keys view that the key opened")
 	}
 }
 

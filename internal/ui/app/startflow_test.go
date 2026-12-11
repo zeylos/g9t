@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-func TestStartResolvesAfterHelpWasOpened(t *testing.T) {
+func TestStartResolvesAfterKeysViewWasOpened(t *testing.T) {
 	t.Parallel()
 	h, start := newHarnessLazy(t, dirtyRepo(t), 120, 36, testConfig())
 	h.keys("?")
 	h.run(start)
-	h.keys("<Esc>")
+	h.keys("<Esc>", "<Esc>")
 	h.settle()
 	h.hasNot(loadingText)
 	if d := h.diff(); d.placeholder || !d.listed || len(h.a.stack) != 1 {
@@ -23,11 +23,11 @@ func TestStartResultKeepsTheViewsAbove(t *testing.T) {
 	h, start := newHarnessLazy(t, dirtyRepo(t), 120, 36, testConfig())
 	h.keys("?")
 	h.run(start)
-	if len(h.a.stack) != 2 || h.top().name() != "help" {
+	if len(h.a.stack) != 2 || h.top().name() != "keys" {
 		t.Fatalf("view %q", h.a.viewPath())
 	}
 	if d := h.a.stack[0].scr.(*diffScreen); d.placeholder {
-		t.Error("the placeholder stays below the help view")
+		t.Error("the placeholder stays below the keys view")
 	}
 }
 
@@ -36,7 +36,7 @@ func TestStartViewIsAWarningWhenAnotherViewIsOnTop(t *testing.T) {
 	h, start := newHarnessDetail(t, dirtyRepo(t), 120, 36, testConfig(), nil, "Configuration error\n\nCause: x")
 	h.keys("?")
 	h.run(start)
-	if h.top().name() != "help" || len(h.a.stack) != 2 {
+	if h.top().name() != "keys" || len(h.a.stack) != 2 {
 		t.Errorf("the start view took the screen: %q", h.a.viewPath())
 	}
 	if got := h.message(); got != "Configuration error" {
@@ -50,14 +50,14 @@ func TestStartViewIsAWarningWhenAnotherViewIsOnTop(t *testing.T) {
 func TestStartViewShowsWhenThePlaceholderIsOnTop(t *testing.T) {
 	t.Parallel()
 	h, start := newHarnessDetail(t, dirtyRepo(t), 120, 36, testConfig(), nil, "Configuration error\n\nCause: x")
-	h.keys("?", "<Esc>")
+	h.keys("?", "<Esc>", "<Esc>")
 	h.run(start)
 	if h.top().name() != "configuration" || len(h.a.stack) != 2 {
 		t.Errorf("view %q", h.a.viewPath())
 	}
 }
 
-func TestFailedStartOpenWithHelpAboveLeavesNoPlaceholder(t *testing.T) {
+func TestFailedStartOpenWithKeysViewAboveLeavesNoPlaceholder(t *testing.T) {
 	t.Parallel()
 	h, _ := newHarnessLazy(t, dirtyRepo(t), 120, 36, testConfig())
 	h.keys("?")
@@ -73,7 +73,7 @@ func TestFailedStartOpenWithHelpAboveLeavesNoPlaceholder(t *testing.T) {
 	h.keys("<Esc>", "<Esc>", "j", "?")
 }
 
-func TestKeysActOnTheHelpViewDuringStart(t *testing.T) {
+func TestKeysActOnTheKeysViewDuringStart(t *testing.T) {
 	t.Parallel()
 	h, start := newHarnessLazy(t, dirtyRepo(t), 120, 36, testConfig())
 	h.keys("?")

@@ -649,9 +649,9 @@ func TestMouseOtherButtonsAreIgnored(t *testing.T) {
 func TestMouseTextScreenWheelAndClick(t *testing.T) {
 	t.Parallel()
 	h := newMouseHarness(t, dirtyRepo(t), 100, 24)
-	h.keys("?")
+	h.run(h.a.push(newTextScreen(h.a, "message", "message", numberedLines(60))))
 	if h.top().name() == "diff" {
-		t.Fatal("the help did not open")
+		t.Fatal("the message did not open")
 	}
 	before := h.screen()
 	h.click(10, 8)
@@ -690,5 +690,29 @@ func TestMouseAtEverySizeAndOutside(t *testing.T) {
 			h.drag(0, 0, sz[0], sz[1])
 			h.raw()
 		})
+	}
+}
+
+func numberedLines(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "line %d\n", i)
+	}
+	return b.String()
+}
+
+func TestMouseKeysViewWheelAndClick(t *testing.T) {
+	t.Parallel()
+	h := newMouseHarness(t, dirtyRepo(t), 100, 24)
+	h.command("keys")
+	before := h.screen()
+	h.wheel(10, 8, true)
+	if h.screen() == before {
+		t.Error("the wheel did not scroll the keys view")
+	}
+	h.click(10, 8)
+	h.click(10, 8)
+	if h.top().name() != "keys" || len(h.a.stack) != 2 {
+		t.Errorf("a click opened %s", h.top().name())
 	}
 }

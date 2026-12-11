@@ -213,8 +213,6 @@ func (s *prScreen) contexts(*Model) []keys.Context {
 	return []keys.Context{keys.TablePR, keys.Table}
 }
 
-func (s *prScreen) helpContexts() []keys.Context { return s.contexts(nil) }
-
 func (s *prScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {
 	switch act {
 	case keys.Filter, keys.Search:

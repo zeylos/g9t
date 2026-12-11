@@ -402,48 +402,51 @@ func TestSearchAndFilter(t *testing.T) {
 	}
 }
 
-func TestHelp(t *testing.T) {
+func TestKeysView(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, dirtyRepo(t), 120, 36)
 	h.keys("j", "j")
 	line := mustLine(t, h)
 	d := h.diff()
 	h.keys("?")
-	if !strings.Contains(squash(h.legend()), "View: diff(4) > help") {
+	if !strings.Contains(squash(h.legend()), "View: diff(4) > keys") {
 		t.Errorf("legend: %s", h.legend())
 	}
-	s := squash(h.screen()) + " " + squash(h.top().(*textScreen).content)
-	for _, want := range []string{"next-hunk", "Global keys", "TUI commands", ":diff [<base> [<compare>]]", "toggle-tree"} {
-		if !strings.Contains(s, want) {
-			t.Errorf("help has no %q", want)
-		}
+	if s := squash(h.screen()); !strings.Contains(s, "J next hunk :diff") || !strings.Contains(s, "KEY ACTION WHERE") {
+		t.Errorf("the keys view shows:\n%s", h.screen())
 	}
-	if !strings.Contains(h.screen(), "Unstaged") {
-		t.Error("the tree changed in the help view")
+	if h.a.geo.hasTree {
+		t.Error("the file tree shows under the keys view")
+	}
+	rows := allKeys(keysView(t, h))
+	for _, want := range [][]string{{"J", "next hunk", ":diff"}, {"", "toggle tree", "global"}, {":diff [<base> [<compare>]]", "", "command"}, {":keys", "", "command"}} {
+		if !hasRow(rows, want[0], want[1], want[2]) {
+			t.Errorf("the keys view has no row %q", want)
+		}
 	}
 	h.keys("?")
 	if len(h.a.stack) != 2 {
 		t.Error("a second ? pushed a screen")
 	}
-	h.keys("<Esc>")
+	h.keys("<Esc>", "<Esc>")
 	if h.top() != screen(d) || mustLine(t, h) != line || d.tr.Current() != "a.go" {
 		t.Error("the diff screen changed")
 	}
 	h.keys(":")
-	h.typeText("help")
+	h.typeText("keys")
 	h.keys("<CR>")
-	if h.top().name() != "help" {
-		t.Error(":help did not push")
+	if h.top().name() != "keys" {
+		t.Error(":keys did not push")
 	}
 	h.keys("/")
-	h.typeText("toggle-tree")
+	h.typeText("toggle tree")
 	h.keys("<CR>")
-	if h.message() != "1 line matches" {
-		t.Errorf("message %q", h.message())
+	if n := keysView(t, h).tb.Len(); n != 1 {
+		t.Errorf("%d rows match toggle tree", n)
 	}
 	h.keys("<Esc>", "<Esc>")
 	if h.top() != screen(d) {
-		t.Error("<Esc> did not pop the help")
+		t.Error("<Esc> did not pop the keys view")
 	}
 }
 
@@ -530,7 +533,7 @@ func TestGeometry(t *testing.T) {
 		"diff":   func(h *harness) {},
 		"prompt": func(h *harness) { h.keys(":"); h.typeText("di") },
 		"search": func(h *harness) { h.keys("/"); h.typeText("x") },
-		"help":   func(h *harness) { h.keys("?") },
+		"keys":   func(h *harness) { h.keys("?") },
 		"hidden": func(h *harness) { h.keys("t") },
 		"tree":   func(h *harness) { h.keys("<Tab>") },
 		"menu": func(h *harness) {

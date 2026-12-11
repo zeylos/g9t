@@ -111,7 +111,7 @@ func xCases() []xCase {
 			h.keys("<C-a>")
 			return h
 		}},
-		{"help view", func(t *testing.T) *harness {
+		{"keys view", func(t *testing.T) *harness {
 			h := newHarness(t, xRepo(t), 60, 30)
 			h.keys("?")
 			return h
@@ -332,12 +332,12 @@ func TestScrollXKeepsTheOffsetOfAView(t *testing.T) {
 	h.keys("L", "L")
 	h.keys("?")
 	if got := h.x(); got != 0 {
-		t.Errorf("the help view starts at %d", got)
+		t.Errorf("the keys view starts at %d", got)
 	}
 	h.keys("L")
-	h.keys("<Esc>")
-	if h.top().name() == "help" {
-		t.Fatal("the help view is still open")
+	h.keys("<Esc>", "<Esc>")
+	if h.top().name() == "keys" {
+		t.Fatal("the keys view is still open")
 	}
 	if got := h.x(); got != 2*scrollStep {
 		t.Errorf("after <Esc> the offset is %d, want %d", got, 2*scrollStep)

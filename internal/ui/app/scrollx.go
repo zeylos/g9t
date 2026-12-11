@@ -28,6 +28,7 @@ func (s *reviewScreen) bodyX() xMover  { return s.tbl }
 func (s *prScreen) bodyX() xMover      { return s.tb }
 func (s *remotesScreen) bodyX() xMover { return s.tb }
 func (s *viewsScreen) bodyX() xMover   { return s.tb }
+func (s *keysScreen) bodyX() xMover    { return s.tb }
 func (s *textScreen) bodyX() xMover    { return s.tv }
 
 // scrollKey moves the body of the top screen. It does nothing while the tree has the focus.

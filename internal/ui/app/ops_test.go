@@ -103,10 +103,10 @@ func TestOpKeepsUIUsable(t *testing.T) {
 		t.Errorf("the cursor did not move from %d", got)
 	}
 	h.keys("?")
-	if h.top().name() != "help" {
+	if h.top().name() != "keys" {
 		t.Errorf("top view is %s", h.top().name())
 	}
-	h.keys("<Esc>")
+	h.keys("<Esc>", "<Esc>")
 	loads := h.loadCount("")
 	h.poll()
 	if h.loadCount("") == loads {
@@ -511,14 +511,6 @@ func TestOpStopThatComesTooLateKeepsTheResult(t *testing.T) {
 	h.finishOps()
 	if h.message() != "Stage: done" {
 		t.Errorf("message %q", h.message())
-	}
-}
-
-func TestHelpListsTheCtrlCRule(t *testing.T) {
-	t.Parallel()
-	h := newHarness(t, dirtyRepo(t), 120, 36)
-	if !strings.Contains(h.a.helpText(), "While a write action runs, ask to stop it. Else quit g9t.") {
-		t.Error("the help has no <C-c> rule")
 	}
 }
 
@@ -949,8 +941,8 @@ func TestOpRunsThroughARealProgram(t *testing.T) {
 	s.tm.Send(opStart{op{label: "Stage", refresh: refreshStatus, run: func(context.Context) (string, error) { <-gate; return "", nil }}})
 	s.see("Stage...")
 	s.keys("?")
-	s.see("Keys of the view")
-	s.keys("<Esc>")
+	s.see("WHERE")
+	s.keys("<Esc>", "<Esc>")
 	close(gate)
 	s.see("Stage: done")
 	s.gone("Stage...")

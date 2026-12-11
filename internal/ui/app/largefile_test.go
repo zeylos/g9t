@@ -180,10 +180,10 @@ func TestGlobalKeysWorkWhileTableLoads(t *testing.T) {
 		t.Fatalf("top %s, screen %q", h.top().name(), h.screen())
 	}
 	press("?")
-	if h.top().name() != "help" {
+	if h.top().name() != "keys" {
 		t.Errorf("? during the load: top is %s", h.top().name())
 	}
-	press("<Esc>")
+	press("<Esc>", "<Esc>")
 	if h.top().name() != "commits" {
 		t.Fatalf("<Esc> during the load: top is %s", h.top().name())
 	}

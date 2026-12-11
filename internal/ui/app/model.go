@@ -641,8 +641,8 @@ func (a *Model) runAct(act keys.Action) tea.Cmd {
 		return a.openPrompt()
 	case keys.GitCommand:
 		return a.openGitPrompt()
-	case keys.Help:
-		return a.pushHelp()
+	case keys.ShowKeys:
+		return a.pushKeys(true)
 	case keys.Views:
 		if a.replaying {
 			return nil

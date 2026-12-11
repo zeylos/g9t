@@ -398,7 +398,7 @@ func TestFetchIsThePlainFetchInEachOtherView(t *testing.T) {
 		{"stash", func(h *harness) { h.command("stash") }},
 		{"diff", func(h *harness) { h.command("diff HEAD") }},
 		{"views", func(h *harness) { h.keys("<C-a>") }},
-		{"help", func(h *harness) { h.keys("?") }},
+		{"keys", func(h *harness) { h.keys("?") }},
 		{"scoped branches of the other remote", func(h *harness) {
 			h.command("remotes")
 			h.keys("j", "<CR>")

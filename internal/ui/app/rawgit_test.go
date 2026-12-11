@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -307,6 +308,29 @@ func TestRawVarsFileTree(t *testing.T) {
 	}
 }
 
+func TestRawVarsFromKeysViewKeepTheTreeFocus(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, dirtyRepo(t), 120, 30)
+	h.keys("<Tab>", "gg")
+	s := h.diff()
+	for n := 0; n < 20; n++ {
+		if p, isDir, ok := s.tr.CursorPath(); ok && !isDir && p == "b.go" {
+			break
+		}
+		h.keys("j")
+	}
+	want := h.a.rawVars()
+	h.keys("?")
+	got := h.a.rawVars()
+	if got["FILE"] != "b.go" || got["FILES"] != "b.go" || got["RANGE"] != "" || !maps.Equal(got, want) {
+		t.Errorf("keys view: %v, view below: %v", got, want)
+	}
+	rows := allKeys(keysView(t, h))
+	if !hasRow(rows, "$FILE", "b.go", "git prompt") || !hasRow(rows, "$FILES", "b.go", "git prompt") || !hasRow(rows, "$RANGE", "(no value)", "git prompt") {
+		t.Errorf("variables:\n%s", linesOf(rows))
+	}
+}
+
 var rangeRe = regexp.MustCompile(`^\d+(-\d+)?$`)
 
 func TestRawVarsDiffBody(t *testing.T) {
@@ -400,19 +424,19 @@ func TestRawVarsDetachedHead(t *testing.T) {
 	}
 }
 
-func TestRawGitHelpListsVariables(t *testing.T) {
+func TestRawGitKeysListVariables(t *testing.T) {
 	t.Parallel()
 	h := newTableHarness(t, branchRepo(t), 120, 30)
 	h.command("commits")
 	h.keys("?")
-	body := helpText(t, h)
-	for _, want := range []string{"Variables of the git prompt (!)", "$HASH  ", "$REF   (no value)", "$FILES", "!  git-command"} {
-		if !strings.Contains(squashSpaces(body), squashSpaces(want)) {
-			t.Errorf("help has no %q", want)
+	body := keysText(h)
+	for _, want := range []string{"$HASH  ", "$REF  (no value)  git prompt", "$FILES", "!  git  global", "!<text>", "!!<text>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the keys view has no %q", want)
 		}
 	}
 	if strings.Contains(body, "$HASH  (no value)") {
-		t.Error("HASH has no value in the help")
+		t.Error("HASH has no value in the keys view")
 	}
 }
 
@@ -554,14 +578,14 @@ func TestRawVarsReviewRange(t *testing.T) {
 	}
 }
 
-func TestRawVarsUnderTheHelpView(t *testing.T) {
+func TestRawVarsUnderTheKeysView(t *testing.T) {
 	t.Parallel()
 	h := newTableHarness(t, branchRepo(t), 120, 30)
 	h.command("commits")
 	want, _ := h.table().tb.Cursor()
 	h.keys("?")
-	if _, ok := h.a.top().(*textScreen); !ok {
-		t.Fatal("the help view is not on top")
+	if _, ok := h.a.top().(*keysScreen); !ok {
+		t.Fatal("the keys view is not on top")
 	}
 	if got := h.a.rawVars()["HASH"]; got != want.ID {
 		t.Errorf("HASH is %q, want %q", got, want.ID)

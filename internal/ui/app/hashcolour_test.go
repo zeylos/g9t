@@ -258,28 +258,6 @@ func TestHashColourFollowsTheme(t *testing.T) {
 	wantColours(t, h, "plain", "pushed", "pushed")
 }
 
-func TestHashColourHelp(t *testing.T) {
-	t.Parallel()
-	r := historyRepo(t, 2)
-	h := historyHarness(t, r)
-	help := h.a.helpText()
-	for _, want := range []string{"Colours of the commit table", "green hash  on the upstream", "other hash  not on the upstream, or no upstream"} {
-		if !strings.Contains(help, want) {
-			t.Errorf("help has no %q", want)
-		}
-	}
-	if strings.Contains(help, "Signs of the commit table") || strings.Contains(help, "↑") || strings.Contains(help, "orange") {
-		t.Error("help has the old section")
-	}
-	r.Git("branch", "feature")
-	for _, line := range []string{"tags", "commits feature"} {
-		h.command(line)
-		if strings.Contains(h.a.helpText(), "Colours of the commit table") {
-			t.Errorf("the view %q has the section", line)
-		}
-	}
-}
-
 func TestRewriteKeysWithPushedHashes(t *testing.T) {
 	t.Parallel()
 	for _, upstream := range []bool{false, true} {

@@ -132,7 +132,7 @@ func paintCases() []paintCase {
 			h.send(tea.MouseClickMsg(tea.Mouse{X: 10, Y: 12, Button: tea.MouseLeft}))
 			h.send(tea.MouseMotionMsg(tea.Mouse{X: 50, Y: 14, Button: tea.MouseLeft}))
 		}),
-		diffCase("help view", longRepo, func(h *harness) { h.keys("?") }),
+		diffCase("keys view", longRepo, func(h *harness) { h.keys("?") }),
 		diffCase("message", longRepo, func(h *harness) { h.run(h.a.info("A plain message")) }),
 		diffCase("warning", longRepo, func(h *harness) { h.run(h.a.warn("A warning message")) }),
 		diffCase("output text view", longRepo, func(h *harness) {
@@ -250,9 +250,9 @@ func paintCases() []paintCase {
 			h.finishOps()
 			return h
 		}},
-		{name: "wrapped help view", build: func(t *testing.T) *harness {
+		{name: "wrapped message view", build: func(t *testing.T) *harness {
 			h := newWrapHarness(t, wrapRepo(t), 120, 40)
-			h.keys("?")
+			h.run(h.a.push(newTextScreen(h.a, "message", "message", longText+"\nline two\n")))
 			return h
 		}},
 		{name: "too small terminal", sizes: []screenSize{{12, 3}, {20, 6}, {30, 7}, {10, 1}, {1, 1}}, build: func(t *testing.T) *harness {

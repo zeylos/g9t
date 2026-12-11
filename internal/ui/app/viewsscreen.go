@@ -63,6 +63,8 @@ func (s *viewsScreen) columns(th *theme.Theme) []table.Column {
 	return []table.Column{{Title: "VIEW", Style: th.TableName}, {Title: "DESCRIPTION", Flex: true, MinFlex: 20}}
 }
 
+func (s *viewsScreen) coversTree() {}
+
 func (s *viewsScreen) name() string  { return "views" }
 func (s *viewsScreen) title() string { return "views" }
 
@@ -71,8 +73,6 @@ func (s *viewsScreen) init(*Model) tea.Cmd { return nil }
 func (s *viewsScreen) update(*Model, tea.Msg) tea.Cmd { return nil }
 
 func (s *viewsScreen) contexts(*Model) []keys.Context { return []keys.Context{keys.Table} }
-
-func (s *viewsScreen) helpContexts() []keys.Context { return s.contexts(nil) }
 
 func (s *viewsScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {
 	switch act {

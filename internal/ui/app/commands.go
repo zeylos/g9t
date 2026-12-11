@@ -43,9 +43,9 @@ func commandTable() []command {
 		{name: "remotes", usage: "remotes", desc: "The remotes of the repository.", run: func(a *Model, _ []string) tea.Cmd { return a.reset(newRemotesScreen(a)) }},
 		{name: "theme", usage: "theme [<name>] [<mode>]", note: "With no word, :theme opens the picker of the themes.", maxArgs: 2, run: cmdTheme, complete: completeTheme},
 		{name: "cd", usage: "cd [<path>|-]", note: "A path can have spaces. :cd with no path opens a directory picker. :cd - goes back to the previous repository.", raw: true, maxArgs: 1, run: cmdCd, complete: completeCd},
-		{name: "help", usage: "help", desc: "The keys and the commands of g9t.", run: func(a *Model, _ []string) tea.Cmd { return a.pushHelp() }},
-		{name: "views", usage: "views", run: func(a *Model, _ []string) tea.Cmd { return a.pushViews() }},
-		{name: "q", usage: "q", run: func(a *Model, _ []string) tea.Cmd { return a.quitCommand() }},
+		{name: "keys", usage: "keys", desc: "The keys and the commands of g9t.", run: func(a *Model, _ []string) tea.Cmd { return a.pushKeys(false) }},
+		{name: "views", usage: "views", note: "Open the table of the views.", run: func(a *Model, _ []string) tea.Cmd { return a.pushViews() }},
+		{name: "q", usage: "q", note: "Quit g9t.", run: func(a *Model, _ []string) tea.Cmd { return a.quitCommand() }},
 	}
 }
 

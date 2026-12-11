@@ -369,23 +369,26 @@ func TestRemotesViewsRowOrder(t *testing.T) {
 	for _, v := range viewRows(toolsOnPath("gh", "glab")) {
 		names = append(names, v.name)
 	}
-	want := "diff branches tags commits stash pr mr review remotes help"
+	want := "diff branches tags commits stash pr mr review remotes keys"
 	if got := strings.Join(names, " "); got != want {
 		t.Errorf("views %q, want %q", got, want)
 	}
 }
 
-func TestRemotesHelpView(t *testing.T) {
+func TestRemotesKeysView(t *testing.T) {
 	t.Parallel()
 	h := remotesAt(t, plainRepo(t), 140)
-	text := h.a.helpText()
-	for _, want := range []string{"remotes table", "remove-remote", "branches", "remove"} {
+	text := keysText(h)
+	for _, want := range []string{":remotes", "remove"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("the help view lacks %q", want)
+			t.Errorf("the keys view lacks %q", want)
 		}
 	}
 	h.keys("?")
-	h.has("remove-remote")
+	if keysView(t, h).tb.Filter() != ":remotes" {
+		t.Errorf("filter %q", keysView(t, h).tb.Filter())
+	}
+	h.has("remove")
 }
 
 func TestRemotesRawVarsHaveNoRefAndNoHash(t *testing.T) {
@@ -438,13 +441,13 @@ func TestRemotesYankMenu(t *testing.T) {
 	h.wantExactMessage("Nothing to copy")
 }
 
-func TestRemotesYankHelpRows(t *testing.T) {
+func TestRemotesYankKeysRows(t *testing.T) {
 	t.Parallel()
 	h := remotesAt(t, plainRepo(t), 140)
-	text := h.a.helpText()
-	for _, want := range []string{"yy", "remote name", "yu", "URL"} {
+	text := keysText(h)
+	for _, want := range []string{"yy  yank menu: remote name  :remotes", "yu  yank menu: URL  :remotes"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("the help view lacks %q", want)
+			t.Errorf("the keys view lacks %q", want)
 		}
 	}
 }

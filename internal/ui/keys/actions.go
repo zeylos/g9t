@@ -5,7 +5,7 @@ type Action string
 const (
 	TUICommand        Action = "tui-command"
 	GitCommand        Action = "git-command"
-	Help              Action = "help"
+	ShowKeys          Action = "keys"
 	Views             Action = "views"
 	Back              Action = "back"
 	SwitchPane        Action = "switch-pane"

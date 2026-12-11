@@ -90,7 +90,11 @@ func (a *Model) openSearch() tea.Cmd {
 	if s == nil {
 		return nil
 	}
-	a.input = &searchState{in: chrome.NewInput(a.th, "/"), screen: s}
+	in := chrome.NewInput(a.th, "/")
+	if sd, ok := s.(searchSeeder); ok {
+		in.SetValue(sd.searchSeed())
+	}
+	a.input = &searchState{in: in, screen: s}
 	return nil
 }
 

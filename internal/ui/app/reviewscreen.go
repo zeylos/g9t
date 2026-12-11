@@ -147,10 +147,6 @@ func (s *reviewScreen) contexts(*Model) []keys.Context {
 	return []keys.Context{keys.Tree}
 }
 
-func (s *reviewScreen) helpContexts() []keys.Context {
-	return []keys.Context{keys.TableReview, keys.Table, keys.Tree}
-}
-
 func (s *reviewScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {
 	switch act {
 	case keys.Filter:

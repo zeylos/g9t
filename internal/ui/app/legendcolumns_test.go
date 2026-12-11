@@ -168,7 +168,7 @@ func legendStates() []legendState {
 			openedPR(t, e, h)
 			return h
 		}, ": ! <Tab> ?|J K z y|/ n N t|c ] [ S|- P f"},
-		{"help", text(func(h *harness) { h.keys("?") }), ": ! - ?|- - - y|/ n N"},
+		{"keys", text(func(h *harness) { h.keys("?") }), ": ! - ?|/"},
 		{"views", text(func(h *harness) { h.keys("<C-a>") }), ": ! - ?|<CR>|/"},
 		{"output", text(func(h *harness) {
 			h.run(h.a.push(newTextScreen(h.a, "output", "output", "text\n")))
@@ -437,13 +437,13 @@ func (h *harness) legendTexts() string {
 
 func TestLegendTextsOfTheListedViews(t *testing.T) {
 	want := map[string]string{
-		"diff body":     ": prompt, ! git, <Tab> pane, ? help | J next hunk, K prev hunk, z context, y yank | / search, n next match, N prev match, t tree | c comment, ] next comment, [ prev comment, S submit | -, P push, f fetch",
-		"branches body": ": prompt, ! git, <Tab> pane, ? help | <CR> open, c commits, b mark base, y yank | / filter, t tree | p pull, s switch, <C-r> rebase, <C-x> delete",
-		"stash body":    ": prompt, ! git, <Tab> pane, ? help | <CR> open, -, b mark base, y yank | / filter, t tree | -, -, -, <C-x> drop",
-		"commits body":  ": prompt, ! git, <Tab> pane, ? help | <CR> open, s show, b mark base, y yank | / filter, t tree | r reword, R reset authors, <C-r> rebase -i",
-		"tags body":     ": prompt, ! git, <Tab> pane, ? help | <CR> open, s show, b mark base, y yank | / filter, t tree | -, -, -, <C-x> delete",
-		"remotes table": ": prompt, ! git, -, ? help | <CR> branches, -, -, y yank | / filter | f fetch, -, -, <C-x> remove",
-		"review body":   ": prompt, ! git, <Tab> pane, ? help | <CR> open, s show, y yank, t tree | / filter | e edit, r resolve, S submit, <C-x> delete",
+		"diff body":     ": prompt, ! git, <Tab> pane, ? keys | J next hunk, K prev hunk, z context, y yank | / search, n next match, N prev match, t tree | c comment, ] next comment, [ prev comment, S submit | -, P push, f fetch",
+		"branches body": ": prompt, ! git, <Tab> pane, ? keys | <CR> open, c commits, b mark base, y yank | / filter, t tree | p pull, s switch, <C-r> rebase, <C-x> delete",
+		"stash body":    ": prompt, ! git, <Tab> pane, ? keys | <CR> open, -, b mark base, y yank | / filter, t tree | -, -, -, <C-x> drop",
+		"commits body":  ": prompt, ! git, <Tab> pane, ? keys | <CR> open, s show, b mark base, y yank | / filter, t tree | r reword, R reset authors, <C-r> rebase -i",
+		"tags body":     ": prompt, ! git, <Tab> pane, ? keys | <CR> open, s show, b mark base, y yank | / filter, t tree | -, -, -, <C-x> delete",
+		"remotes table": ": prompt, ! git, -, ? keys | <CR> branches, -, -, y yank | / filter | f fetch, -, -, <C-x> remove",
+		"review body":   ": prompt, ! git, <Tab> pane, ? keys | <CR> open, s show, y yank, t tree | / filter | e edit, r resolve, S submit, <C-x> delete",
 	}
 	for _, st := range legendStates() {
 		w, ok := want[st.name]

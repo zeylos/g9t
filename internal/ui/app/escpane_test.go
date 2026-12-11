@@ -17,6 +17,9 @@ func TestEscNeverChangesThePane(t *testing.T) {
 	for _, open := range [][]string{{"?"}, {"S"}, {"y"}, {":"}, {"/"}} {
 		h.keys(open...)
 		h.keys("<Esc>")
+		if open[0] == "?" {
+			h.keys("<Esc>")
+		}
 		if h.a.top().name() != "diff" || h.a.bodyFocus() {
 			t.Fatalf("after %v and <Esc>: %s body=%v", open, h.a.top().name(), h.a.bodyFocus())
 		}

@@ -27,6 +27,8 @@ const (
 type Column struct {
 	Title string
 	Max   int // the maximum width of the cells; 0 means no limit
+	// Soft makes Max apply to the present layout only. The full layout that a horizontal offset shows keeps the natural width.
+	Soft  bool
 	Style lipgloss.Style
 	// Flex marks the one column that takes the width that the other columns leave. It has no maximum.
 	Flex bool
@@ -418,6 +420,7 @@ func (m *Model) ensureWidths() {
 		return
 	}
 	m.widths = make([]int, len(m.cols))
+	natural := make([]int, len(m.cols))
 	m.hidden = make([]bool, len(m.cols))
 	m.fullWidth = nil
 	flex := -1
@@ -428,15 +431,19 @@ func (m *Model) ensureWidths() {
 				w = max(w, text.Width(text.Clean(r.Cells[i])))
 			}
 		}
+		natural[i] = w
 		if c.Max > 0 && !c.Flex {
 			w = min(w, c.Max)
+			if !c.Soft {
+				natural[i] = w
+			}
 		}
 		if c.Flex {
 			flex = i
 		}
 		m.widths[i] = w
 	}
-	m.fullWidth = slices.Clone(m.widths)
+	m.fullWidth = natural
 	if flex >= 0 {
 		m.fitFlex(flex)
 		m.fullWidth[flex] = min(m.fullWidth[flex], max(flexFullMax, m.widths[flex]))
@@ -445,7 +452,7 @@ func (m *Model) ensureWidths() {
 	for _, w := range m.fullWidth {
 		m.fullTotal += w
 	}
-	m.fullDiffs = slices.Contains(m.hidden, true) || (flex >= 0 && m.widths[flex] < m.fullWidth[flex])
+	m.fullDiffs = slices.Contains(m.hidden, true) || !slices.Equal(m.widths, m.fullWidth)
 	m.widthsValid = true
 }
 

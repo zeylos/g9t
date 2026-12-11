@@ -259,7 +259,7 @@ func TestDeleteWithAFilterDeletesTheVisibleRowsOnly(t *testing.T) {
 	}
 }
 
-func TestDeleteHelpRows(t *testing.T) {
+func TestDeleteKeysRows(t *testing.T) {
 	for _, c := range []struct{ kind, hint string }{{"stash", "drop"}, {"branches", "delete"}, {"tags", "delete"}, {"remotes", "remove"}} {
 		t.Run(c.kind, func(t *testing.T) {
 			t.Parallel()

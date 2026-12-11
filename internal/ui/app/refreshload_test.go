@@ -169,7 +169,7 @@ func TestEditWithAStackOfFourReloadsLittle(t *testing.T) {
 	for _, f := range h.a.stack {
 		names = append(names, f.scr.name())
 	}
-	if !slices.Equal(names, []string{"branches", "commits", "diff", "help"}) {
+	if !slices.Equal(names, []string{"branches", "commits", "diff", "keys"}) {
 		t.Fatalf("stack %v", names)
 	}
 	commitDiff := h.a.stack[2].scr.(*diffScreen).keyPrefix()

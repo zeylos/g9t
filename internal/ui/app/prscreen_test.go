@@ -367,20 +367,20 @@ func TestPRCommandCompletion(t *testing.T) {
 	}
 }
 
-func TestPRHelp(t *testing.T) {
+func TestPRKeys(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h := e.harness(140, 60)
 	h.command("pr")
 	h.keys("?")
 	s := h.screen()
-	for _, want := range []string{"pull request table", "show-commits", "description", "yu", "head branch", "open"} {
+	for _, want := range []string{":pr", "commits", "description", "yu", "head branch", "open"} {
 		if !strings.Contains(s, want) {
-			t.Errorf("help has no %q:\n%s", want, s)
+			t.Errorf("the keys view has no %q:\n%s", want, s)
 		}
 	}
-	for _, want := range []string{"\n  :pr\n", "\n  :mr\n"} {
-		if !strings.Contains(h.a.helpText(), want) {
+	for _, want := range []string{"\n:pr  ", "\n:mr  "} {
+		if !strings.Contains(keysText(h), want) {
 			t.Errorf("the command list has no %q", want)
 		}
 	}

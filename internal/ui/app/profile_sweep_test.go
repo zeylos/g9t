@@ -140,7 +140,7 @@ func TestProfileSweepHasNoHoles(t *testing.T) {
 			h.keys("C")
 			return h
 		}, nil},
-		{"help search small", func(t *testing.T) *harness {
+		{"keys search small", func(t *testing.T) *harness {
 			h := diffHarness(t, longRepo(t))
 			h.keys("?")
 			h.keys("/")
@@ -196,7 +196,7 @@ func TestThemeSwitchLeavesNoStaleColour(t *testing.T) {
 			h.keys("<CR>")
 			return h
 		}},
-		{"help", func(t *testing.T) *harness { h := diffHarness(t, longRepo(t)); h.keys("?"); return h }},
+		{"keys", func(t *testing.T) *harness { h := diffHarness(t, longRepo(t)); h.keys("?"); return h }},
 		{"text box", func(t *testing.T) *harness {
 			h := diffHarness(t, longRepo(t))
 			h.keys("c")

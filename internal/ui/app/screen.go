@@ -38,8 +38,11 @@ type loadingNamer interface{ loadingName() string }
 
 type keyPrefixer interface{ keyPrefix() string }
 
-// helpContexter is an optional method of a screen: the contexts that the help view lists.
-type helpContexter interface{ helpContexts() []keys.Context }
+// treeCover is a marker method of a screen that uses the full width. The file tree of a view below it does not show.
+type treeCover interface{ coversTree() }
+
+// searchSeeder is an optional method of a screen: the text that the filter input starts with.
+type searchSeeder interface{ searchSeed() string }
 
 type frame struct {
 	scr  screen
@@ -145,7 +148,7 @@ func (a *Model) inStack(s screen) bool {
 
 func (a *Model) treeOwner() *tree.Model {
 	for i := len(a.stack) - 1; i >= 0; i-- {
-		if _, ok := a.stack[i].scr.(*viewsScreen); ok {
+		if _, ok := a.stack[i].scr.(treeCover); ok {
 			return nil
 		}
 		if t := a.stack[i].scr.tree(); t != nil {
@@ -181,8 +184,10 @@ type hintSpec struct {
 
 func hintOf(act keys.Action, desc string) hintSpec { return hintSpec{act, desc} }
 
-// legendShort holds the short texts that keep the legend narrow. The help view keeps the text of the binding.
+// legendShort holds the short texts that keep the legend narrow. The keys view keeps the text of the binding.
 var legendShort = map[keys.Action]string{
+	keys.Filter:          "filter",
+	keys.Search:          "search",
 	keys.SwitchPane:      "pane",
 	keys.ToggleTree:      "tree",
 	keys.ToggleContext:   "context",
@@ -231,16 +236,16 @@ func (a *Model) hintColumn(ctxs []keys.Context, specs []hintSpec) []chrome.Hint 
 	return out
 }
 
-// navColumn is the first legend column of each screen: prompt, git, pane switch, help. The pane row stays empty while the tree cannot take the focus.
+// navColumn is the first legend column of each screen: prompt, git, pane switch, keys. The pane row stays empty while the tree cannot take the focus.
 func (a *Model) navColumn() []chrome.Hint {
 	prompt, _ := a.hintFor(nil, hintOf(keys.TUICommand, ""))
 	git, _ := a.hintFor(nil, hintOf(keys.GitCommand, ""))
-	help, _ := a.hintFor(nil, hintOf(keys.Help, ""))
+	showKeys, _ := a.hintFor(nil, hintOf(keys.ShowKeys, ""))
 	var pane chrome.Hint
 	if a.treeFocusable() {
 		pane, _ = a.hintFor(nil, hintOf(keys.SwitchPane, ""))
 	}
-	return []chrome.Hint{prompt, git, pane, help}
+	return []chrome.Hint{prompt, git, pane, showKeys}
 }
 
 // legendColumns returns the columns of the legend: column 1, then one column for each role of the screen in the same order.

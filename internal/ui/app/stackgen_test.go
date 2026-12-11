@@ -87,7 +87,7 @@ func TestLateTableOpenDoesNotOverrideTheUser(t *testing.T) {
 	cmd := h.a.runCommand("commits feature")
 	h.keys("?")
 	h.run(cmd)
-	if h.top().name() != "help" || len(h.a.stack) != 2 {
+	if h.top().name() != "keys" || len(h.a.stack) != 2 {
 		t.Errorf("view %q", h.a.viewPath())
 	}
 }

@@ -580,26 +580,3 @@ func (a *Model) onNotInDiff(m loaded[notInResult]) tea.Cmd {
 	v.pc.th.notIn, v.pc.th.notInSig = v.ids, v.sig
 	return a.reviewChanged()
 }
-
-func (a *Model) threadHelp(s screen) []helpSection {
-	if a.stackPR() == nil {
-		return nil
-	}
-	switch s.(type) {
-	case *diffScreen:
-		return []helpSection{{"Thread card (a thread of the forge, read only)", [][]string{
-			{"], [", "Jump to the next or previous card. Thread cards and comment cards are both in the order."},
-			{"e, r, <C-x>", "Show a warning. g9t does not change a thread."},
-			{"c", "Write a new draft comment on the lines of the thread."},
-			{"yt, yf", "Copy the thread with its authors, copy the file path."},
-		}}}
-	case *reviewScreen:
-		return []helpSection{{"Thread rows of the review table", [][]string{
-			{"<CR>", "Open the diff on the thread. An outdated thread or a file thread opens its file."},
-			{"s", "Show the whole thread as text."},
-			{"e, r, <C-x>", "Show a warning. g9t does not change a thread."},
-			{"yt, yf", "Copy the thread with its authors, copy the file path."},
-		}}}
-	}
-	return nil
-}

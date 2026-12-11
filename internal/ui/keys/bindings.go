@@ -38,7 +38,7 @@ func bindingsOf(c Context) []Binding {
 		return []Binding{
 			b(TUICommand, "prompt", 1, ":"),
 			b(GitCommand, "git", 1, "!"),
-			b(Help, "help", 1, "?"),
+			b(ShowKeys, "keys", 1, "?"),
 			b(Views, "views", 1, "<C-a>"),
 			b(Back, "back", 1, "<Esc>"),
 			b(SwitchPane, "switch pane", 1, "<Tab>"),
@@ -122,7 +122,7 @@ func bindingsOf(c Context) []Binding {
 		}
 	case Tree:
 		return []Binding{
-			b(Filter, "filter", 1, "/"),
+			b(Filter, "filter the file tree", 1, "/"),
 			b(Open, "open", 1, "<CR>", "l", "o"),
 			b(CollapseOrParent, "close or parent", 1, "h"),
 			b(ToggleDirectory, "toggle directory", 1, "za"),
@@ -140,7 +140,7 @@ func bindingsOf(c Context) []Binding {
 		return []Binding{
 			b(NextHunk, "next hunk", 1, "J"),
 			b(PreviousHunk, "previous hunk", 1, "K"),
-			b(Search, "search", 1, "/"),
+			b(Search, "search in the diff", 1, "/"),
 			b(NextMatch, "next match", 1, "n"),
 			b(PreviousMatch, "previous match", 1, "N"),
 			b(ToggleContext, "toggle context", 1, "z"),

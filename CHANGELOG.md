@@ -7,11 +7,20 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `:keys` shows a table of all keys, commands and variables of the git prompt, with a filter. `?` opens it with the filter set to the view below.
+
 ### Changed
 
+- A table filter with more than one word shows the rows that contain each word, in any cell.
 - The first view is the staged changes when no unstaged change exists, and the commits view when no change exists and no review comment shows in the unstaged changes.
 - GoReleaser builds the archives, the checksums and the container image of a release.
 - The documentation of the model, the forges, the raw git command and the configuration is in `docs/`.
+
+### Removed
+
+- `:help` and the help text view. Use `:keys` or `?`.
 
 ## [0.1.0] - 2026-12-02
 

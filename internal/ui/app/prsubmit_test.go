@@ -118,8 +118,8 @@ func TestSubmitMenuItems(t *testing.T) {
 	}
 	h.keys("<Esc>")
 	h.keys("?")
-	if body := helpText(t, h); !strings.Contains(body, "Sp") || !strings.Contains(body, "Sx") || !strings.Contains(body, "Sc") {
-		t.Errorf("help lacks the keys:\n%s", body)
+	if body := keysText(h); !strings.Contains(body, "Sp  submit menu") || !strings.Contains(body, "Sx  submit menu") || !strings.Contains(body, "Sc  submit menu") {
+		t.Errorf("the keys view lacks the keys:\n%s", body)
 	}
 
 	e2 := newPREnv(t, prRemoteURL)

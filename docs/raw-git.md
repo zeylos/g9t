@@ -27,7 +27,7 @@ These variables are in the environment of the command:
 - The text can use `$NAME` or `${NAME}`. When a used variable has no value in the view, `g9t` shows a warning and does not run the command.
 - `g9t` removes each variable without a value from the environment, also when your shell exports it.
 - A path can contain a space: write `"$FILE"`. `$FILES` has one path for each line.
-- `?` lists the variables with their present values. In the help view, `!` uses the variables of the nearest view below it.
+- `?` lists the variables with their present values, in the rows with `git prompt` in the column `WHERE`. In the keys view, `!` uses the variables of the nearest view below it.
 - A variable in single quotes, after `\`, or as `$$` is not used.
 - With `!!`, `<C-c>` and `<C-\>` stop the command, not `g9t`. If a signal ends the wrapper, the message row shows `stopped by a signal`.
 

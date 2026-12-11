@@ -13,7 +13,7 @@ import (
 	"github.com/zeylos/g9t/internal/ui/tree"
 )
 
-// textScreen shows a text view: the help, the output of a failure, a message.
+// textScreen shows a text view: the output of a failure, a message.
 type textScreen struct {
 	id      string
 	label   string
