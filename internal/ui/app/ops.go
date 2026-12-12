@@ -51,6 +51,8 @@ func refusalOf(err error) string {
 	case errors.Is(err, git.ErrAlreadyOnBranch), errors.Is(err, git.ErrRebaseOntoSelf), errors.Is(err, git.ErrInteractivePull),
 		errors.As(err, &invalidBranch):
 		return err.Error()
+	case addRefused(err):
+		return err.Error()
 	case errors.Is(err, git.ErrNothingStaged), errors.Is(err, git.ErrNoCommitToAmend), errors.Is(err, git.ErrAmendMerge),
 		errors.Is(err, git.ErrNoRemoteSelected), errors.As(err, &badFetch):
 		return err.Error()

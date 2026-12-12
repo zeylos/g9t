@@ -526,6 +526,8 @@ func (a *Model) inputLayers() ([]layer, *tea.Cursor) {
 		return a.inputBar(s.in, w, h)
 	case *searchState:
 		return a.inputBar(s.in, w, h)
+	case *remoteAddState:
+		return a.inputBar(s.in, w, h)
 	case *confirmState:
 		dw := a.dialogW()
 		cw, ch := s.c.Size(dw, g.bodyH)

@@ -180,7 +180,7 @@ func TestRemotesKeysListEachRowOneTime(t *testing.T) {
 	if n := countRows(rows, "<CR>, l", "open", ":remotes"); n != 1 {
 		t.Errorf("the keys view has %d rows for <CR>, l", n)
 	}
-	for _, want := range [][2]string{{"f", "fetch"}, {"<C-x>", "remove"}} {
+	for _, want := range [][2]string{{"f", "fetch"}, {"a", "add"}, {"<C-x>", "remove"}} {
 		if !hasRow(rows, want[0], want[1], ":remotes") {
 			t.Errorf("no row %v of :remotes", want)
 		}

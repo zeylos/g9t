@@ -88,6 +88,19 @@ func writeEnv(extra []string) []string {
 	return append(env, extra...)
 }
 
+type noTraceKey struct{}
+
+// dropTraceEnv removes each GIT_TRACE variable: a trace text can show a URL with its password.
+func dropTraceEnv(env []string) []string {
+	kept := env[:0:0]
+	for _, entry := range env {
+		if !strings.HasPrefix(entry, "GIT_TRACE") {
+			kept = append(kept, entry)
+		}
+	}
+	return kept
+}
+
 // runWrite runs git in the root with the write environment and returns the combined output. It never runs the command again.
 func (r *Repo) runWrite(ctx context.Context, stdin string, extraEnv []string, args ...string) (string, error) {
 	out, code, err := r.execWrite(ctx, stdin, extraEnv, args)
@@ -133,6 +146,9 @@ func (r *Repo) execWrite(ctx context.Context, stdin string, extraEnv, args []str
 	cmd := exec.Command("git", args...)
 	cmd.Dir = r.root
 	cmd.Env = writeEnv(extraEnv)
+	if ctx.Value(noTraceKey{}) != nil {
+		cmd.Env = dropTraceEnv(cmd.Env)
+	}
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}

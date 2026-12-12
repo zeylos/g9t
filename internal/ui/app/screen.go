@@ -115,7 +115,7 @@ func (a *Model) stackChanged() {
 	a.stackGen++
 	a.matcher.Reset()
 	switch a.input.(type) {
-	case *menuState, *searchState:
+	case *menuState, *searchState, *remoteAddState:
 		a.input = nil
 	}
 }

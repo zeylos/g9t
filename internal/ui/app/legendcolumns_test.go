@@ -146,7 +146,7 @@ func legendStates() []legendState {
 			h := newTableHarness(t, removeRepo(t), 140, 36)
 			h.command("remotes")
 			return h
-		}, ": ! - ?|<CR> - - y|/|f - - <C-x>"},
+		}, ": ! - ?|<CR> - - y|/|f a - <C-x>"},
 		{"review body", func(t *testing.T) *harness {
 			h := tableHarness(t)
 			h.command("review")
@@ -442,7 +442,7 @@ func TestLegendTextsOfTheListedViews(t *testing.T) {
 		"stash body":    ": prompt, ! git, <Tab> pane, ? keys | <CR> open, -, b mark base, y yank | / filter, t tree | -, -, -, <C-x> drop",
 		"commits body":  ": prompt, ! git, <Tab> pane, ? keys | <CR> open, s show, b mark base, y yank | / filter, t tree | r reword, R reset authors, <C-r> rebase -i, <C-x> reset --mixed",
 		"tags body":     ": prompt, ! git, <Tab> pane, ? keys | <CR> open, s show, b mark base, y yank | / filter, t tree | -, -, -, <C-x> delete",
-		"remotes table": ": prompt, ! git, -, ? keys | <CR> branches, -, -, y yank | / filter | f fetch, -, -, <C-x> remove",
+		"remotes table": ": prompt, ! git, -, ? keys | <CR> branches, -, -, y yank | / filter | f fetch, a add, -, <C-x> remove",
 		"review body":   ": prompt, ! git, <Tab> pane, ? keys | <CR> open, s show, y yank, t tree | / filter | e edit, r resolve, S submit, <C-x> delete",
 	}
 	for _, st := range legendStates() {

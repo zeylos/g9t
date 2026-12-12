@@ -509,6 +509,8 @@ func (a *Model) setTheme(th *theme.Theme) {
 		s.in.SetTheme(th)
 	case *searchState:
 		s.in.SetTheme(th)
+	case *remoteAddState:
+		s.in.SetTheme(th)
 	case *confirmState:
 		s.c.SetTheme(th)
 	case *pickerState:

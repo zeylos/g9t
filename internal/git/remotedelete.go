@@ -69,6 +69,9 @@ func (e *PushInterruptedError) Error() string {
 
 func (e *PushInterruptedError) Unwrap() error { return e.Err }
 
+// DisplayURL is the form of a URL that the remotes table shows.
+func DisplayURL(raw string) string { return displayURL(raw) }
+
 type remoteURLs struct{ url, push, sum string }
 
 // displayURL removes the credentials of a URL with a scheme, and the query and the fragment of a URL whose scheme is not file, ssh, git, git+ssh or ssh+git. The scp form and a plain path stay as they are.

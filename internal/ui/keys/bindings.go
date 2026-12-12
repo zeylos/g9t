@@ -119,6 +119,7 @@ func bindingsOf(c Context) []Binding {
 	case TableRemotes:
 		return []Binding{
 			b(Fetch, "fetch", 1, "f"),
+			b(AddRemote, "add", 1, "a"),
 			b(RemoveRemote, "remove", 1, "<C-x>"),
 		}
 	case Tree:

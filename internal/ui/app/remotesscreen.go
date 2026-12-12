@@ -34,6 +34,8 @@ type remotesScreen struct {
 	index   map[string]int
 	loaded  bool
 	failed  bool
+	// focusAfterLoad is the remote that the cursor goes to when rows with it come. A key or a click of the user clears it.
+	focusAfterLoad string
 }
 
 func newRemotesScreen(a *Model) *remotesScreen {
@@ -102,6 +104,10 @@ func (s *remotesScreen) onRows(a *Model, m loaded[remotesData]) tea.Cmd {
 	s.remotes = m.value.remotes
 	s.tb.SetEmptyText(emptyRemotesText)
 	s.apply()
+	if _, ok := s.index[s.focusAfterLoad]; ok {
+		s.tb.SelectID(s.focusAfterLoad)
+		s.focusAfterLoad = ""
+	}
 	return nil
 }
 
@@ -188,11 +194,14 @@ func (s *remotesScreen) contexts(*Model) []keys.Context {
 }
 
 func (s *remotesScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {
+	s.focusAfterLoad = ""
 	switch act {
 	case keys.Filter, keys.Search:
 		return true, a.openSearch()
 	case keys.Open:
 		return true, s.open(a)
+	case keys.AddRemote:
+		return true, s.startAdd(a)
 	case keys.RemoveRemote:
 		return true, s.startRemove(a)
 	}
@@ -232,7 +241,7 @@ func (s *remotesScreen) legendSpecs(*Model) [][]hintSpec {
 	return [][]hintSpec{
 		{hintOf(keys.Open, "branches"), {}, {}, hintOf(keys.Yank, "")},
 		{hintOf(keys.Filter, "")},
-		{hintOf(keys.Fetch, ""), {}, {}, hintOf(keys.RemoveRemote, "")},
+		{hintOf(keys.Fetch, ""), hintOf(keys.AddRemote, ""), {}, hintOf(keys.RemoveRemote, "")},
 	}
 }
 
@@ -266,6 +275,7 @@ func (s *remotesScreen) click(a *Model, pane string, y int, double bool) tea.Cmd
 	if pane != paneBody || !s.tb.Click(y) {
 		return nil
 	}
+	s.focusAfterLoad = ""
 	if double {
 		return s.open(a)
 	}
