@@ -7,6 +7,8 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Added
 
 - `a` in the remotes table adds a remote. It asks for the URL and the name, then runs `git remote add`. It does not fetch.
@@ -18,8 +20,6 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `r` in the commit table rewords all the commits of the `V` selection in one rebase. A text box opens for each commit, and one confirmation follows the last box.
 - A table filter with more than one word shows the rows that contain each word, in any cell.
 - The first view is the staged changes when no unstaged change exists, and the commits view when no change exists and no review comment shows in the unstaged changes.
-- GoReleaser builds the archives, the checksums and the container image of a release.
-- The documentation of the model, the forges, the raw git command and the configuration is in `docs/`.
 
 ### Removed
 
@@ -48,5 +48,11 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Search and filter, a views table, a help view and a refresh when files change.
 - Configuration file `config.toml` for refresh, file tree, diff, theme and copy options.
 
-[Unreleased]: https://github.com/zeylos/g9t/compare/v0.1.0...HEAD
+### Changed
+
+- GoReleaser builds the archives, the checksums and the container image of a release.
+- The documentation of the model, the forges, the raw git command and the configuration is in `docs/`.
+
+[Unreleased]: https://github.com/zeylos/g9t/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/zeylos/g9t/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zeylos/g9t/releases/tag/v0.1.0
