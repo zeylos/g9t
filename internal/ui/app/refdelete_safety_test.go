@@ -274,10 +274,17 @@ func TestDeleteNotInTheCommitsTable(t *testing.T) {
 	t.Parallel()
 	r := stashEntries(t, 1)
 	h := tableAt(t, r, "commits", 120, "")
+	head, stashes := r.Git("rev-parse", "HEAD"), stashList(r)
 	h.keys("<C-x>")
-	h.wantIdle()
-	if got := stashList(r); got == "" {
-		t.Error("the stash changed")
+	h.finishOps()
+	h.wantDialog("Reset 1 commit?")
+	h.keys("n")
+	h.finishOps()
+	if got := stashList(r); got != stashes {
+		t.Errorf("stash list:\n%s", got)
+	}
+	if got := r.Git("rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD is %q", got)
 	}
 }
 
