@@ -91,6 +91,7 @@ func bindingsOf(c Context) []Binding {
 			b(MarkBase, "mark base", 1, "b"),
 			b(ShowCommits, "commits", 1, "c"),
 			b(ShowMessage, "message", 1, "s"),
+			b(AddTag, "add", 1, "a"),
 			b(DeleteTag, "delete", 1, "<C-x>"),
 		}
 	case TableCommits:

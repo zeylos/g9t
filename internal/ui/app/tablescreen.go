@@ -71,6 +71,9 @@ type tableScreen struct {
 	dirty    bool
 	placeAt  int
 
+	// focusAfterLoad is the row id that the cursor goes to when rows with it come. A key or a click of the user clears it.
+	focusAfterLoad string
+
 	pvKey    string
 	pvSet    bool
 	pvStatus bool
@@ -248,6 +251,10 @@ func (s *tableScreen) applyRows(a *Model, m loaded[tableData]) tea.Cmd {
 	s.apply()
 	if s.placeAt > 0 && !s.dirty {
 		s.placeCursor()
+	}
+	if _, ok := s.index[s.focusAfterLoad]; ok {
+		s.tb.SelectID(s.focusAfterLoad)
+		s.focusAfterLoad = ""
 	}
 	return tea.Batch(s.syncPreview(a, true), s.loadMore(a))
 }
@@ -480,6 +487,7 @@ func (s *tableScreen) kindContext() keys.Context {
 }
 
 func (s *tableScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {
+	s.focusAfterLoad = ""
 	if act == keys.Filter || act == keys.Search {
 		return true, a.openSearch()
 	}
@@ -515,6 +523,10 @@ func (s *tableScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {
 		}
 	case keys.DropStash, keys.DeleteBranch, keys.DeleteTag:
 		return true, s.startDelete(a, act)
+	case keys.AddTag:
+		if s.kind == kindTags {
+			return true, s.startAddTag(a)
+		}
 	case keys.Pull:
 		if s.kind == kindBranches {
 			return true, s.startPull(a)
@@ -745,7 +757,7 @@ func (s *tableScreen) legendSpecs(*Model) [][]hintSpec {
 		extra = []hintSpec{hintOf(keys.Pull, ""), hintOf(keys.SwitchBranch, ""), hintOf(keys.RebaseBranch, ""), hintOf(keys.DeleteBranch, "")}
 	case kindTags:
 		read = []hintSpec{open, show, mark, yank}
-		extra = []hintSpec{{}, {}, {}, hintOf(keys.DeleteTag, "")}
+		extra = []hintSpec{hintOf(keys.AddTag, ""), {}, {}, hintOf(keys.DeleteTag, "")}
 	case kindCommits:
 		read = []hintSpec{open, show, mark, yank}
 		extra = []hintSpec{hintOf(keys.Reword, ""), hintOf(keys.ResetAuthors, ""), hintOf(keys.RebaseInteractive, ""), hintOf(keys.ResetMixed, "")}

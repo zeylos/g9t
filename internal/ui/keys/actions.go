@@ -50,6 +50,7 @@ const (
 	SwitchBranch      Action = "switch-branch"
 	RebaseBranch      Action = "rebase"
 	DeleteTag         Action = "delete-tag"
+	AddTag            Action = "add-tag"
 	AddRemote         Action = "add-remote"
 	RemoveRemote      Action = "remove-remote"
 	ShowUnstaged      Action = "show-unstaged"

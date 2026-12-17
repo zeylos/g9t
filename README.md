@@ -10,7 +10,7 @@ You run `g9t` on your host machine next to an agent that works in a sandbox.
 - It shows these views: diff, branches, tags, commits, stash entries and remotes.
 - It shows the open pull requests (`:pr` runs `gh`) and merge requests (`:mr` runs `glab`), and reviews them.
 - It keeps a local review: comments on diff lines, a draft file, and a prompt for an agent.
-- It runs git operations: stage, unstage, discard, commit, push, fetch, reset authors, reword, reset a branch to a commit, interactive rebase, delete branches and tags, drop stash entries, fetch one remote, add a remote, and remove remotes.
+- It runs git operations: stage, unstage, discard, commit, push, fetch, reset authors, reword, reset a branch to a commit, interactive rebase, add a tag, delete branches and tags, drop stash entries, fetch one remote, add a remote, and remove remotes.
 - It has a yank menu, mouse selection, search, filter, syntax colours, and a refresh when files change.
 
 ![The diff view of g9t with one comment card](docs/screenshot.png)

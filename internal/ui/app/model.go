@@ -445,6 +445,8 @@ func (a *Model) updateLoadedChecks(msg tea.Msg) (tea.Cmd, bool) {
 		return a.onStep(m), true
 	case loaded[commitCheck]:
 		return a.onCommitCheck(m), true
+	case loaded[tagSaveCheck]:
+		return a.onTagSaveCheck(m), true
 	case loaded[git.AmendInfo]:
 		return a.onAmendCheck(m), true
 	case loaded[upstreamInfo]:
@@ -513,6 +515,8 @@ func (a *Model) setTheme(th *theme.Theme) {
 	case *searchState:
 		s.in.SetTheme(th)
 	case *remoteAddState:
+		s.in.SetTheme(th)
+	case *tagAddState:
 		s.in.SetTheme(th)
 	case *confirmState:
 		s.c.SetTheme(th)

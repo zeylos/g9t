@@ -9,6 +9,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `a` in the tags table adds a tag on HEAD. A prompt asks for the name, then a text box asks for the message: an empty message gives a lightweight tag and a text gives an annotated tag. It follows `tag.gpgSign` and `tag.forceSignAnnotated`.
 - `P` and `<C-p>` open a picker of the remotes in a repository with more than one remote. Each row shows its destination: the push goes to the chosen remote and the upstream stays, or `P` sets the upstream of a branch that has none.
 
 ### Changed

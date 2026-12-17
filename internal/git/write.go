@@ -93,6 +93,15 @@ func writeEnv(extra []string) []string {
 
 type noTraceKey struct{}
 
+type noTTYHintKey struct{}
+
+// withoutTTYHint makes the git commands that run with the context start without GPG_TTY.
+// A child that has no controlling terminal still opens the terminal that GPG_TTY names: with it, pinentry-curses draws on the terminal of the TUI and waits.
+// Without it, gpg fails fast when its key needs a passphrase that gpg-agent does not hold.
+func withoutTTYHint(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noTTYHintKey{}, true)
+}
+
 // dropTraceEnv removes each GIT_TRACE variable: a trace text can show a URL with its password.
 func dropTraceEnv(env []string) []string {
 	kept := env[:0:0]
@@ -151,6 +160,9 @@ func (r *Repo) execWrite(ctx context.Context, stdin string, extraEnv, args []str
 	cmd.Env = writeEnv(extraEnv)
 	if ctx.Value(noTraceKey{}) != nil {
 		cmd.Env = dropTraceEnv(cmd.Env)
+	}
+	if ctx.Value(noTTYHintKey{}) != nil {
+		cmd.Env = slices.DeleteFunc(cmd.Env, func(e string) bool { return strings.HasPrefix(e, "GPG_TTY=") })
 	}
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)

@@ -124,6 +124,7 @@ func (s *tableScreen) click(a *Model, pane string, y int, double bool) tea.Cmd {
 	if !s.tb.Click(y) {
 		return nil
 	}
+	s.focusAfterLoad = ""
 	cmd := s.afterMove(a)
 	if double {
 		return tea.Batch(cmd, s.open(a))

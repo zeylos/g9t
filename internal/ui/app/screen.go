@@ -114,9 +114,13 @@ func (a *Model) forgetScreen(s screen) {
 func (a *Model) stackChanged() {
 	a.stackGen++
 	a.matcher.Reset()
-	switch a.input.(type) {
-	case *menuState, *searchState, *remoteAddState, *remotePickState:
+	switch s := a.input.(type) {
+	case *menuState, *searchState, *remoteAddState, *remotePickState, *tagAddState:
 		a.input = nil
+	case *textBoxState:
+		if s.closeOnStack {
+			a.input = nil
+		}
 	}
 }
 

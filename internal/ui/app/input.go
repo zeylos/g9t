@@ -268,6 +268,8 @@ type textBoxState struct {
 	closed  func(text string)
 	draft   bool
 	pending bool
+	// closeOnStack makes a change of the screen stack close the box.
+	closeOnStack bool
 	// askClose makes <Esc> ask the close question even when this box has no edit: an earlier box of a sequence holds a text.
 	askClose bool
 	// keepNote is optional. It is the line of the question for <Esc>: the text stays after the close.
@@ -541,6 +543,8 @@ func (a *Model) inputLayers() ([]layer, *tea.Cursor) {
 	case *searchState:
 		return a.inputBar(s.in, w, h)
 	case *remoteAddState:
+		return a.inputBar(s.in, w, h)
+	case *tagAddState:
 		return a.inputBar(s.in, w, h)
 	case *confirmState:
 		dw := a.dialogW()
