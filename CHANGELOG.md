@@ -7,6 +7,10 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `P` and `<C-p>` work only in the diff views, the commit table and the branch table. They do nothing in each other view, and in each view of a pull request or a merge request (the list, the diff, the commit table and its diffs). The keys view shows no push row over such a view.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

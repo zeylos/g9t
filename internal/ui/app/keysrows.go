@@ -37,11 +37,15 @@ func tableCtxs(kind keys.Context) []keys.Context {
 	return []keys.Context{keys.Table, kind, keys.Tree}
 }
 
+func pushTableCtxs(kind keys.Context) []keys.Context {
+	return append(tableCtxs(kind), keys.PushKeys)
+}
+
 var viewKeysTable = []viewKeys{
-	{where: ":diff", ctxs: []keys.Context{keys.DiffBody, keys.Card, keys.Tree, keys.TreeDiff}, yank: &diffScreen{}, extra: threadDiffRows},
-	{where: ":branches", ctxs: tableCtxs(keys.TableBranches), yank: &tableScreen{kind: kindBranches}},
+	{where: ":diff", ctxs: []keys.Context{keys.DiffBody, keys.Card, keys.Tree, keys.TreeDiff, keys.PushKeys}, yank: &diffScreen{}, extra: threadDiffRows},
+	{where: ":branches", ctxs: pushTableCtxs(keys.TableBranches), yank: &tableScreen{kind: kindBranches}},
 	{where: ":tags", ctxs: tableCtxs(keys.TableTags), yank: &tableScreen{kind: kindTags}},
-	{where: ":commits", ctxs: tableCtxs(keys.TableCommits), yank: &tableScreen{kind: kindCommits}},
+	{where: ":commits", ctxs: pushTableCtxs(keys.TableCommits), yank: &tableScreen{kind: kindCommits}},
 	{where: ":stash", ctxs: tableCtxs(keys.TableStash), yank: &tableScreen{kind: kindStash}},
 	{where: ":pr", ctxs: []keys.Context{keys.Table, keys.TablePR}, yank: &prScreen{}},
 	{where: ":mr", ctxs: []keys.Context{keys.Table, keys.TablePR}, yank: &prScreen{}},
@@ -83,6 +87,15 @@ func (a *Model) keyRows() []keyRow {
 	rows = append(rows, commandRows()...)
 	rows = append(rows, a.variableRows()...)
 	return mergeRows(rows)
+}
+
+// withoutPushRows drops the push rows of one place, the place of the view below the keys view.
+func (a *Model) withoutPushRows(rows []keyRow, where string) []keyRow {
+	var push []keyRow
+	for _, bd := range a.matcher.Bindings(keys.PushKeys) {
+		push = append(push, keyRow{strings.Join(bd.Keys, ", "), bd.Hint, where})
+	}
+	return slices.DeleteFunc(slices.Clone(rows), func(r keyRow) bool { return slices.Contains(push, r) })
 }
 
 func mergeRows(rows []keyRow) []keyRow {

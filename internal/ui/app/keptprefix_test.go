@@ -24,6 +24,20 @@ func TestKeptPrefixThenWriteKeyIsDropped(t *testing.T) {
 	}
 }
 
+func TestKeptPrefixThenPushKeyIsDroppedInALocalDiff(t *testing.T) {
+	for _, kept := range [][]string{{"g", "P"}, {"g", "<C-p>"}} {
+		t.Run(strings.Join(kept, " "), func(t *testing.T) {
+			r, remote, h, pending := savingLocalComment(t, kept...)
+			h.run(pending)
+			h.wantNoPush(r, remote)
+			if h.a.matcher.Pending() {
+				t.Error("a prefix key is pending")
+			}
+			h.wantDropNote()
+		})
+	}
+}
+
 // A dropped trailing prefix must not join a key that the user types later.
 func TestTrailingPrefixDoesNotJoinARealKey(t *testing.T) {
 	h, _ := keptAfterSave(t, "G", "g")

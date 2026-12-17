@@ -933,13 +933,19 @@ func (s *diffScreen) openPath(a *Model, path string, newLine int) tea.Cmd {
 func (s *diffScreen) file() (git.Resolved, diff.File, bool) { return s.rp, s.dv.File(), s.hasFile }
 
 func (s *diffScreen) contexts(a *Model) []keys.Context {
-	if !s.bodyFocused {
-		return []keys.Context{keys.Tree, keys.TreeDiff}
+	var ctxs []keys.Context
+	switch _, onCard := s.dv.CursorCard(); {
+	case !s.bodyFocused:
+		ctxs = []keys.Context{keys.Tree, keys.TreeDiff}
+	case onCard:
+		ctxs = []keys.Context{keys.Card, keys.DiffBody}
+	default:
+		ctxs = []keys.Context{keys.DiffBody}
 	}
-	if _, ok := s.dv.CursorCard(); ok {
-		return []keys.Context{keys.Card, keys.DiffBody}
+	if a.pushKeysAllowed() {
+		ctxs = append(ctxs, keys.PushKeys)
 	}
-	return []keys.Context{keys.DiffBody}
+	return ctxs
 }
 
 func (s *diffScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {

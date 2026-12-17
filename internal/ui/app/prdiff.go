@@ -76,6 +76,9 @@ func (a *Model) stackPR() *prContext {
 	return nil
 }
 
+// pushKeysAllowed tells whether the push keys work: no screen of a pull request group has them.
+func (a *Model) pushKeysAllowed() bool { return a.stackPR() == nil }
+
 type prFetched struct {
 	head, base string
 	pr         forge.PR

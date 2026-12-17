@@ -482,11 +482,12 @@ func TestActionKeysInEveryView(t *testing.T) {
 		name   string
 		open   func()
 		commit bool
+		push   bool
 	}{
-		{"diff body", func() {}, true},
-		{"file tree", func() { h.keys("<Tab>") }, true},
-		{"table", func() { h.keys(":"); h.typeText("branches"); h.keys("<CR>") }, false},
-		{"keys", func() { h.keys("?") }, false},
+		{"diff body", func() {}, true, true},
+		{"file tree", func() { h.keys("<Tab>") }, true, true},
+		{"table", func() { h.keys(":"); h.typeText("branches"); h.keys("<CR>") }, false, true},
+		{"keys", func() { h.keys("?") }, false, false},
 	}
 	for _, v := range views {
 		v.open()
@@ -497,13 +498,13 @@ func TestActionKeysInEveryView(t *testing.T) {
 		}
 		h.finishOps()
 		h.keys("P")
-		if !h.opBusy() {
-			t.Errorf("%s (%s): push did not start", v.name, top)
+		if h.opBusy() != v.push {
+			t.Errorf("%s (%s): push busy %v, want %v", v.name, top, h.opBusy(), v.push)
 		}
 		h.finishOps()
 		h.keys("<C-p>")
-		if _, ok := h.a.input.(*confirmState); !ok {
-			t.Errorf("%s (%s): no force confirmation", v.name, top)
+		if _, ok := h.a.input.(*confirmState); ok != v.push {
+			t.Errorf("%s (%s): force confirmation %v, want %v", v.name, top, ok, v.push)
 		}
 		h.keys("n", "C")
 		switch {

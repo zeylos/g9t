@@ -25,7 +25,11 @@ func (a *Model) pushKeys(filtered bool) tea.Cmd {
 	if filtered {
 		filter = whereOf(a.top())
 	}
-	return a.push(newKeysScreen(a, a.keyRows(), filter))
+	rows := a.keyRows()
+	if !a.pushKeysAllowed() {
+		rows = a.withoutPushRows(rows, filter)
+	}
+	return a.push(newKeysScreen(a, rows, filter))
 }
 
 func newKeysScreen(a *Model, rows []keyRow, filter string) *keysScreen {

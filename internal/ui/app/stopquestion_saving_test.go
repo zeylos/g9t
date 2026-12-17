@@ -12,6 +12,7 @@ import (
 	"github.com/zeylos/g9t/internal/diff"
 	"github.com/zeylos/g9t/internal/forge"
 	"github.com/zeylos/g9t/internal/forge/forgetest"
+	"github.com/zeylos/g9t/internal/testutil"
 )
 
 // heldSubmit starts a submit and stops it in the head check. The stop question is open when it returns.
@@ -287,6 +288,42 @@ func TestKeptPushKeysDoNotPush(t *testing.T) {
 			if h.a.input != nil || h.a.opBusy() || h.quitRequested() {
 				t.Errorf("a kept key ran: input=%T busy=%v quit=%v", h.a.input, h.a.opBusy(), h.quitRequested())
 			}
+			h.wantDropNote()
+		})
+	}
+}
+
+// savingLocalComment starts a save in a local diff view, with kept keys after it.
+// The branch is one commit ahead of its remote. The function returns the remote ref before the keys.
+func savingLocalComment(t *testing.T, kept ...string) (*testutil.Repo, string, *harness, tea.Cmd) {
+	t.Helper()
+	r := pushFixture(t)
+	r.Git("commit", "-q", "--allow-empty", "-m", "ahead")
+	remote := r.Git("ls-remote", "origin", "main")
+	h := newHarness(t, r, 120, 36)
+	h.goLine(diff.Added, `"new", 1`)
+	h.keys("c")
+	h.typeText("Look here")
+	return r, remote, h, tea.Batch(h.heldKeys("<C-s>"), h.heldKeys(kept...))
+}
+
+func (h *harness) wantNoPush(r *testutil.Repo, remote string) {
+	h.t.Helper()
+	h.finishAllOps()
+	if h.a.input != nil || h.a.opBusy() {
+		h.t.Errorf("a kept key ran: input=%T busy=%v", h.a.input, h.a.opBusy())
+	}
+	if got := r.Git("ls-remote", "origin", "main"); got != remote {
+		h.t.Errorf("the remote changed: %q, want %q", got, remote)
+	}
+}
+
+func TestKeptPushKeysDoNotPushFromALocalDiff(t *testing.T) {
+	for _, k := range []string{"P", "<C-p>"} {
+		t.Run(k, func(t *testing.T) {
+			r, remote, h, pending := savingLocalComment(t, k, "y")
+			h.run(pending)
+			h.wantNoPush(r, remote)
 			h.wantDropNote()
 		})
 	}

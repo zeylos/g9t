@@ -66,7 +66,7 @@ func TestSplitKeys(t *testing.T) {
 }
 
 var allContexts = []Context{
-	Global, Motion, Table, TableBranches, TableTags, TableCommits, TableStash,
+	Global, Motion, PushKeys, Table, TableBranches, TableTags, TableCommits, TableStash,
 	TableReview, TablePR, TableRemotes, Tree, TreeDiff, DiffBody, Card, TextView,
 }
 
@@ -192,12 +192,13 @@ func TestMatcherBindingsFiltersByGoal(t *testing.T) {
 func TestShadowing(t *testing.T) {
 	tableLike := func(c Context) []Context { return []Context{Table, c, Motion, Global} }
 	lists := [][]Context{
-		{Table, TableBranches, Motion, Global},
+		{Table, TableBranches, PushKeys, Motion, Global},
+		{Table, TableCommits, PushKeys, Motion, Global},
 		tableLike(TableTags), tableLike(TableCommits), tableLike(TableStash), tableLike(TableReview), tableLike(TablePR), tableLike(TableRemotes),
-		{Tree, TreeDiff, Motion, Global},
+		{Tree, TreeDiff, PushKeys, Motion, Global},
 		{Tree, Motion, Global},
-		{Card, DiffBody, Motion, Global},
-		{DiffBody, Motion, Global},
+		{Card, DiffBody, PushKeys, Motion, Global},
+		{DiffBody, PushKeys, Motion, Global},
 		{TextView, Motion, Global},
 	}
 	for _, list := range lists {

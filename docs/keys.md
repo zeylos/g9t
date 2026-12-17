@@ -25,7 +25,7 @@ The values of `WHERE`:
 
 The row order with no filter: global keys, motion keys, each view in the order of the views table (then `:views` and `:keys`), the text view, the input states, the mouse, the commands, the variables. Two rows with the same text in the three columns show as one row. For example, `s`, `stage`, `:diff` is one row for the file tree and the diff body. A row that differs in one column stays, for example `J`, `next hunk`, `:diff` and `J`, `next file`, `:diff`.
 
-`?` opens the keys view with the filter set to the `WHERE` text of the view below: `:diff` over a diff view, `:commits` over the commit table, `text-view` over a message view or an output view. `:keys` opens the view with no filter. Both push the view on the stack. `<Esc>` goes back. If the keys view is on top, `?` and `:keys` do nothing.
+`?` opens the keys view with the filter set to the `WHERE` text of the view below: `:diff` over a diff view, `:commits` over the commit table, `text-view` over a message view or an output view. `:keys` opens the view with no filter. Both push the view on the stack. `<Esc>` goes back. If the keys view is on top, `?` and `:keys` do nothing. Over a view of a pull request or a merge request, the keys view shows no `P` and no `<C-p>` row for that place.
 
 The filter is the normal filter of a table (see "Filter of a table"). It shows in the legend. `/` opens the filter input with the present filter text. The first `<Esc>` removes the filter and shows all rows. The second `<Esc>` closes the view. The cursor starts on the first row that shows.
 
@@ -52,11 +52,14 @@ The legend shows the keys of the current view in at most 5 columns of 4 rows. Th
 | View | Column 2 | Column 3 | Column 4 | Column 5 |
 |---|---|---|---|---|
 | Diff body, unstaged view or staged view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `S` | `C` `P`, then `2` `s` (unstaged view) or `1` `u` (staged view) |
-| Diff body, a different diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `S` | empty, `P`, `f` |
+| Diff body, a different local diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `S` | empty, `P`, `f` |
+| Diff body, a diff view of a pull request or a merge request | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `S` | empty, empty, `f` |
 | Diff body, cursor on a comment card, unstaged view or staged view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `S` | `C` `P`, then `2` (unstaged view) or `1` (staged view) |
-| Diff body, cursor on a comment card, a different diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `S` | empty, `P`, `f` |
+| Diff body, cursor on a comment card, a different local diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `S` | empty, `P`, `f` |
+| Diff body, cursor on a comment card, a diff view of a pull request or a merge request | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `S` | empty, empty, `f` |
 | Diff, file tree, unstaged view or staged view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `S` (row 4) | `C` `P`, then `2` `s` (unstaged view) or `1` `u` (staged view) |
-| Diff, file tree, a different diff view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `S` (row 4) | empty, `P`, `f` |
+| Diff, file tree, a different local diff view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `S` (row 4) | empty, `P`, `f` |
+| Diff, file tree, a diff view of a pull request or a merge request | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `S` (row 4) | empty, empty, `f` |
 | Branch table | `<CR>` `c` `b` `y` | `/` `t` | `p` `s` `<C-r>` `<C-x>` | none |
 | Commit table | `<CR>` `s` `b` `y` | `/` `t` | `r` `R` `<C-r>` `<C-x>` | none |
 | Tag table | `<CR>` `s` `b` `y` | `/` `t` | `<C-x>` (row 4) | none |
@@ -314,7 +317,7 @@ The table of `:pr` (pull requests, tool `gh`) and `:mr` (merge requests, tool `g
 
 Yank menu of the table: `yu` URL, `yn` number, `yb` head branch.
 
-In the views of a pull request, the review is the review of that pull request. `Sa` copies the draft comments with the header of the pull request.
+In the views of a pull request, the review is the review of that pull request. `Sa` copies the draft comments with the header of the pull request. `P` and `<C-p>` do nothing in these views (see "Push keys").
 The diff view of a pull request loads the review threads of the forge when it opens, and again with `<C-l>`. The poll does not load them. The legend row `Review` shows `#12: 2 draft, 3 threads`. After a failed load it shows `#12: 2 draft, 3 threads (not current)`: the threads are the ones of the last good load. A failed load shows a warning and never opens a view. `<C-l>` loads again, also in the `:review` table.
 
 Keys that you type while `g9t` waits in a short state that it opened are kept in order (256 keys at most). After a good save in a box, `g9t` replays only these keys: the motions (a two-key motion such as `gg` or `za` replays when both keys are kept), `N`, `c`, `e`, `S` (only as the last kept key, or when the next kept key is `c`, `p` or `x`), the verdict keys of the submit menu (`c`, `p`, `x`), and the text that goes into a box that a replayed key opened. Any other key ends the replay: it and the keys after it are dropped, with the note `The typed keys were dropped.` A first key of a two-key sequence ends the replay too, when no second key follows or when the sequence is not an allowed action. After a failed save, `g9t` drops all kept keys. A replay never answers a confirmation, never uses a menu other than the submit menu, and ends when it starts a load or an action. A replayed `<Tab>`, `y` or `<C-s>` is dropped. `<CR>` and the focus keys (`<Left>`, `<Right>`, `<S-Tab>`, `h`, `l`) never replay into a confirmation. While the login check runs, `g9t` keeps only text and editing keys for the main text box. `<Esc>` or `<C-c>` in the login check drops them.
@@ -378,25 +381,41 @@ Yank menu: `yy` path, `yf` file path. `J` and `K` do nothing there.
 | `1` | `show-unstaged` | Show the unstaged changes, in place of the staged view. In each other view: a warning |
 | `2` | `show-staged` | Show the staged changes, in place of the unstaged view. In each other view: a warning |
 | `C` | `commit` | Commit the staged changes. Opens a text box. It works only in the unstaged view and in the staged view |
-| `P` | `push` | Push the branch |
-| `<C-p>` | `force-push` | Force push with a lease, after a confirmation. The legend does not show it |
 | `f` | `fetch` | Fetch. In the remotes table: fetch the remote of the row, or of the `V` selection |
 | `a` | `add-remote` | In the remotes table only: add a remote |
 
 Notes on these keys:
 
-- `C` works only in the unstaged view and in the staged view. In each other view, it shows `Commit works in the views of the unstaged and the staged changes (:diff)` and opens nothing. `P` (not in the legend of the branch table), `<C-p>` and `f` work in each view. In the remotes table, `f` fetches the remotes of the row or of the selection. In each other view, `f` runs the plain `git fetch`. `g9t` adds no `--prune` to any fetch: your git configuration applies.
+- `C` works only in the unstaged view and in the staged view. In each other view, it shows `Commit works in the views of the unstaged and the staged changes (:diff)` and opens nothing. `f` works in each view. In the remotes table, `f` fetches the remotes of the row or of the selection. In each other view, `f` runs the plain `git fetch`. `g9t` adds no `--prune` to any fetch: your git configuration applies.
 - `C` shows `Nothing staged` when the index has no change. `g9t` keeps the text of the box as a draft until a commit succeeds. An empty text is refused with `The commit text is empty`, and the box stays open. `<C-s>` checks the index again: with no staged change it shows `Nothing staged` and the box stays open.
 - `<C-a>` in the commit box amends the last commit with the staged changes: `git commit --amend --no-edit --cleanup=verbatim`. It asks for no confirmation. The hooks run. The text in the box is not used: it stays as the draft. g9t does not edit the message. Git removes blank lines at the start of the message, a `prepare-commit-msg` or `commit-msg` hook can change it, and git can encode it again when the encoding settings differ. `g9t` refuses, and the box stays open, when a rebase, merge, cherry-pick, revert or bisect runs (`A rebase or a merge is in progress`), when `HEAD` has no commit (`No commit to amend`), when `HEAD` is a merge commit (`The last commit is a merge commit. g9t does not amend it.`), when nothing is staged (`Nothing staged`), when an action runs (`A git command runs`), and when the terminal is too small (`The terminal is too small for this dialog.`). A detached `HEAD` is allowed. Directly before the amend, `g9t` checks again that no operation runs, that `HEAD` and the current branch are as at the check, and that the index still has changes. A difference amends nothing: `The history changed. Try again.` for `HEAD` or the branch, `Nothing staged` for the index, `A rebase or a merge is in progress` for an operation. The result is `Amended <short hash> <subject>`. When the old commit is on the upstream, the result is a warning: `Amended <short hash> <subject>. The old commit is on the upstream: a normal push will fail.` Only a key that you press in an open commit box starts the amend. `g9t` drops a kept or replayed `<C-a>` with the note `The typed keys were dropped.` A `<C-a>` that you press after `C` and before the box shows is the global key: it opens the views table, then the commit box opens over it, and no amend runs. The key does nothing in the first 0.3 seconds after the box opens, while the box saves, and while a question is open. In the commit box, `<C-a>` does not move the cursor to the start of the line. Use `<Home>`. To undo an amend, run `git reflog` and find the reflog entry before the amend. Then run `git reset --soft HEAD@{1}`. `HEAD@{1}` is correct only directly after the amend. `<C-a>` outside a text box opens the views table. In the other text boxes, `<C-a>` moves to the start of the line.
 - While an action runs, `C` shows `A git command runs`.
-- The push destination follows git: `push.default`, `remote.pushDefault` and `branch.<name>.pushRemote`. When git has no single destination, `g9t` shows the reason as a warning and pushes nothing. When the branch or the destination changes between the key and the push, `g9t` shows a warning and pushes nothing.
-- `P` on a branch with no upstream and one remote asks for a confirmation, then runs `git push --set-upstream`. With `push.autoSetupRemote` set, a plain push of a branch with no upstream uses the same first-push confirmation, with the remote that git uses.
-- `<C-p>` runs `git push --force-with-lease --force-if-includes`. It never runs a plain `--force`.
-- The commands run with no terminal, so a passphrase prompt fails. Use `!!commit` or `!!push` then.
 
 `1` and `2` show the other view of the two in place: the stack does not grow and `<Esc>` goes where it went before. The pane focus stays. The new view opens the same file when the other list has it, and else its first file. They show `A git command runs` while an action runs, and `The view is loading.` while the view loads. They give no warning when the view of the key is on the screen and ready. They never go into the queue and they never replay: they drop the kept keys with `The next keys were dropped.` A kept or replayed `1` or `2` ends a replay with `The typed keys were dropped.` `C` gives `The view is loading.` in each of these cases: a switch (`1` or `2`) is pending; the view on top loads for the first time (also the start view directly after the start of the program, and the view of `:diff` until its data shows); kept motion keys wait for a load. A refresh of a view that is already loaded (the poll, `<C-l>`) does not refuse `C`. When the result of a switch arrives while a box or a confirmation is open, the switch does not happen: `Switch was cancelled: another input was open.`
 
 Keys that you type while a stage, unstage or discard action runs wait in a queue of 64 keys until the view shows the new state. The queue holds motions, `J`, `K`, `s`, `u`, `V`, `z`, `w` and `<Tab>`, and replays them in order. A queued `<Tab>` switches the pane and ends the replay: `g9t` drops the keys after it, with the note `The next keys were dropped.` `<Esc>`, `:`, `!`, `<C-x>`, a view change or a failed action clears it. The move keys `<Left>`, `H`, `<Right>`, `L` and `0` run at once. They do not enter the queue and they do not clear it: the kept keys stay and replay as if you did not type the move key.
+
+## Push keys
+
+`P` and `<C-p>` are not global keys. They work only in these views:
+
+- the diff views: the unstaged view, the staged view and a diff of a pair of refs, also with the focus in the file tree or on a comment card;
+- the commit table;
+- the branch table, also the branch table of one remote.
+
+They do nothing in each other view: no operation starts, no input opens and no message shows. These views are the tag table, the stash table, the remotes table, the review view, the views table, the keys view and the text views. They also do nothing in each view of a pull request or merge request (the list, the diff, the commit table and its diffs). A diff that you open from the tag table or from the stash table is a normal diff view: the keys work there. The legend of the tables shows no `P`: the branch table and the commit table have none. The pull request views are the `:pr` and `:mr` tables, the review view of a pull request, and the diff views and the commit table that you open from them.
+
+| Key | Action name | Action |
+|---|---|---|
+| `P` | `push` | Push the branch |
+| `<C-p>` | `force-push` | Force push with a lease, after a confirmation. The legend does not show it |
+
+Notes on these keys:
+
+- The push destination follows git: `push.default`, `remote.pushDefault` and `branch.<name>.pushRemote`. When git has no single destination, `g9t` shows the reason as a warning and pushes nothing. When the branch or the destination changes between the key and the push, `g9t` shows a warning and pushes nothing.
+- `P` on a branch with no upstream and one remote asks for a confirmation, then runs `git push --set-upstream`. With `push.autoSetupRemote` set, a plain push of a branch with no upstream uses the same first-push confirmation, with the remote that git uses.
+- `<C-p>` runs `git push --force-with-lease --force-if-includes`. It never runs a plain `--force`.
+- The commands run with no terminal, so a passphrase prompt fails. Use `!!commit` or `!!push` then.
 
 ## Motion keys
 

@@ -454,11 +454,17 @@ func (s *tableScreen) onPreview(a *Model, m loaded[previewResult]) tea.Cmd {
 	return nil
 }
 
-func (s *tableScreen) contexts(*Model) []keys.Context {
-	if !s.bodyFocused {
-		return []keys.Context{keys.Tree, keys.TreeDiff}
+func (s *tableScreen) contexts(a *Model) []keys.Context {
+	var ctxs []keys.Context
+	if s.bodyFocused {
+		ctxs = []keys.Context{keys.Table, s.kindContext()}
+	} else {
+		ctxs = []keys.Context{keys.Tree, keys.TreeDiff}
 	}
-	return []keys.Context{keys.Table, s.kindContext()}
+	if (s.kind == kindBranches || s.kind == kindCommits) && a.pushKeysAllowed() {
+		ctxs = append(ctxs, keys.PushKeys)
+	}
+	return ctxs
 }
 
 func (s *tableScreen) kindContext() keys.Context {

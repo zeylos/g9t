@@ -5,6 +5,7 @@ type Context string
 const (
 	Global        Context = "global"
 	Motion        Context = "motion"
+	PushKeys      Context = "push"
 	Table         Context = "table"
 	TableBranches Context = "table-branches"
 	TableTags     Context = "table-tags"
@@ -50,9 +51,12 @@ func bindingsOf(c Context) []Binding {
 			b(ShowUnstaged, "show the unstaged changes", 1, "1"),
 			b(ShowStaged, "show the staged changes", 1, "2"),
 			b(Commit, "commit", 1, "C"),
+			b(Fetch, "fetch", 1, "f"),
+		}
+	case PushKeys:
+		return []Binding{
 			b(Push, "push", 1, "P"),
 			b(ForcePush, "force push", 1, "<C-p>"),
-			b(Fetch, "fetch", 1, "f"),
 		}
 	case Motion:
 		return []Binding{

@@ -167,7 +167,7 @@ func legendStates() []legendState {
 			h, e := legendPRHarness(t)
 			openedPR(t, e, h)
 			return h
-		}, ": ! <Tab> ?|J K z y|/ n N t|c ] [ S|- P f"},
+		}, ": ! <Tab> ?|J K z y|/ n N t|c ] [ S|- - f"},
 		{"keys", text(func(h *harness) { h.keys("?") }), ": ! - ?|/"},
 		{"views", text(func(h *harness) { h.keys("<C-a>") }), ": ! - ?|<CR>|/"},
 		{"output", text(func(h *harness) {

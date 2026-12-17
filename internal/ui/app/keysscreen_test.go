@@ -169,7 +169,7 @@ func TestKeysHasARowForEachBinding(t *testing.T) {
 	h.command("keys")
 	rows := allKeys(keysView(t, h))
 	for _, c := range []keys.Context{
-		keys.Global, keys.Motion, keys.Table, keys.TableBranches, keys.TableTags, keys.TableCommits, keys.TableStash, keys.TableReview,
+		keys.Global, keys.Motion, keys.PushKeys, keys.Table, keys.TableBranches, keys.TableTags, keys.TableCommits, keys.TableStash, keys.TableReview,
 		keys.TablePR, keys.TableRemotes, keys.Tree, keys.TreeDiff, keys.DiffBody, keys.Card, keys.TextView,
 	} {
 		for _, b := range h.a.matcher.Bindings(c) {
