@@ -30,6 +30,8 @@ func inputFits(in inputState, a *Model) bool {
 	switch s := in.(type) {
 	case *pickerState:
 		return s.fits(a)
+	case *remotePickState:
+		return s.fits(a)
 	case *dirPickerState:
 		return s.fits(a)
 	}
@@ -153,10 +155,15 @@ type confirmState struct {
 	no     func()
 	prev   inputState
 	opened time.Time
+	// slow makes each key that answers wait for dialogGrace, the letter keys too. A key that only cancels stays immediate.
+	slow bool
 }
 
 // A key that the user typed before the dialog was visible must not move the focus or press a button.
 const dialogGrace = 300 * time.Millisecond
+
+// After a cursor move in the remote picker, <CR> waits this long: the user must see the new row before a push.
+const pickMoveGrace = 100 * time.Millisecond
 
 func focusKey(m tea.KeyPressMsg) bool {
 	switch keys.Name(m) {
@@ -167,6 +174,13 @@ func focusKey(m tea.KeyPressMsg) bool {
 }
 
 func graceKey(m tea.KeyPressMsg) bool { return focusKey(m) || keys.Name(m) == "<CR>" }
+
+func (s *confirmState) waits(a *Model, m tea.KeyPressMsg) bool {
+	if a.now().Sub(s.opened) >= dialogGrace {
+		return false
+	}
+	return graceKey(m) || (s.slow && keys.Name(m) == "y")
+}
 
 // inputFree reports whether a new input state can open. An open input state is never replaced, except the one that over names.
 func (a *Model) inputFree(over inputState) bool {
@@ -536,6 +550,12 @@ func (a *Model) inputLayers() ([]layer, *tea.Cursor) {
 		}
 		return []layer{{s.c.View(dw, g.bodyH), a.centreX(cw), g.bodyY + (g.bodyH-ch)/2}}, nil
 	case *pickerState:
+		pw, ph := s.p.Size(a.dialogW(), g.bodyH)
+		if pw <= 0 || ph <= 0 {
+			return nil, nil
+		}
+		return []layer{{s.p.View(a.dialogW(), g.bodyH), a.centreX(pw), g.bodyY + (g.bodyH-ph)/2}}, nil
+	case *remotePickState:
 		pw, ph := s.p.Size(a.dialogW(), g.bodyH)
 		if pw <= 0 || ph <= 0 {
 			return nil, nil

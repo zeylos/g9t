@@ -332,8 +332,8 @@ func TestPushWithTwoRemotes(t *testing.T) {
 	r.Git("remote", "add", "backup", filepath.Join(t.TempDir(), "backup.git"))
 	h := newHarness(t, r, 120, 36)
 	h.keys("P")
-	if want := "No upstream. Set it with: !push -u <remote> main"; h.message() != want || h.a.input != nil || len(h.ops) != 0 {
-		t.Errorf("message %q", h.message())
+	if _, ok := h.a.input.(*remotePickState); !ok || len(h.ops) != 0 {
+		t.Errorf("input %T, message %q", h.a.input, h.message())
 	}
 }
 
@@ -428,8 +428,15 @@ func TestForcePushWithoutTrackingRefOpensNoConfirmation(t *testing.T) {
 	r.Git("config", "remote.pushDefault", "fork")
 	h := newHarness(t, r, 120, 36)
 	h.keys("<C-p>")
-	if h.message() != "g9t does not know the state of fork/main. Fetch first." || h.a.input != nil || len(h.ops) != 0 {
+	if got := h.remotePicker().p.Selected(); got != "fork" {
+		t.Fatalf("start item %q", got)
+	}
+	h.keys("<CR>")
+	if h.message() != "g9t does not know the state of fork/main. Fetch first." || len(h.ops) != 0 {
 		t.Errorf("message %q", h.message())
+	}
+	if _, ok := h.a.input.(*confirmState); ok {
+		t.Error("a confirmation opened")
 	}
 }
 
@@ -631,10 +638,10 @@ func TestPushAutoSetupRemoteWithTwoRemotes(t *testing.T) {
 	r.Git("config", "push.autoSetupRemote", "true")
 	h := newHarness(t, r, 120, 36)
 	h.keys("P")
-	if s := h.screen(); !strings.Contains(s, "Push main to origin and set the upstream?") {
-		t.Fatalf("no confirmation:\n%s", s)
+	if got := h.remotePicker().p.Selected(); got != "origin" {
+		t.Fatalf("start item %q:\n%s", got, h.screen())
 	}
-	h.keys("y")
+	h.keys("<CR>")
 	h.finishOps()
 	if got := strings.TrimSpace(r.Git("rev-parse", "--abbrev-ref", "@{upstream}")); got != "origin/main" {
 		t.Errorf("upstream %q", got)
@@ -651,7 +658,12 @@ func TestPushAutoSetupRemoteUsesThePushDefault(t *testing.T) {
 	r.Git("config", "remote.pushDefault", "fork")
 	h := newHarness(t, r, 120, 36)
 	h.keys("P")
-	if s := h.screen(); !strings.Contains(s, "Push main to fork and set the upstream?") {
-		t.Fatalf("no confirmation:\n%s", s)
+	if got := h.remotePicker().p.Selected(); got != "fork" {
+		t.Fatalf("start item %q:\n%s", got, h.screen())
+	}
+	h.keys("<CR>")
+	h.finishOps()
+	if got := strings.TrimSpace(r.Git("rev-parse", "--abbrev-ref", "@{upstream}")); got != "fork/main" {
+		t.Errorf("upstream %q", got)
 	}
 }

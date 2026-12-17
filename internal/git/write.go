@@ -65,6 +65,9 @@ type PushInfo struct {
 	PushProblem  string
 	// AutoSetup is true when push.autoSetupRemote makes a plain git push send the branch to PushRemote and set the upstream.
 	AutoSetup bool
+	// PushRemoteSet is the remote of branch.<name>.pushRemote, else of remote.pushDefault. Empty when neither is set.
+	// A set push remote overrides the upstream remote for a plain push.
+	PushRemoteSet string
 }
 
 // PushTarget is the branch and the destination that a push names.
@@ -673,6 +676,7 @@ func (r *Repo) PushInfo(ctx context.Context) (PushInfo, error) {
 		}
 		info.PushRemote, info.PushRef, info.PushTracking, info.PushProblem = d.remote, d.ref, d.tracking, d.problem
 		info.AutoSetup = d.autoSetup
+		info.PushRemoteSet = d.pushRemoteSet
 		if d.remote != "" {
 			info.PushDisplay = d.remote + "/" + strings.TrimPrefix(d.ref, "refs/heads/")
 		}
@@ -688,6 +692,8 @@ type pushDest struct {
 	ref      string
 	tracking string
 	problem  string
+	// pushRemoteSet is the remote that branch.<name>.pushRemote or remote.pushDefault names. Empty when neither is set.
+	pushRemoteSet string
 	// autoSetup is true when git pushes a branch with no upstream and sets the upstream.
 	autoSetup bool
 }
@@ -725,6 +731,13 @@ func (r *Repo) pushDestination(ctx context.Context, branch string) (pushDest, er
 	if err != nil {
 		return pushDest{}, err
 	}
+	d, err := r.pushDestinationOf(ctx, p)
+	d.pushRemoteSet = p.pushRemoteSet
+	return d, err
+}
+
+func (r *Repo) pushDestinationOf(ctx context.Context, p pushPlan) (pushDest, error) {
+	branch := p.branch
 	modeValues, err := r.configLookup(ctx, "--get", "push.default")
 	if err != nil {
 		return pushDest{}, err
@@ -771,6 +784,7 @@ func (r *Repo) pushUpstreamState(ctx context.Context, p pushPlan) (merges []stri
 
 type pushPlan struct {
 	branch, mode, branchRemote, pushRemote string
+	pushRemoteSet                          string
 	remotes                                []string
 }
 
@@ -788,6 +802,7 @@ func (r *Repo) pushRemotes(ctx context.Context, branch string) (pushPlan, error)
 			return p, err
 		}
 	}
+	p.pushRemoteSet = p.pushRemote
 	if p.pushRemote == "" {
 		p.pushRemote = p.branchRemote
 	}
@@ -815,17 +830,21 @@ func (r *Repo) pushRefusal(ctx context.Context, p pushPlan) (d pushDest, refused
 	case !slices.Contains(p.remotes, p.pushRemote):
 		return problem("The push remote %s is not a configured remote. g9t does not push there.", p.pushRemote), true, nil
 	}
-	if v, err := r.configLookup(ctx, "--get-all", "remote."+p.pushRemote+".push"); err != nil {
+	if refusal, err := r.remoteRefusal(ctx, p.pushRemote); err != nil {
 		return pushDest{}, false, err
-	} else if len(v) > 0 {
-		return problem("The remote %s has a push refspec. g9t does not use it. Push with !push.", p.pushRemote), true, nil
-	}
-	if v, err := r.configLookup(ctx, "--type=bool", "--get", "remote."+p.pushRemote+".mirror"); err != nil {
-		return pushDest{}, false, err
-	} else if len(v) > 0 && v[0] == "true" {
-		return problem("The remote %s is a mirror. g9t does not push to it. Push with !push.", p.pushRemote), true, nil
+	} else if refusal != nil {
+		return problem("%s", refusal), true, nil
 	}
 	return pushDest{}, false, nil
+}
+
+// remoteRefusal returns a typed refusal when the configuration of the remote rules out a push.
+func (r *Repo) remoteRefusal(ctx context.Context, remote string) (refusal error, err error) {
+	cfg, err := r.readRemoteConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return cfg.refusal(remote), nil
 }
 
 // pushRef returns the ref that git pushes to.
@@ -1029,17 +1048,49 @@ func (r *Repo) Push(ctx context.Context, t PushTarget) (string, error) {
 
 // PushSetUpstream pushes the branch to the remote and sets it as the upstream. The branch must be the current branch.
 func (r *Repo) PushSetUpstream(ctx context.Context, remote, branch string) (string, error) {
-	for _, name := range []string{remote, branch} {
-		if name == "" || strings.HasPrefix(name, "-") {
-			return "", fmt.Errorf("invalid name %q", name)
-		}
-	}
-	if err := r.checkBranch(ctx, branch); err != nil {
+	if err := r.FirstPushCheck(ctx, remote, branch); err != nil {
 		return "", err
 	}
-	ref := "refs/heads/" + branch
-	return r.runWrite(ctx, "", nil, "push", "--set-upstream", "--end-of-options", remote, ref+":"+ref)
+	return r.pushSetUpstream(ctx, remote, branch)
 }
+
+func (r *Repo) pushSetUpstream(ctx context.Context, remote, branch string) (string, error) {
+	ref := "refs/heads/" + branch
+	out, err := r.runWrite(ctx, "", nil, "push", "--set-upstream", "--end-of-options", remote, ref+":"+ref)
+	if err != nil {
+		rctx, cancel := rereadContext(ctx)
+		defer cancel()
+		if up := r.upstreamAfterFailure(rctx, branch); up != "" {
+			err = &PushUpstreamSetError{Upstream: up, Err: err}
+		}
+	}
+	return out, err
+}
+
+// upstreamAfterFailure returns the upstream that a failed push set. A remote with no fetch refspec has no short name, so it reads the two settings.
+func (r *Repo) upstreamAfterFailure(ctx context.Context, branch string) string {
+	if up, _, err := r.Upstream(ctx, branch); err != nil || up != "" {
+		return up
+	}
+	remote, err := r.configOne(ctx, "branch."+branch+".remote")
+	if err != nil || remote == "" {
+		return ""
+	}
+	merge, err := r.configOne(ctx, "branch."+branch+".merge")
+	if err != nil || merge == "" {
+		return ""
+	}
+	return remote + "/" + strings.TrimPrefix(merge, "refs/heads/")
+}
+
+// PushUpstreamSetError says that a push failed after git set the upstream. A remote with more than one push URL can do this.
+type PushUpstreamSetError struct {
+	Upstream string
+	Err      error
+}
+
+func (e *PushUpstreamSetError) Error() string { return e.Err.Error() }
+func (e *PushUpstreamSetError) Unwrap() error { return e.Err }
 
 // ForcePush pushes like Push with a lease that protects the commits that the user has not seen.
 // The lease names the remote ref without a value: git then uses the remote-tracking ref, and --force-if-includes has an effect.

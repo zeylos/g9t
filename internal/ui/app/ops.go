@@ -34,6 +34,8 @@ func refusalOf(err error) string {
 		return fileChangedText
 	case errors.Is(err, git.ErrPushTargetChanged):
 		return git.ErrPushTargetChanged.Error()
+	case firstPushRefused(err):
+		return err.Error()
 	case errors.Is(err, git.ErrStagedChanges):
 		return stagedChangesText
 	case errors.Is(err, git.ErrHistoryChanged):
@@ -58,6 +60,19 @@ func refusalOf(err error) string {
 		return err.Error()
 	}
 	return deleteRefusalOf(err)
+}
+
+func firstPushRefused(err error) bool {
+	var notFound *git.RemoteNotFoundError
+	var noURL *git.PushNoURLError
+	var refspec *git.PushRefspecError
+	var mirror *git.PushMirrorError
+	var mirrorValue *git.PushMirrorValueError
+	var helper *git.PushHelperError
+	var hasUpstream *git.HasUpstreamError
+	var badName *git.BadPushNameError
+	return errors.Is(err, git.ErrPushRemoteChanged) || errors.As(err, &notFound) || errors.As(err, &noURL) ||
+		errors.As(err, &refspec) || errors.As(err, &mirror) || errors.As(err, &mirrorValue) || errors.As(err, &helper) || errors.As(err, &hasUpstream) || errors.As(err, &badName)
 }
 
 const stagedChangesText = "Staged changes exist. Commit or unstage them first."
@@ -86,6 +101,8 @@ type op struct {
 	stopNote string
 	// stopped is optional. It runs after a stop of the action. out is the output of the action up to the stop.
 	stopped func(a *Model, out string) tea.Cmd
+	// stopText is optional. It gives the message after a stop of the action, with no label, in place of "stopped".
+	stopText func(err error) string
 }
 
 // opRun is the state of the running action.
@@ -216,7 +233,7 @@ func (a *Model) confirmOp(title string, lines []string, yesLabel string, o op) b
 }
 
 // confirmOpOver is confirmOp for a box that the confirmation replaces: over is the open input state.
-func (a *Model) confirmOpOver(over inputState, title string, lines []string, yesLabel string, o op) bool {
+func (a *Model) confirmOpOver(over inputState, title string, lines []string, yesLabel string, o op, opts ...confirmOpt) bool {
 	if !a.inputFree(over) {
 		return false
 	}
@@ -228,8 +245,21 @@ func (a *Model) confirmOpOver(over inputState, title string, lines []string, yes
 	for i, l := range lines {
 		clean[i] = cleanLabel(l)
 	}
-	return a.askConfirmOver(over, cleanLabel(title), clean, yesLabel, func() tea.Cmd { return a.startOp(o) })
+	if !a.askConfirmOver(over, cleanLabel(title), clean, yesLabel, func() tea.Cmd { return a.startOp(o) }) {
+		return false
+	}
+	if cs, ok := a.input.(*confirmState); ok {
+		for _, opt := range opts {
+			opt(cs)
+		}
+	}
+	return true
 }
+
+type confirmOpt func(*confirmState)
+
+// answerAfterGrace makes the keys that answer wait for dialogGrace, the letter keys too.
+func answerAfterGrace(cs *confirmState) { cs.slow = true }
 
 // confirmOpBox is confirmOp for a box that the caller made. The box cleans its own text.
 func (a *Model) confirmOpBox(c *overlay.Confirm, o op) {
@@ -358,7 +388,11 @@ func (a *Model) finishOp(m opDone) tea.Cmd {
 		return tea.Batch(a.info(o.label+": done"), refresh)
 	}
 	if r.stopping {
-		cmds := []tea.Cmd{a.warn(joinNote(o.label+": stopped", a.droppedNote())), refresh}
+		stopText := "stopped"
+		if o.stopText != nil {
+			stopText = o.stopText(m.err)
+		}
+		cmds := []tea.Cmd{a.warn(joinNote(o.label+": "+stopText, a.droppedNote())), refresh}
 		if o.stopped != nil {
 			cmds = append(cmds, o.stopped(a, m.out))
 		}

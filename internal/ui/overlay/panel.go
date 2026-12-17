@@ -48,8 +48,13 @@ func panelPad(room, minInner int) int {
 
 // newPanel sizes a panel for wanted cells of content. It returns false when minInner cells do not fit in maxWidth.
 func newPanel(th *theme.Theme, maxWidth, wanted, minInner int) (panel, bool) {
+	return newPanelCap(th, maxWidth, panelMaxWidth, wanted, minInner)
+}
+
+// newPanelCap is newPanel with a widest panel of limit cells.
+func newPanelCap(th *theme.Theme, maxWidth, limit, wanted, minInner int) (panel, bool) {
 	border := borderCells(th)
-	room := min(panelMaxWidth, maxWidth) - border
+	room := min(limit, maxWidth) - border
 	if room < max(minInner, 1) {
 		return panel{}, false
 	}

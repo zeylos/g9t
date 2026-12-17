@@ -37,8 +37,9 @@ func (h *harness) wantPushKeys(where string, works bool) {
 	h.keys("Z")
 	base, reads := h.message(), len(h.a.inflight)
 	h.keys("P")
-	if got := h.opBusy() || len(h.ops) > 0; got != works {
-		h.t.Errorf("%s: P starts an operation %v, want %v", where, got, works)
+	_, picks := h.a.input.(*remotePickState)
+	if got := h.opBusy() || len(h.ops) > 0 || picks; got != works {
+		h.t.Errorf("%s: P starts an operation or opens the picker %v, want %v", where, got, works)
 	}
 	if !works {
 		if h.a.input != nil {
@@ -54,10 +55,15 @@ func (h *harness) wantPushKeys(where string, works bool) {
 	base = h.message()
 	h.keys("<C-p>")
 	_, confirm := h.a.input.(*confirmState)
-	if confirm != works {
-		h.t.Errorf("%s: <C-p> opens a confirmation %v, want %v", where, confirm, works)
+	_, picks = h.a.input.(*remotePickState)
+	if (confirm || picks) != works {
+		h.t.Errorf("%s: <C-p> opens a confirmation or the picker %v, want %v", where, confirm || picks, works)
 	}
 	if works {
+		if picks {
+			h.keys("<Esc>")
+			return
+		}
 		h.keys("n")
 		return
 	}

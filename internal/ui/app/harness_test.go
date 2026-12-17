@@ -185,13 +185,16 @@ func keyMsg(name string) tea.KeyPressMsg {
 	return tea.KeyPressMsg(tea.Key{Code: r, Text: name})
 }
 
-// pastGrace ends the grace time of an open confirmation or text box. It moves the opening time back, so it does not touch a clock that a test set.
+// pastGrace ends the grace time of an open confirmation, text box or remote picker. It moves the opening time back, so it does not touch a clock that a test set.
 func (h *harness) pastGrace() {
 	switch in := h.a.input.(type) {
 	case *confirmState:
 		in.opened = in.opened.Add(-dialogGrace)
 	case *textBoxState:
 		in.opened = in.opened.Add(-dialogGrace)
+	case *remotePickState:
+		in.opened = in.opened.Add(-dialogGrace)
+		in.moved = in.moved.Add(-pickMoveGrace)
 	}
 }
 

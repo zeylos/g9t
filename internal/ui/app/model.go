@@ -296,6 +296,9 @@ func (a *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	a.syncGate()
 	a.sync()
 	if _, ok := msg.(tea.WindowSizeMsg); ok {
+		if s, ok := a.input.(*remotePickState); ok {
+			s.relabel(a)
+		}
 		if a.msg.text == "" && !inputFits(a.input, a) {
 			cmd = tea.Batch(cmd, a.warn(tooSmallDialog))
 		}
@@ -515,6 +518,8 @@ func (a *Model) setTheme(th *theme.Theme) {
 		s.c.SetTheme(th)
 	case *pickerState:
 		s.p.SetTheme(th)
+	case *remotePickState:
+		s.p.SetTheme(th)
 	case *dirPickerState:
 		s.p.SetTheme(th)
 	case *textBoxState:
@@ -527,7 +532,7 @@ func (a *Model) setTheme(th *theme.Theme) {
 
 func (a *Model) key(m tea.KeyPressMsg) tea.Cmd {
 	a.keyCount++
-	if cs, ok := a.input.(*confirmState); ok && graceKey(m) && a.now().Sub(cs.opened) < dialogGrace {
+	if cs, ok := a.input.(*confirmState); ok && cs.waits(a, m) {
 		return nil
 	}
 	if tb := a.savingBox(); tb != nil {

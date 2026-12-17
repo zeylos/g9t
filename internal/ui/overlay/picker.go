@@ -35,6 +35,8 @@ type Picker struct {
 	current string
 	cursor  int
 	offset  int
+	noMark  bool
+	limit   int
 }
 
 // NewPicker makes a picker. The item with the ID current gets the mark, and the cursor starts on it.
@@ -47,6 +49,38 @@ func NewPicker(th *theme.Theme, title string, items []PickerItem, current string
 		}
 	}
 	return p
+}
+
+// SetItems replaces the items. The cursor stays on the item with the same ID, or goes to the first item.
+func (p *Picker) SetItems(items []PickerItem) {
+	id := p.Selected()
+	p.items = make([]PickerItem, len(items))
+	p.cursor = 0
+	for i, it := range items {
+		p.items[i] = PickerItem{ID: it.ID, Label: text.Clean(it.Label)}
+		if it.ID == id {
+			p.cursor = i
+		}
+	}
+}
+
+// HideMark removes the mark of the current item. The cursor still starts on it.
+func (p *Picker) HideMark() *Picker {
+	p.noMark = true
+	return p
+}
+
+// WithMaxWidth lets the picker grow to limit cells, in place of the width of the other dialogs.
+func (p *Picker) WithMaxWidth(limit int) *Picker {
+	p.limit = limit
+	return p
+}
+
+func (p *Picker) maxPanel() int {
+	if p.limit > panelMaxWidth {
+		return p.limit
+	}
+	return panelMaxWidth
 }
 
 func (p *Picker) SetTheme(th *theme.Theme) { p.th = th }
@@ -106,13 +140,13 @@ func (p *Picker) shape(maxWidth, maxHeight int) (pickerShape, bool) {
 		labelW = max(labelW, text.Width(it.Label))
 	}
 	titleNeed := text.Width(p.title) + len(escHint) + escGap
-	base, ok := newPanel(p.th, maxWidth, titleNeed, 1)
+	base, ok := newPanelCap(p.th, maxWidth, p.maxPanel(), titleNeed, 1)
 	inside := maxHeight - borderCells(p.th)
 	if !ok || inside < 2 || len(p.items) == 0 {
 		return pickerShape{}, false
 	}
 	labelCol := max(base.pad, 1) + 2
-	pn, _ := newPanel(p.th, maxWidth, max(titleNeed, labelCol+labelW-base.pad), 1)
+	pn, _ := newPanelCap(p.th, maxWidth, p.maxPanel(), max(titleNeed, labelCol+labelW-base.pad), 1)
 	listed := min(len(p.items), inside-1)
 	spare := inside - 1 - listed
 	var b blanks
@@ -144,13 +178,19 @@ func (p *Picker) Size(maxWidth, maxHeight int) (w, h int) {
 	return s.width, s.height()
 }
 
+// LabelRoom returns the widest label that the picker shows whole in a terminal of maxWidth cells.
+func (p *Picker) LabelRoom(maxWidth int) int {
+	room := min(p.maxPanel(), maxWidth) - borderCells(p.th)
+	return max(room-(max(panelPad(room, 1), 1)+2), 0)
+}
+
 func (p *Picker) row(s pickerShape, i int) string {
 	th := p.th
 	rowW := s.inner + 2*s.pad
 	label := text.Truncate(p.items[i].Label, max(rowW-s.labelCol, 0))
 	markCol := s.labelCol - 2
 	mark := " "
-	if p.items[i].ID == p.current {
+	if p.items[i].ID == p.current && !p.noMark {
 		mark = pickerMark
 	}
 	body := th.Dialog(th.MenuText)

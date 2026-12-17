@@ -155,15 +155,42 @@ func (r *Repo) urlList(ctx context.Context, args ...string) ([]string, error) {
 	return list, nil
 }
 
+// effectiveValues returns the values of a multi-value key that git uses: the values after the last empty value.
+func (r *Repo) effectiveValues(ctx context.Context, key string) ([]string, error) {
+	args := []string{"config", "-z", "--get-all", key}
+	res, err := r.result(ctx, args...)
+	if err != nil {
+		return nil, err
+	}
+	switch res.ExitCode {
+	case 0:
+	case 1:
+		return nil, nil
+	default:
+		return nil, newError(args, res)
+	}
+	values := strings.Split(strings.TrimSuffix(string(res.Stdout), "\x00"), "\x00")
+	for i := len(values) - 1; i >= 0; i-- {
+		if values[i] == "" {
+			return values[i+1:], nil
+		}
+	}
+	return values, nil
+}
+
+// requireConfigURL returns a NoRemoteURLError when git has no remote.<name>.url value.
+func (r *Repo) requireConfigURL(ctx context.Context, remote string) error {
+	urls, err := r.effectiveValues(ctx, "remote."+remote+".url")
+	if err == nil && len(urls) == 0 {
+		return &NoRemoteURLError{Remote: remote}
+	}
+	return err
+}
+
 // remoteURLs reads the URLs that git uses for the remote, with insteadOf and pushInsteadOf applied.
 // git remote get-url gives back the remote name when no URL is set, so the configuration test comes first.
 func (r *Repo) remoteURLs(ctx context.Context, remote string) (remoteURLs, error) {
-	cfg, err := r.urlList(ctx, "config", "--get-all", "remote."+remote+".url")
-	var ge *Error
-	if err == nil && len(cfg) == 0 || errors.As(err, &ge) && ge.ExitCode == 1 {
-		return remoteURLs{}, &NoRemoteURLError{Remote: remote}
-	}
-	if err != nil {
+	if err := r.requireConfigURL(ctx, remote); err != nil {
 		return remoteURLs{}, err
 	}
 	fetch, err := r.urlList(ctx, "remote", "get-url", "--all", "--end-of-options", remote)

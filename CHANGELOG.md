@@ -7,8 +7,17 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `P` and `<C-p>` open a picker of the remotes in a repository with more than one remote. Each row shows its destination: the push goes to the chosen remote and the upstream stays, or `P` sets the upstream of a branch that has none.
+
 ### Changed
 
+- With more than one remote, `<C-p>` can force push a branch with no upstream to a remote that has a remote-tracking branch for it. Before, `g9t` refused.
+- With more than one remote, `P` pushes by name to the chosen remote when git has no single destination. Before, `g9t` showed a warning and pushed nothing.
+- With more than one remote, `P` no longer pushes at once and has no confirmation after the picker. `<C-p>` asks for the remote first, then for the confirmation `Force push?`.
+- The first push refuses, before the push, a remote with its own push refspec, a mirror remote, a remote with the `vcs` setting, a remote with an invalid name and a remote with no URL. This also applies when the repository has one remote. Before, git itself failed or pushed to a path with the name of the remote.
+- Each push (`P`, `<C-p>`) now refuses a remote for which git has no URL (an empty `url` value), because git then pushes into a local path with the name of the remote.
 - `P` and `<C-p>` work only in the diff views, the commit table and the branch table. They do nothing in each other view, and in each view of a pull request or a merge request (the list, the diff, the commit table and its diffs). The keys view shows no push row over such a view.
 
 ## [0.2.0] - 2026-12-12

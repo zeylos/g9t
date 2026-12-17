@@ -1054,3 +1054,26 @@ func TestRemoteBranchDeleteRunStopBetweenTwoPushesNamesNoRemote(t *testing.T) {
 		t.Error("the second remote lost the branch")
 	}
 }
+
+func TestRemoteBranchDeleteRefusesRemoteWithAnEmptyURL(t *testing.T) {
+	f := delFixture(t)
+	vendor := filepath.Join(f.tr.Dir, "vendor")
+	f.tr.Git("init", "-q", "--bare", "-b", "main", vendor)
+	f.tr.Git("push", "-q", vendor, "main", "main:x")
+	f.tr.Git("config", "--add", "remote.vendor.url", f.bare)
+	f.tr.Git("config", "--add", "remote.vendor.url", "")
+	f.tr.Git("config", "remote.vendor.fetch", "+refs/heads/*:refs/remotes/vendor/*")
+	f.tr.Git("update-ref", "refs/remotes/vendor/x", "main")
+	_, err := f.r.RemoteBranchDeleteCheck(bg, wantOf(t, f.tr, "vendor/x"))
+	var ne *NoRemoteURLError
+	if !errors.As(err, &ne) || ne.Remote != "vendor" {
+		t.Fatalf("check = %v", err)
+	}
+	b := RemoteBranch{Tracking: "refs/remotes/vendor/x", Name: "vendor/x", Remote: "vendor", Ref: "refs/heads/x", Hash: f.tr.Git("rev-parse", "vendor/x")}
+	if done, _, err := f.r.RemoteBranchDeleteRun(bg, []RemoteBranch{b}); !errors.As(err, &ne) || len(done) != 0 {
+		t.Errorf("run = %v, %v", done, err)
+	}
+	if !f.has(t, vendor, "refs/heads/x") {
+		t.Errorf("the push went to the directory %s", vendor)
+	}
+}

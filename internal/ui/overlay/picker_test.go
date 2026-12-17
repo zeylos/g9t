@@ -98,6 +98,14 @@ func TestPickerShowsMarkAndCursor(t *testing.T) {
 	}
 }
 
+func TestPickerHideMarkKeepsTheCursorStart(t *testing.T) {
+	p := NewPicker(theTheme(), "Remotes", themeItems(), "gh-dark").HideMark()
+	out := plain(p.View(80, 20))
+	if strings.Contains(out, "▪") || p.Selected() != "gh-dark" || !strings.Contains(out, "┃") {
+		t.Errorf("selected %q:\n%s", p.Selected(), out)
+	}
+}
+
 func TestPickerScrollsWithSmallHeight(t *testing.T) {
 	items := make([]PickerItem, 10)
 	for i := range items {
@@ -202,5 +210,26 @@ func TestRenderedDialogs(t *testing.T) {
 		"picker_unpainted":  NewPicker(unpainted, "Themes", themeItems(), "gh-dark").View(80, 30),
 	} {
 		testutil.Golden(t, name, plain(view)+"\n")
+	}
+}
+
+func TestPickerWithMaxWidthGrowsPastTheDialogWidth(t *testing.T) {
+	label := strings.Repeat("x", 90)
+	items := []PickerItem{{"a", label}}
+	narrow := NewPicker(theTheme(), "Title", items, "a")
+	wide := NewPicker(theTheme(), "Title", items, "a").WithMaxWidth(100)
+	nw, _ := narrow.Size(160, 20)
+	ww, _ := wide.Size(160, 20)
+	if nw > panelMaxWidth || ww <= panelMaxWidth || ww > 100 {
+		t.Errorf("widths %d and %d", nw, ww)
+	}
+	if room := wide.LabelRoom(160); room < 90 {
+		t.Errorf("room %d does not fit the label", room)
+	}
+	if room := wide.LabelRoom(50); room >= 50 || room <= 0 {
+		t.Errorf("room %d in 50 cells", room)
+	}
+	if !strings.Contains(wide.View(160, 20), label) {
+		t.Error("the wide picker cuts the label")
 	}
 }

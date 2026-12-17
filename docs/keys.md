@@ -20,7 +20,7 @@ The values of `WHERE`:
 - The command of a view with the colon: `:diff`, `:branches`, `:tags`, `:commits`, `:stash`, `:pr`, `:mr`, `:review`, `:remotes`, `:views`, `:keys`. A diff that you open from a table row is a `:diff` view. The yank menu and the submit menu of a view also use the command of the view. Their `ACTION` starts with `yank menu:` or `submit menu:`. A menu row of the second part and of the later parts of the view ends with the name of the part, for example `(file tree)`.
 - `global` and `motion`: the keys that work in each view.
 - `text-view`: the message view, the output view and the other text views.
-- `prompt`, `filter input`, `text box`, `confirmation`, `theme picker`, `directory picker`, `git output`: the keys of the input states.
+- `prompt`, `filter input`, `text box`, `confirmation`, `theme picker`, `remote picker`, `directory picker`, `git output`: the keys of the input states.
 - `mouse`, `command` and `git prompt`: the mouse events, the TUI commands, and `!`, `!!` with the variables.
 
 The row order with no filter: global keys, motion keys, each view in the order of the views table (then `:views` and `:keys`), the text view, the input states, the mouse, the commands, the variables. Two rows with the same text in the three columns show as one row. For example, `s`, `stage`, `:diff` is one row for the file tree and the diff body. A row that differs in one column stays, for example `J`, `next hunk`, `:diff` and `J`, `next file`, `:diff`.
@@ -412,8 +412,13 @@ They do nothing in each other view: no operation starts, no input opens and no m
 
 Notes on these keys:
 
-- The push destination follows git: `push.default`, `remote.pushDefault` and `branch.<name>.pushRemote`. When git has no single destination, `g9t` shows the reason as a warning and pushes nothing. When the branch or the destination changes between the key and the push, `g9t` shows a warning and pushes nothing.
-- `P` on a branch with no upstream and one remote asks for a confirmation, then runs `git push --set-upstream`. With `push.autoSetupRemote` set, a plain push of a branch with no upstream uses the same first-push confirmation, with the remote that git uses.
+- The push destination follows git: `push.default`, `remote.pushDefault` and `branch.<name>.pushRemote`. With one remote and no single destination from git, `g9t` shows the reason as a warning and pushes nothing. With more than one remote, the picker opens in that case: each row pushes the branch to the branch of the same name on that remote, with the note `the upstream stays <upstream>`. For example, with `push.default=simple` and a branch whose upstream has another name, a plain `git push` refuses. The row `→ origin/<branch>` then creates that branch on the remote. When the branch or the destination changes between the key and the push, `g9t` shows a warning and pushes nothing.
+- With one remote, `P` on a branch with an upstream pushes at once. On a branch with no upstream, `P` asks for a confirmation, then runs `git push --set-upstream`. With `push.autoSetupRemote` set, a plain push of a branch with no upstream uses the same confirmation, with the remote that git uses. `<C-p>` asks for the confirmation `Force push?` and shows the destination. `<C-p>` with no upstream shows `No upstream: the first push cannot use force`. The confirmation of a first push does not wait for `y`: it opens after a read, not on a typed key.
+- With more than one remote, `P` and `<C-p>` always open the remote picker first (see "Remote picker"). A detached HEAD still gives its warning before the picker.
+- `P` has no confirmation after the picker: `<CR>` on a row runs the push. `<C-p>` asks the confirmation `Force push?` after the choice, with the destination of the row and the line `URL: <url>`. In that confirmation, the keys `y`, `<CR>`, `<Tab>`, `<S-Tab>`, `<Left>`, `<Right>`, `h` and `l` wait 0.3 seconds. `n` and `<Esc>` cancel at once.
+- After the picker, directly before the push, `g9t` checks again the branch, the push destination, the upstream (when the push sets it) and the URLs of the remote. A difference pushes nothing and shows a warning, for example `The URLs of the remote changed. Try again.`
+- When a push fails after git set the upstream, for example when the second push URL fails, the message row shows `Push: failed, but the upstream is now <remote>/<branch>. Read the output.` and the output view opens. After a stop, the message row says that the result of the push is not known.
+- Each push refuses a remote for which git has no URL (an empty `url` value), because git then pushes into a local path with the name of the remote.
 - `<C-p>` runs `git push --force-with-lease --force-if-includes`. It never runs a plain `--force`.
 - The commands run with no terminal, so a passphrase prompt fails. Use `!!commit` or `!!push` then.
 
@@ -489,6 +494,29 @@ Each view has its own setting. The setting stays while the view lives, and the k
 | `G`, `<End>` | Go to the last row |
 | `<CR>` | Keep the theme and close the picker |
 | `<Esc>`, `q` | Close the picker and restore the theme and the mode from before |
+
+## Remote picker
+
+`P` and `<C-p>` open the picker `Push <branch>: select the remote` or `Force push <branch>: select the remote` in a repository with more than one remote. The branch can have an upstream or not. A detached HEAD gives its warning and no picker.
+
+Each row shows `<name>  <url>  → <destination>`, with a note after a comma, and ` (+N)` after the URL when the remote has more push URLs. The row decides what the push does:
+
+- The branch has an upstream and the row is the push destination that git uses: the push goes to that destination, as before. The destination shows as `origin/feat`, with no note.
+- The branch has an upstream and the row is another remote: the push goes to `<remote>/<branch>`, and the upstream does not change. The note is `the upstream stays <upstream>`. This also applies to each row when git has no single push destination.
+- The branch has no upstream: `P` pushes to `<remote>/<branch>` and sets the upstream. The note is `sets the upstream`, or `sets the upstream, the next push goes to <remote>` when `branch.<name>.pushRemote` or `remote.pushDefault` names another remote. `<C-p>` pushes to `<remote>/<branch>` and never sets an upstream. It has no note.
+
+A force push needs the remote-tracking ref of the branch on the chosen remote. A row with no such ref is a problem row: it shows `g9t does not know the state of <remote>/<branch>. Fetch first.` A remote that g9t cannot push to also shows its reason in place of the URL. A remote with the setting `vcs` or an unusual name is a problem row, except when it is the push destination of a branch with an upstream: that row pushes. `<CR>` on a problem row shows the reason as a warning and the picker stays open.
+
+The cursor starts on the push destination that git uses, else on `origin`, else on the first row, also when that row is a problem row. The rows have no mark. When a row is wider than the picker, the URL text gets shorter first, down to 12 cells, and the mark ` (+N)` stays after it. The destination and the note stay visible while the row fits with a URL of 12 cells. On a very narrow terminal, `g9t` cuts the row at its end. The picker uses the width of the terminal, with 2 cells of margin on each side when the terminal is wider than 104 cells. It shows the labels again when the terminal changes size, and the cursor stays on its row. `<CR>` on another row runs the push for `P`, and opens the confirmation `Force push?` for `<C-p>`. `<CR>` and the move keys do nothing in the first 0.3 seconds after the picker opens. After each cursor move, `<CR>` does nothing for 0.1 seconds, so that a push never goes to a row that the screen did not show as selected. When the terminal is too small, the picker does not open and the message row shows `The terminal is too small for this dialog.` `y`, `n`, a paste, the mouse and the action keys do nothing in the picker. When the terminal becomes too small while the picker is open, the message row shows the same text, and only `<Esc>` and `q` work. A key that you press between `P` and the picker cancels the push: `Push was cancelled: a key came before the menu.` For `<C-p>`, the text starts with `Force push was cancelled`. With one remote, no picker opens.
+
+| Key | Action |
+| --- | --- |
+| `j`, `<Down>`, `<C-n>` | Move down. The move wraps at the end |
+| `k`, `<Up>`, `<C-p>` | Move up. The move wraps at the start |
+| `g`, `<Home>` | Go to the first row |
+| `G`, `<End>` | Go to the last row |
+| `<CR>` | Select the remote and push (`P`), or open the confirmation (`<C-p>`). A row with a problem gives a warning |
+| `<Esc>`, `q` | Close the picker. Nothing is pushed |
 
 ## Directory picker
 

@@ -248,6 +248,11 @@ var inputRows = []keyRow{
 	{"<CR>", "Keep the theme.", "theme picker"},
 	{"<Esc>, q", "Cancel. The theme from before comes back.", "theme picker"},
 
+	{"j, k, <Down>, <Up>, <C-n>, <C-p>", "Move the cursor.", "remote picker"},
+	{"g, G, <Home>, <End>", "Go to the first or the last remote.", "remote picker"},
+	{"<CR>", "Select the remote and open the confirmation. A remote with a problem gives a warning and the picker stays open.", "remote picker"},
+	{"<Esc>, q", "Cancel. Nothing is pushed.", "remote picker"},
+
 	{"Text", "Type text to filter the rows.", "directory picker"},
 	{"<Up>, <Down>, <C-n>, <C-p>", "Move the cursor.", "directory picker"},
 	{"<PageUp>, <PageDown>", "Move the cursor by one page.", "directory picker"},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -20,6 +21,7 @@ const (
 	keyActForce      = "act.force"
 
 	detachedText    = "HEAD is detached: no branch to push"
+	noPushRemote    = "No remote"
 	commitTitleMax  = 40
 	fetchSummaryMax = 120
 )
@@ -260,6 +262,7 @@ func (a *Model) pushStart(force bool) tea.Cmd {
 	if force {
 		key, label = keyActForce, "Force push"
 	}
+	keyCount := a.keyCount
 	return a.readThen(key, label, func(ctx context.Context) (step, error) {
 		info, err := a.repo.PushInfo(ctx)
 		if err != nil {
@@ -268,26 +271,48 @@ func (a *Model) pushStart(force bool) tea.Cmd {
 		if t := pushRefusal(info, force); t != "" {
 			return nil, stepRefusal(t)
 		}
-		return func(a *Model) tea.Cmd {
-			if force {
-				return a.forcePush(info)
+		var remotes []git.PushRemote
+		if len(info.Remotes) > 1 {
+			if remotes, err = a.repo.PushRemotesFor(ctx, info.Branch); err != nil {
+				return nil, err
 			}
-			return a.pushBranch(info)
+			if len(remotes) == 0 {
+				return nil, stepRefusal(noPushRemote)
+			}
+		}
+		return func(a *Model) tea.Cmd {
+			if len(info.Remotes) > 1 && a.keyCount != keyCount {
+				return a.warn(label + " was cancelled: a key came before the menu.")
+			}
+			return a.pushOpen(info, remotes, force)
 		}, nil
 	})
 }
 
+// pushOpen starts the push after the read. More than one remote always asks for the remote first.
+func (a *Model) pushOpen(info git.PushInfo, remotes []git.PushRemote, force bool) tea.Cmd {
+	switch {
+	case len(info.Remotes) > 1:
+		return a.chooseRemote(info, remotes, force)
+	case force:
+		return a.forcePush(info)
+	}
+	return a.pushBranch(info)
+}
+
 // pushRefusal returns the text of a refusal that the read result alone decides, or "" when the push can go on.
+// With more than one remote, only a detached HEAD refuses here: each row of the picker has its own problem.
 func pushRefusal(info git.PushInfo, force bool) string {
 	switch {
 	case info.Detached || info.Branch == "":
 		return detachedText
+	case len(info.Remotes) > 1:
 	case force && !info.HasUpstream:
 		return "No upstream: the first push cannot use force"
 	case info.HasUpstream:
 		if _, ok := info.Target(); !ok {
 			if info.PushProblem == "" {
-				return "No push target"
+				return noPushTarget
 			}
 			return info.PushProblem
 		}
@@ -297,11 +322,71 @@ func pushRefusal(info git.PushInfo, force bool) string {
 	case force:
 	case info.AutoSetup && info.PushRemote != "":
 	case len(info.Remotes) == 0:
-		return "No remote"
-	case len(info.Remotes) > 1:
-		return "No upstream. Set it with: !push -u <remote> " + info.Branch
+		return noPushRemote
 	}
 	return ""
+}
+
+// startRemote returns the remote under the cursor when the picker opens.
+func startRemote(info git.PushInfo, rows []git.PushRemote) string {
+	has := func(name string) bool {
+		return name != "" && slices.ContainsFunc(rows, func(r git.PushRemote) bool { return r.Name == name })
+	}
+	switch {
+	case has(info.PushRemote):
+		return info.PushRemote
+	case has("origin"):
+		return "origin"
+	case len(rows) > 0:
+		return rows[0].Name
+	}
+	return ""
+}
+
+// chooseRemote opens the picker. <CR> on a row pushes at once; a force push asks one more confirmation.
+func (a *Model) chooseRemote(info git.PushInfo, remotes []git.PushRemote, force bool) tea.Cmd {
+	title := "Push "
+	if force {
+		title = "Force push "
+	}
+	title += text.Truncate(text.Clean(info.Branch), commitTitleMax) + ": select the remote"
+	rows := pushRows(a.repo, info, remotes, force)
+	return a.openRemotePicker(title, startRemote(info, remotes), rows, func(row pushRow) tea.Cmd {
+		if !force {
+			a.closeInput()
+			return a.startOp(row.op)
+		}
+		a.confirmOpOver(a.input, "Force push?", forceLines(info.Branch, row.dest, remoteURLText(row.remote)), "Force push", row.op, answerAfterGrace)
+		return nil
+	})
+}
+
+// forceLines are the lines of the force push confirmation. url is empty when the remote is known from the context.
+func forceLines(branch, dest, url string) []string {
+	lines := []string{branch + " to " + dest}
+	if url != "" {
+		lines = append(lines, "URL: "+url)
+	}
+	return append(lines,
+		"The remote branch gets the local commits.",
+		"The push fails when the remote has commits that you did not fetch.")
+}
+
+// firstPushSummary returns "" when the push did not set the upstream, so that the default summary applies.
+func firstPushSummary(_ string, err error) string {
+	var set *git.PushUpstreamSetError
+	if errors.As(err, &set) {
+		return "failed, but the upstream is now " + set.Upstream + ". Read the output."
+	}
+	return ""
+}
+
+func firstPushStopText(err error) string {
+	var set *git.PushUpstreamSetError
+	if errors.As(err, &set) {
+		return "stopped, but the upstream is now " + set.Upstream + ". The result of the push is not known. Fetch to see the state of the remote."
+	}
+	return "stopped. The result of the push is not known. Fetch to see the state of the remote."
 }
 
 func (a *Model) pushBranch(info git.PushInfo) tea.Cmd {
@@ -321,10 +406,12 @@ func (a *Model) pushBranch(info git.PushInfo) tea.Cmd {
 		remote = info.Remotes[0]
 	}
 	a.confirmOp("Push "+branch+" to "+remote+" and set the upstream?", nil, "Push", op{
-		label:   "Push",
-		refresh: refreshFull,
-		run:     func(ctx context.Context) (string, error) { return a.repo.PushSetUpstream(ctx, remote, branch) },
-		success: func(a *Model, _ string) tea.Cmd { return a.info("Pushed " + branch + " to " + remote + "/" + branch) },
+		label:    "Push",
+		refresh:  refreshFull,
+		run:      func(ctx context.Context) (string, error) { return a.repo.PushSetUpstream(ctx, remote, branch) },
+		summary:  firstPushSummary,
+		stopText: firstPushStopText,
+		success:  func(a *Model, _ string) tea.Cmd { return a.info("Pushed " + branch + " to " + remote + "/" + branch) },
 	})
 	return nil
 }
@@ -332,11 +419,7 @@ func (a *Model) pushBranch(info git.PushInfo) tea.Cmd {
 func (a *Model) forcePush(info git.PushInfo) tea.Cmd {
 	branch := info.Branch
 	target, _ := info.Target()
-	a.confirmOp("Force push?", []string{
-		branch + " to " + info.PushDisplay,
-		"The remote branch gets the local commits.",
-		"The push fails when the remote has commits that you did not fetch.",
-	}, "Force push", op{
+	a.confirmOp("Force push?", forceLines(branch, info.PushDisplay, ""), "Force push", op{
 		label:   "Force push",
 		refresh: refreshFull,
 		run:     func(ctx context.Context) (string, error) { return a.repo.ForcePush(ctx, target) },

@@ -89,7 +89,12 @@ type remoteConfig struct {
 	branchRemote map[string]string
 	urlCount     map[string]int
 	pushCount    map[string]int
-	fetch        map[string][]string
+	pushSpecs    map[string]int
+	mirror       map[string]string
+	vcs          map[string]bool
+	// pushRaw holds the raw url and pushurl values, empty values included, for the state of a push.
+	pushRaw map[string]*sumBuilder
+	fetch   map[string][]string
 	// origins holds, for each remote, the scope and the origin of each of its values.
 	origins map[string]map[valueOrigin]bool
 }
@@ -128,7 +133,7 @@ func (c remoteConfig) stateOf(name string) string {
 func (r *Repo) readRemoteConfig(ctx context.Context) (remoteConfig, error) {
 	cfg := remoteConfig{
 		state: map[string]*sumBuilder{}, branchRemote: map[string]string{},
-		urlCount: map[string]int{}, pushCount: map[string]int{}, fetch: map[string][]string{},
+		urlCount: map[string]int{}, pushCount: map[string]int{}, pushSpecs: map[string]int{}, mirror: map[string]string{}, vcs: map[string]bool{}, pushRaw: map[string]*sumBuilder{}, fetch: map[string][]string{},
 		origins: map[string]map[valueOrigin]bool{},
 	}
 	args := []string{"config", "-z", "--show-scope", "--show-origin", "--get-regexp", `^(remote\..+\.[^.]+|branch\..+\.remote)$`}
@@ -146,7 +151,7 @@ func (r *Repo) readRemoteConfig(ctx context.Context) (remoteConfig, error) {
 	tokens := strings.Split(string(res.Stdout), "\x00")
 	for i := 0; i+2 < len(tokens); i += 3 {
 		scope, origin := tokens[i], tokens[i+1]
-		key, value, _ := strings.Cut(tokens[i+2], "\n")
+		key, value, hasValue := strings.Cut(tokens[i+2], "\n")
 		section, rest, ok := strings.Cut(key, ".")
 		if !ok {
 			continue
@@ -171,17 +176,40 @@ func (r *Repo) readRemoteConfig(ctx context.Context) (remoteConfig, error) {
 				}
 				cfg.state[name].add(variable, value)
 			}
+			if variable == "url" || variable == "pushurl" {
+				if cfg.pushRaw[name] == nil {
+					cfg.pushRaw[name] = &sumBuilder{}
+				}
+				cfg.pushRaw[name].add(variable, value)
+			}
 			switch variable {
 			case "url":
-				cfg.urlCount[name]++
+				cfg.urlCount[name] = countAfterClear(cfg.urlCount[name], value)
 			case "pushurl":
-				cfg.pushCount[name]++
+				cfg.pushCount[name] = countAfterClear(cfg.pushCount[name], value)
+			case "push":
+				cfg.pushSpecs[name]++
+			case "vcs":
+				cfg.vcs[name] = true
+			case "mirror":
+				if !hasValue {
+					value = "true"
+				}
+				cfg.mirror[name] = value
 			case "fetch":
 				cfg.fetch[name] = append(cfg.fetch[name], value)
 			}
 		}
 	}
 	return cfg, nil
+}
+
+// countAfterClear counts the values of url or pushurl as git does since 2.46: an empty value clears the values before it.
+func countAfterClear(count int, value string) int {
+	if value == "" {
+		return 0
+	}
+	return count + 1
 }
 
 // outsideConfig tells if a value of the remote is not in the configuration file of the repository.
@@ -380,6 +408,23 @@ func (r *Repo) remoteURLsByName(ctx context.Context, cfg remoteConfig) (names []
 	return names, fetch, push, nil
 }
 
+// urlTable reads the names and the URLs of the remotes. byName tells that a name has a tab, so that the URLs come from one process for each name.
+func (r *Repo) urlTable(ctx context.Context, cfg remoteConfig) (byName bool, names []string, fetch, push map[string][]string, err error) {
+	for name := range cfg.origins {
+		byName = byName || strings.Contains(name, "\t")
+	}
+	if byName {
+		names, fetch, push, err = r.remoteURLsByName(ctx, cfg)
+		return byName, names, fetch, push, err
+	}
+	out, err := r.run(ctx, "remote", "-v")
+	if err != nil {
+		return byName, nil, nil, nil, err
+	}
+	names, fetch, push = parseRemoteVerbose(out)
+	return byName, names, fetch, push, nil
+}
+
 // remoteSnapshot reads the table. The names and the URLs come from git remote -v, the raw values from git config, the refs from git for-each-ref.
 // A remote with more than one url line costs one more process, because git remote -v shows only the first fetch URL.
 // When a name in the configuration has a tab, git remote lists the names and git remote get-url gives the URLs, with more processes.
@@ -388,20 +433,7 @@ func (r *Repo) remoteSnapshot(ctx context.Context) ([]RemoteItem, remoteConfig, 
 	if err != nil {
 		return nil, cfg, err
 	}
-	var names []string
-	var fetch, push map[string][]string
-	byName := false
-	for name := range cfg.origins {
-		byName = byName || strings.Contains(name, "\t")
-	}
-	if byName {
-		names, fetch, push, err = r.remoteURLsByName(ctx, cfg)
-	} else {
-		var out []byte
-		if out, err = r.run(ctx, "remote", "-v"); err == nil {
-			names, fetch, push = parseRemoteVerbose(out)
-		}
-	}
+	byName, names, fetch, push, err := r.urlTable(ctx, cfg)
 	if err != nil {
 		return nil, cfg, err
 	}
