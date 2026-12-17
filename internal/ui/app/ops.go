@@ -59,6 +59,9 @@ func refusalOf(err error) string {
 		errors.Is(err, git.ErrNoRemoteSelected), errors.As(err, &badFetch):
 		return err.Error()
 	}
+	if t := tagPushRefusal(err); t != "" {
+		return t
+	}
 	return deleteRefusalOf(err)
 }
 
@@ -262,12 +265,23 @@ type confirmOpt func(*confirmState)
 func answerAfterGrace(cs *confirmState) { cs.slow = true }
 
 // confirmOpBox is confirmOp for a box that the caller made. The box cleans its own text.
-func (a *Model) confirmOpBox(c *overlay.Confirm, o op) {
+func (a *Model) confirmOpBox(c *overlay.Confirm, o op) { a.confirmOpBoxOver(nil, c, o) }
+
+// confirmOpBoxOver is confirmOpBox for a box that the confirmation replaces: over is the open input state.
+func (a *Model) confirmOpBoxOver(over inputState, c *overlay.Confirm, o op, opts ...confirmOpt) bool {
 	if a.opBusy() {
 		a.queueCmd(a.warn(opBusyText))
-		return
+		return false
 	}
-	a.askBox(c, func() tea.Cmd { return a.startOp(o) })
+	if !a.askBoxOver(over, c, func() tea.Cmd { return a.startOp(o) }) {
+		return false
+	}
+	if cs, ok := a.input.(*confirmState); ok {
+		for _, opt := range opts {
+			opt(cs)
+		}
+	}
+	return true
 }
 
 func cleanLabel(s string) string { return text.Clean(ansi.Strip(s)) }

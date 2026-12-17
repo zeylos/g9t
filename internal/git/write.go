@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -151,10 +152,16 @@ func (r *Repo) runIndexWrite(ctx context.Context, stdin string, args ...string) 
 }
 
 func (r *Repo) execWrite(ctx context.Context, stdin string, extraEnv, args []string) (string, int, error) {
-	if err := ctx.Err(); err != nil {
-		return "", 0, err
-	}
 	buf := &limitedBuffer{headMax: outputHead, tailMax: outputTail}
+	code, err := r.execWriteTo(ctx, stdin, extraEnv, args, buf, buf)
+	return buf.String(), code, err
+}
+
+// execWriteTo runs git like execWrite, with the output in the two writers. Equal writers get the output in order.
+func (r *Repo) execWriteTo(ctx context.Context, stdin string, extraEnv, args []string, stdout, stderr io.Writer) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	cmd := exec.Command("git", args...)
 	cmd.Dir = r.root
 	cmd.Env = writeEnv(extraEnv)
@@ -167,11 +174,11 @@ func (r *Repo) execWrite(ctx context.Context, stdin string, extraEnv, args []str
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
-	cmd.Stdout, cmd.Stderr = buf, buf
+	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.WaitDelay = killDelay + time.Second
 	setProcAttr(cmd)
 	if err := cmd.Start(); err != nil {
-		return "", 0, err
+		return 0, err
 	}
 	done := make(chan struct{})
 	stopped := make(chan struct{})
@@ -201,17 +208,17 @@ func (r *Repo) execWrite(ctx context.Context, stdin string, extraEnv, args []str
 	close(done)
 	<-stopped
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return buf.String(), 0, ctxErr
+		return 0, ctxErr
 	}
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-		return buf.String(), exitErr.ExitCode(), nil
+		return exitErr.ExitCode(), nil
 	}
 	// A hook can leave a background child that keeps the pipe open: git itself has ended, so its exit code counts.
 	if errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState != nil {
-		return buf.String(), cmd.ProcessState.ExitCode(), nil
+		return cmd.ProcessState.ExitCode(), nil
 	}
-	return buf.String(), 0, err
+	return 0, err
 }
 
 // cleanPaths turns each path into a clean slash path relative to the root. It refuses a path outside the root.

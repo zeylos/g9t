@@ -680,9 +680,9 @@ func (a *Model) runAct(act keys.Action) tea.Cmd {
 	case keys.Commit:
 		return a.commitStart()
 	case keys.Push:
-		return a.pushStart(false)
+		return a.pushKey(false)
 	case keys.ForcePush:
-		return a.pushStart(true)
+		return a.pushKey(true)
 	case keys.Fetch:
 		return a.fetchStart()
 	case keys.ScrollLeft, keys.ScrollRight, keys.ScrollStart:

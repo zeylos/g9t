@@ -10,6 +10,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `a` in the tags table adds a tag on HEAD. A prompt asks for the name, then a text box asks for the message: an empty message gives a lightweight tag and a text gives an annotated tag. It follows `tag.gpgSign` and `tag.forceSignAnnotated`.
+- `P` in the tags table pushes the tag under the cursor or the tags of the `V` selection to a remote, after a confirmation. `<C-p>` force pushes them with a lease: `g9t` reads the tags of the remote first, shows the old and the new value of each tag, and moves a tag only when the remote still holds the value that it read. A tag on a remote never moves with `P`.
 - `P` and `<C-p>` open a picker of the remotes in a repository with more than one remote. Each row shows its destination: the push goes to the chosen remote and the upstream stays, or `P` sets the upstream of a branch that has none.
 
 ### Changed
@@ -19,7 +20,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - With more than one remote, `P` no longer pushes at once and has no confirmation after the picker. `<C-p>` asks for the remote first, then for the confirmation `Force push?`.
 - The first push refuses, before the push, a remote with its own push refspec, a mirror remote, a remote with the `vcs` setting, a remote with an invalid name and a remote with no URL. This also applies when the repository has one remote. Before, git itself failed or pushed to a path with the name of the remote.
 - Each push (`P`, `<C-p>`) now refuses a remote for which git has no URL (an empty `url` value), because git then pushes into a local path with the name of the remote.
-- `P` and `<C-p>` work only in the diff views, the commit table and the branch table. They do nothing in each other view, and in each view of a pull request or a merge request (the list, the diff, the commit table and its diffs). The keys view shows no push row over such a view.
+- `P` and `<C-p>` work only in the diff views, the commit table, the branch table and the tags table. They do nothing in each other view, and in each view of a pull request or a merge request (the list, the diff, the commit table and its diffs). The keys view shows no push row over such a view.
 
 ## [0.2.0] - 2026-12-12
 

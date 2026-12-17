@@ -44,7 +44,7 @@ func pushTableCtxs(kind keys.Context) []keys.Context {
 var viewKeysTable = []viewKeys{
 	{where: ":diff", ctxs: []keys.Context{keys.DiffBody, keys.Card, keys.Tree, keys.TreeDiff, keys.PushKeys}, yank: &diffScreen{}, extra: threadDiffRows},
 	{where: ":branches", ctxs: pushTableCtxs(keys.TableBranches), yank: &tableScreen{kind: kindBranches}},
-	{where: ":tags", ctxs: tableCtxs(keys.TableTags), yank: &tableScreen{kind: kindTags}},
+	{where: ":tags", ctxs: pushTableCtxs(keys.TableTags), yank: &tableScreen{kind: kindTags}},
 	{where: ":commits", ctxs: pushTableCtxs(keys.TableCommits), yank: &tableScreen{kind: kindCommits}},
 	{where: ":stash", ctxs: tableCtxs(keys.TableStash), yank: &tableScreen{kind: kindStash}},
 	{where: ":pr", ctxs: []keys.Context{keys.Table, keys.TablePR}, yank: &prScreen{}},

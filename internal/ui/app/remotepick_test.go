@@ -1534,3 +1534,40 @@ func TestRemotePickForceConfirmationWaitsAfterACursorMove(t *testing.T) {
 		t.Fatalf("input %T, want the confirmation", h.a.input)
 	}
 }
+
+func TestPushRowsOfABranchAlwaysHaveADestination(t *testing.T) {
+	t.Parallel()
+	for name, setup := range map[string]func(t *testing.T) *testutil.Repo{
+		"no upstream": func(t *testing.T) *testutil.Repo { r, _ := pickRepo(t, "origin", "backup"); return r },
+		"upstream":    func(t *testing.T) *testutil.Repo { r, _ := upstreamPickRepo(t, "origin", "backup"); return r },
+		"push remote": func(t *testing.T) *testutil.Repo {
+			r, _ := upstreamPickRepo(t, "origin", "backup")
+			r.Git("config", "branch.feat.pushRemote", "backup")
+			return r
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := setup(t)
+			repo, err := git.Open(context.Background(), r.Dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			info, err := repo.PushInfo(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			remotes, err := repo.PushRemotes(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, force := range []bool{false, true} {
+				for _, row := range pushRows(repo, info, remotes, force) {
+					if row.dest == "" {
+						t.Errorf("force %v: the row of %s has no destination", force, row.remote.Name)
+					}
+				}
+			}
+		})
+	}
+}

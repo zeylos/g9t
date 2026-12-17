@@ -141,7 +141,7 @@ func parseTags(b []byte) ([]Tag, error) {
 		return nil, err
 	}
 	for _, f := range recs {
-		t := Tag{Name: strings.TrimPrefix(f[0], "refs/tags/"), Ref: f[0], Time: parseUnix(f[7]), Subject: f[8]}
+		t := Tag{Name: strings.TrimPrefix(f[0], "refs/tags/"), Ref: f[0], Object: f[2], Time: parseUnix(f[7]), Subject: f[8]}
 		switch {
 		case f[1] == "commit":
 			t.Hash, t.Short = f[2], f[3]

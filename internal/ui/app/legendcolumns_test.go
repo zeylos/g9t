@@ -138,7 +138,7 @@ func legendStates() []legendState {
 		{"branches tree", table("branches", true), ": ! <Tab> ?|<CR> - - y|/ t"},
 		{"commits body", table("commits", false), ": ! <Tab> ?|<CR> s b y|/ t|r R <C-r> <C-x>"},
 		{"commits tree", table("commits", true), ": ! <Tab> ?|<CR> - - y|/ t"},
-		{"tags body", table("tags", false), ": ! <Tab> ?|<CR> s b y|/ t|a - - <C-x>"},
+		{"tags body", table("tags", false), ": ! <Tab> ?|<CR> s b y|/ t|a P - <C-x>"},
 		{"tags tree", table("tags", true), ": ! <Tab> ?|<CR> - - y|/ t"},
 		{"stash body", table("stash", false), ": ! <Tab> ?|<CR> - b y|/ t|- - - <C-x>"},
 		{"stash tree", table("stash", true), ": ! <Tab> ?|<CR> - - y|/ t"},
@@ -441,7 +441,7 @@ func TestLegendTextsOfTheListedViews(t *testing.T) {
 		"branches body": ": prompt, ! git, <Tab> pane, ? keys | <CR> open, c commits, b mark base, y yank | / filter, t tree | p pull, s switch, <C-r> rebase, <C-x> delete",
 		"stash body":    ": prompt, ! git, <Tab> pane, ? keys | <CR> open, -, b mark base, y yank | / filter, t tree | -, -, -, <C-x> drop",
 		"commits body":  ": prompt, ! git, <Tab> pane, ? keys | <CR> open, s show, b mark base, y yank | / filter, t tree | r reword, R reset authors, <C-r> rebase -i, <C-x> reset --mixed",
-		"tags body":     ": prompt, ! git, <Tab> pane, ? keys | <CR> open, s show, b mark base, y yank | / filter, t tree | a add, -, -, <C-x> delete",
+		"tags body":     ": prompt, ! git, <Tab> pane, ? keys | <CR> open, s show, b mark base, y yank | / filter, t tree | a add, P push, -, <C-x> delete",
 		"remotes table": ": prompt, ! git, -, ? keys | <CR> branches, -, -, y yank | / filter | f fetch, a add, -, <C-x> remove",
 		"review body":   ": prompt, ! git, <Tab> pane, ? keys | <CR> open, s show, y yank, t tree | / filter | e edit, r resolve, S submit, <C-x> delete",
 	}

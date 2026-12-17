@@ -87,3 +87,18 @@ func TestConfirmRefusedWhenButtonsDoNotFit(t *testing.T) {
 		t.Errorf("width 10: a button is cut:\n%s", out)
 	}
 }
+
+func TestConfirmListKeepsTheRequiredItems(t *testing.T) {
+	items := make([]string, 9)
+	for i := range items {
+		items[i] = fmt.Sprintf("  item %d", i+1)
+	}
+	c := NewConfirmList(theTheme(), "T", []string{"head"}, items, []string{"tail"}, 5).WithRequired(7, "more with no change")
+	out := plain(c.View(60, 30))
+	if got := strings.Count(out, "item "); got != 7 || !strings.Contains(out, "and 2 more with no change") {
+		t.Errorf("%d items:\n%s", got, out)
+	}
+	if !c.FitsAll(60, 30) || c.FitsAll(60, 8) {
+		t.Error("FitsAll must need the room for the required items")
+	}
+}

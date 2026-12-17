@@ -139,7 +139,7 @@ func TestPushKeysWorkInTheBranchesOfOneRemote(t *testing.T) {
 func TestPushKeysDoNothingInTheOtherTables(t *testing.T) {
 	t.Parallel()
 	h := newTableHarness(t, stashFixture(t), 120, 40)
-	for _, name := range []string{"tags", "stash"} {
+	for _, name := range []string{"stash"} {
 		h.command(name)
 		h.table()
 		h.wantPushKeys(name+" body", false)
@@ -224,12 +224,12 @@ func TestKeysViewListsThePushKeysWhereTheyWork(t *testing.T) {
 	h := newHarness(t, dirtyRepo(t), 120, 40)
 	h.command("keys")
 	rows := allKeys(keysView(t, h))
-	for _, where := range []string{":diff", ":branches", ":commits"} {
+	for _, where := range []string{":diff", ":branches", ":tags", ":commits"} {
 		if !hasRow(rows, "P", "push", where) || !hasRow(rows, "<C-p>", "force push", where) {
 			t.Errorf("no push rows for %s", where)
 		}
 	}
-	for _, where := range []string{"global", ":tags", ":stash", ":pr", ":mr", ":review", ":remotes", ":views", ":keys", "text-view"} {
+	for _, where := range []string{"global", ":stash", ":pr", ":mr", ":review", ":remotes", ":views", ":keys", "text-view"} {
 		if hasRow(rows, "P", "push", where) || hasRow(rows, "<C-p>", "force push", where) {
 			t.Errorf("push rows for %s", where)
 		}
@@ -312,8 +312,11 @@ func TestPushKeysTypedDuringAResetInTheTagsTableStartNothing(t *testing.T) {
 	h := newTableHarness(t, pushFixture(t), 120, 40)
 	h.command("tags")
 	cmd := h.a.showDiff(headWorktree(), "", "", modeReset)
-	h.keys("P", "<C-p>")
-	h.checkIdle("tags table during a reset", h.message(), len(h.a.inflight))
+	reads := len(h.a.inflight)
+	for _, key := range []string{"P", "<C-p>"} {
+		h.keys(key)
+		h.checkIdle("tags table during a reset, "+key, viewLoadingText, reads)
+	}
 	h.finishOps()
 	h.run(cmd)
 }

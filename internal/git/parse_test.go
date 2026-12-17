@@ -102,8 +102,8 @@ func TestParseTags(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Tag{
-		{Name: "v2", Ref: "refs/tags/v2", Hash: "c2", Short: "c2s", Subject: "annotated subject", Time: time.Unix(200, 0), Annotated: true},
-		{Name: "v1", Ref: "refs/tags/v1", Hash: "c1", Short: "c1s", Subject: "commit subject", Time: time.Unix(100, 0)},
+		{Name: "v2", Ref: "refs/tags/v2", Object: "tagobj", Hash: "c2", Short: "c2s", Subject: "annotated subject", Time: time.Unix(200, 0), Annotated: true},
+		{Name: "v1", Ref: "refs/tags/v1", Object: "c1", Hash: "c1", Short: "c1s", Subject: "commit subject", Time: time.Unix(100, 0)},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)

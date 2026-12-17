@@ -29,6 +29,8 @@ type Confirm struct {
 	lines    []string
 	items    []string
 	limit    int
+	must     int
+	more     string
 	tail     []string
 	stop     bool
 	notice   bool
@@ -47,6 +49,13 @@ func NewConfirmList(th *theme.Theme, title string, head, items, tail []string, l
 		th: th, title: text.Clean(title), lines: cleanAll(head),
 		items: cleanAll(items), limit: max(limit, 1), tail: cleanAll(tail),
 	}
+}
+
+// WithRequired sets the count of first items that the box always lists. When they do not fit, FitsAll is false.
+// The word moreWord ends the line of the items left out: "and <n> <moreWord>". An empty moreWord keeps "more".
+func (c *Confirm) WithRequired(n int, moreWord string) *Confirm {
+	c.must, c.more = n, moreWord
+	return c
 }
 
 func cleanAll(lines []string) []string {
@@ -138,7 +147,7 @@ func (c *Confirm) shown(k int) []string {
 	k = min(k, len(c.items))
 	out := append(slices.Clone(c.lines), c.items[:k]...)
 	if n := len(c.items) - k; n > 0 {
-		out = append(out, "  and "+strconv.Itoa(n)+" more")
+		out = append(out, "  and "+strconv.Itoa(n)+" "+cmp.Or(c.more, "more"))
 	}
 	return append(out, c.tail...)
 }
@@ -241,17 +250,18 @@ func moreLines(n int) string {
 	return fmt.Sprintf("… %d more lines", n)
 }
 
-// listed returns the most items that the box draws in maxWidth and maxHeight. It never returns less than 1 for a list.
+// listed returns the most items that the box draws in maxWidth and maxHeight. It never returns less than 1 for a list, or less than the required count.
 func (c *Confirm) listed(maxWidth, maxHeight int) int {
 	if len(c.items) == 0 {
 		return 0
 	}
-	for k := min(len(c.items), c.limit); k > 1; k-- {
+	floor := max(min(c.must, len(c.items)), 1)
+	for k := min(len(c.items), max(c.limit, c.must)); k > floor; k-- {
 		if s, ok := c.shape(maxWidth, maxHeight, k); ok && s.full {
 			return k
 		}
 	}
-	return 1
+	return floor
 }
 
 // FitsAll reports whether the box draws its title, every line and the buttons in maxWidth and maxHeight. For a list it needs only the head, one item, and the tail.

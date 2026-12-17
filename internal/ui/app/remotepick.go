@@ -123,9 +123,11 @@ func pushLabels(rows []pushRow, room int) []overlay.PickerItem {
 			continue
 		}
 		urls[i], marks[i] = remoteURLParts(r.remote)
-		tails[i] = "→ " + text.Clean(r.dest)
-		if r.note != "" {
-			tails[i] += ", " + text.Clean(r.note)
+		if r.dest != "" {
+			tails[i] = "→ " + text.Clean(r.dest)
+			if r.note != "" {
+				tails[i] += ", " + text.Clean(r.note)
+			}
 		}
 		textW = max(textW, text.Width(urls[i]))
 		tailW = max(tailW, text.Width(tails[i]))
@@ -137,8 +139,12 @@ func pushLabels(rows []pushRow, room int) []overlay.PickerItem {
 		}
 		return w
 	}
+	tailRoom := 0
+	if tailW > 0 {
+		tailRoom = remoteKeyGap + tailW
+	}
 	cut := textW
-	for cut > min(textW, minURLWidth) && nameW+remoteKeyGap+urlCol(cut)+remoteKeyGap+tailW > room {
+	for cut > min(textW, minURLWidth) && nameW+remoteKeyGap+urlCol(cut)+tailRoom > room {
 		cut--
 	}
 	urlW := urlCol(cut)
@@ -150,7 +156,10 @@ func pushLabels(rows []pushRow, room int) []overlay.PickerItem {
 			label += text.Clean(r.problem)
 		} else {
 			url := text.Truncate(urls[i], cut) + marks[i]
-			label += url + strings.Repeat(" ", urlW-text.Width(url)+remoteKeyGap) + tails[i]
+			label += url
+			if tailW > 0 {
+				label += strings.Repeat(" ", urlW-text.Width(url)+remoteKeyGap) + tails[i]
+			}
 		}
 		items[i] = overlay.PickerItem{ID: r.remote.Name, Label: label}
 	}

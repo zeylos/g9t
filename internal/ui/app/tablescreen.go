@@ -468,7 +468,7 @@ func (s *tableScreen) contexts(a *Model) []keys.Context {
 	} else {
 		ctxs = []keys.Context{keys.Tree, keys.TreeDiff}
 	}
-	if (s.kind == kindBranches || s.kind == kindCommits) && a.pushKeysAllowed() {
+	if (s.kind == kindBranches || s.kind == kindCommits || (s.kind == kindTags && s.bodyFocused)) && a.pushKeysAllowed() {
 		ctxs = append(ctxs, keys.PushKeys)
 	}
 	return ctxs
@@ -757,7 +757,7 @@ func (s *tableScreen) legendSpecs(*Model) [][]hintSpec {
 		extra = []hintSpec{hintOf(keys.Pull, ""), hintOf(keys.SwitchBranch, ""), hintOf(keys.RebaseBranch, ""), hintOf(keys.DeleteBranch, "")}
 	case kindTags:
 		read = []hintSpec{open, show, mark, yank}
-		extra = []hintSpec{hintOf(keys.AddTag, ""), {}, {}, hintOf(keys.DeleteTag, "")}
+		extra = []hintSpec{hintOf(keys.AddTag, ""), hintOf(keys.Push, ""), {}, hintOf(keys.DeleteTag, "")}
 	case kindCommits:
 		read = []hintSpec{open, show, mark, yank}
 		extra = []hintSpec{hintOf(keys.Reword, ""), hintOf(keys.ResetAuthors, ""), hintOf(keys.RebaseInteractive, ""), hintOf(keys.ResetMixed, "")}

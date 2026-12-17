@@ -74,6 +74,8 @@ type PushRemote struct {
 	FirstPushOnly bool
 	// State is an opaque sum of the url and pushurl values and of the push URLs that git uses. The At functions compare it. Empty when a rule that each push shares refuses the remote.
 	State string
+	// FetchURLDiffers is true when the first fetch URL is not the push URL. RemoteTags reads the fetch URL, so its values do not describe the remote that a push reaches.
+	FetchURLDiffers bool
 	// HasTracking is true when the repository has the remote-tracking ref of the branch that PushRemotesFor got, as the fetch refspecs of the remote map it.
 	HasTracking bool
 }
@@ -111,6 +113,11 @@ func (r *Repo) pushToCheck(ctx context.Context, remote, branch string) (remoteCo
 	if err := r.checkBranch(ctx, branch); err != nil {
 		return remoteConfig{}, err
 	}
+	return r.remoteRulesCheck(ctx, remote)
+}
+
+// remoteRulesCheck holds the rules that each push to a chosen remote shares, with the rules of a first push.
+func (r *Repo) remoteRulesCheck(ctx context.Context, remote string) (remoteConfig, error) {
 	cfg, err := r.readRemoteConfig(ctx)
 	if err != nil {
 		return cfg, err
@@ -222,7 +229,7 @@ func (r *Repo) PushRemotesFor(ctx context.Context, branch string) ([]PushRemote,
 	if cfg.invalidMirror("") != "" {
 		return cfg.problemRows(), nil
 	}
-	_, names, _, push, err := r.urlTable(ctx, cfg)
+	_, names, fetch, push, err := r.urlTable(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -247,6 +254,7 @@ func (r *Repo) PushRemotesFor(ctx context.Context, branch string) ([]PushRemote,
 			if len(push[name]) > 0 {
 				item.URL = displayURL(push[name][0])
 				item.MoreURLs = len(push[name]) - 1
+				item.FetchURLDiffers = len(fetch[name]) == 0 || fetch[name][0] != push[name][0]
 			}
 		}
 		if refusal != nil {

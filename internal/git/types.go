@@ -96,8 +96,10 @@ type Branch struct {
 // Tag is a tag.
 type Tag struct {
 	Name, Ref, Hash, Short, Subject string
-	Time                            time.Time
-	Annotated                       bool
+	// Object is the hash that the ref holds: the tag object for an annotated tag, else Hash.
+	Object    string
+	Time      time.Time
+	Annotated bool
 }
 
 // Commit is a commit.
