@@ -23,6 +23,10 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Each push (`P`, `<C-p>`) now refuses a remote for which git has no URL (an empty `url` value), because git then pushes into a local path with the name of the remote.
 - `P` and `<C-p>` work only in the diff views, the commit table, the branch table and the tags table. They do nothing in each other view, and in each view of a pull request or a merge request (the list, the diff, the commit table and its diffs). The keys view shows no push row over such a view.
 
+### Fixed
+
+- The diff views ask git for a minimal diff when each side of the file is 64 KiB or less. Before, a file with many blank lines could show a deleted blank line, and an added one, after a stage of blank lines. A larger file keeps the plain diff. A configured `histogram` or `patience` algorithm is kept, and so is the algorithm of a diff driver for a file type.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

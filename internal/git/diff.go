@@ -16,6 +16,108 @@ const fullContext = 2147483647
 
 var diffBase = []string{"diff", "--no-color", "--no-ext-diff", "--default-prefix", "--no-textconv", "--submodule=short"}
 
+// minimalMaxSideBytes is the size of each side of a file above which the diff stays plain: --minimal can take a minute on a large file.
+const minimalMaxSideBytes = 64 << 10
+
+// sideSource names where the content of one side of a file lives. An empty spec with no worktree path is a side that does not exist.
+type sideSource struct {
+	worktree string
+	spec     string
+}
+
+func sideOf(kind SideKind, rev, path string) sideSource {
+	switch kind {
+	case SideWorktree:
+		return sideSource{worktree: path}
+	case SideIndex:
+		return sideSource{spec: ":0:" + path}
+	}
+	return sideSource{spec: rev + ":" + path}
+}
+
+// changeSources returns the two sides that the diff of the file compares.
+func changeSources(rp Resolved, f FileChange) []sideSource {
+	oldPath := f.Path
+	if f.OldPath != "" {
+		oldPath = f.OldPath
+	}
+	baseKind, compareKind := rp.Pair.Base.Kind, rp.Pair.Compare.Kind
+	if rp.Pair.Kind != PairSides {
+		baseKind, compareKind = SideRef, SideRef
+	}
+	return []sideSource{sideOf(baseKind, rp.BaseRev, oldPath), sideOf(compareKind, rp.CompareRev, f.Path)}
+}
+
+// sidesFit reports whether each source is at most minimalMaxSideBytes. The same sizes give the same answer; a different answer makes the stage check refuse. A read that is not sure gives false.
+func (r *Repo) sidesFit(ctx context.Context, srcs []sideSource) bool {
+	var specs []string
+	for _, src := range srcs {
+		switch {
+		case src.worktree != "":
+			if info, err := os.Lstat(filepath.Join(r.root, src.worktree)); err == nil && info.Size() > minimalMaxSideBytes {
+				return false
+			}
+		case src.spec != "":
+			specs = append(specs, src.spec)
+		}
+	}
+	if len(specs) == 0 {
+		return true
+	}
+	for _, spec := range specs {
+		if strings.ContainsAny(spec, "\r\n") {
+			return false
+		}
+	}
+	ctx = withStdin(ctx, strings.Join(specs, "\n")+"\n")
+	res, err := r.result(ctx, "cat-file", "--batch-check=%(objectsize)")
+	if err != nil || res.ExitCode != 0 {
+		return false
+	}
+	lines := strings.Split(strings.TrimSuffix(string(res.Stdout), "\n"), "\n")
+	if len(lines) != len(specs) {
+		return false
+	}
+	for i, line := range lines {
+		if line == specs[i]+" missing" {
+			continue
+		}
+		if size, err := strconv.ParseInt(line, 10, 64); err != nil || size > minimalMaxSideBytes {
+			return false
+		}
+	}
+	return true
+}
+
+// configuredAlgorithm returns the lower case diff.algorithm of the configuration. Files reads it again, so a refresh sees a new value.
+func (r *Repo) configuredAlgorithm(ctx context.Context, reread bool) string {
+	r.algoMu.Lock()
+	defer r.algoMu.Unlock()
+	if r.algoRead && !reread {
+		return r.algo
+	}
+	res, err := r.result(ctx, "config", "--get", "diff.algorithm")
+	if err != nil {
+		return r.algo
+	}
+	r.algo, r.algoRead = "", true
+	if res.ExitCode == 0 {
+		r.algo = strings.ToLower(strings.TrimSpace(string(res.Stdout)))
+	}
+	return r.algo
+}
+
+// diffHunkArgs asks for a minimal Myers diff, which keeps the speed heuristic from deleting and adding a blank line again; -c, not --minimal, keeps a driver algorithm.
+func (r *Repo) diffHunkArgs(ctx context.Context, srcs []sideSource) []string {
+	switch r.configuredAlgorithm(ctx, false) {
+	case "", "myers", "default", "minimal":
+		if r.sidesFit(ctx, srcs) {
+			return append([]string{"-c", "diff.algorithm=minimal"}, diffBase...)
+		}
+	}
+	return append([]string{}, diffBase...)
+}
+
 // EmptyTree returns the hash of the empty tree.
 func (r *Repo) EmptyTree(ctx context.Context) (string, error) {
 	out, err := r.run(ctx, "hash-object", "-t", "tree", "/dev/null")
@@ -182,6 +284,7 @@ func (r *Repo) stashUntrackedRev(ctx context.Context, rp Resolved) (string, erro
 
 // Files lists the changed files of a resolved pair.
 func (r *Repo) Files(ctx context.Context, rp Resolved) ([]FileChange, error) {
+	r.configuredAlgorithm(ctx, true)
 	args := append(append([]string{}, diffBase...), "--name-status", "-z", "-M")
 	out, err := r.run(ctx, append(args, rp.Args...)...)
 	if err != nil {
@@ -253,7 +356,7 @@ func (r *Repo) FileDiff(ctx context.Context, rp Resolved, f FileChange, context 
 		if rp.Pair.Kind != PairSides || rp.Pair.Base.Kind != SideIndex || rp.Pair.Compare.Kind != SideWorktree {
 			return nil, ErrUnmerged
 		}
-		args := append(append([]string{}, diffBase...), "-2", unified, "--", f.Path)
+		args := append(r.diffHunkArgs(ctx, []sideSource{{spec: ":2:" + f.Path}, {worktree: f.Path}}), "-2", unified, "--", f.Path)
 		out, err := r.run(ctx, args...)
 		if err != nil {
 			return nil, err
@@ -266,7 +369,7 @@ func (r *Repo) FileDiff(ctx context.Context, rp Resolved, f FileChange, context 
 		}
 		return r.emptyConflictDiff(ctx, rp, f, unified)
 	}
-	args := append(append([]string{}, diffBase...), "-M", unified)
+	args := append(r.diffHunkArgs(ctx, changeSources(rp, f)), "-M", unified)
 	args = append(args, rp.Args...)
 	args = append(args, "--")
 	if f.OldPath != "" {
@@ -305,7 +408,7 @@ func (r *Repo) untrackedDiff(ctx context.Context, rp Resolved, f FileChange, uni
 		if err != nil {
 			return nil, err
 		}
-		args := append(append([]string{}, diffBase...), unified, empty, rev, "--", f.Path)
+		args := append(r.diffHunkArgs(ctx, []sideSource{{spec: rev + ":" + f.Path}}), unified, empty, rev, "--", f.Path)
 		return r.run(ctx, args...)
 	}
 	info, err := os.Lstat(filepath.Join(r.root, f.Path))
@@ -315,7 +418,7 @@ func (r *Repo) untrackedDiff(ctx context.Context, rp Resolved, f FileChange, uni
 	if info.Mode()&(fs.ModeNamedPipe|fs.ModeSocket|fs.ModeDevice|fs.ModeCharDevice|fs.ModeIrregular) != 0 {
 		return nil, ErrNotRegular
 	}
-	args := append(append([]string{}, diffBase...), "--no-index", unified, "--", "/dev/null", f.Path)
+	args := append(r.diffHunkArgs(ctx, []sideSource{{worktree: f.Path}}), "--no-index", unified, "--", "/dev/null", f.Path)
 	res, err := r.result(ctx, args...)
 	if err != nil {
 		return nil, err

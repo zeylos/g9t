@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -96,6 +97,10 @@ type Repo struct {
 	sleep     func(ctx context.Context, d time.Duration) error
 	diffCap   int64
 	blobCap   int64
+
+	algoMu   sync.Mutex
+	algo     string
+	algoRead bool
 }
 
 type capKey struct{}
