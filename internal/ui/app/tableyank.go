@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -14,7 +15,8 @@ func (s *tableScreen) yank(a *Model) (overlay.Menu, func(id string) tea.Cmd) {
 	if !s.bodyFocused {
 		return a.treeYank(s.tr, nil)
 	}
-	return overlay.Menu{Title: "Yank", Items: s.yankItems()}, func(id string) tea.Cmd { return s.yankRows(a, id) }
+	rows := slices.Clone(s.selectedInfos())
+	return overlay.Menu{Title: "Yank", Items: s.yankItems()}, func(id string) tea.Cmd { return s.yankRows(a, id, rows) }
 }
 
 func (s *tableScreen) yankFocuses() []yankFocus {
@@ -45,8 +47,8 @@ func (s *tableScreen) yankItems() []overlay.MenuItem {
 	return []overlay.MenuItem{{Key: "y", Desc: "stash name", ID: "name"}}
 }
 
-func (s *tableScreen) yankRows(a *Model, id string) tea.Cmd {
-	rows := s.selectedInfos()
+// yankRows acts on the rows that the menu showed: a reload can remove them while the menu is open.
+func (s *tableScreen) yankRows(a *Model, id string, rows []*rowInfo) tea.Cmd {
 	if id == "message" || id == "patch" {
 		return s.yankGit(a, id, rows)
 	}

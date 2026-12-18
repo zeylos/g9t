@@ -74,6 +74,11 @@ type tableScreen struct {
 	// focusAfterLoad is the row id that the cursor goes to when rows with it come. A key or a click of the user clears it.
 	focusAfterLoad string
 
+	// afterCheck is the action that waits for the check of a commit. checkRow and checkMark are the row and the mark at the key.
+	afterCheck func(a *Model) tea.Cmd
+	checkRow   rowInfo
+	checkMark  tableMark
+
 	pvKey    string
 	pvSet    bool
 	pvStatus bool
@@ -119,7 +124,46 @@ func (s *tableScreen) title() string {
 	if s.remote != "" {
 		t += " " + text.Clean(s.remote)
 	}
+	if s.kind == kindTags {
+		t += s.remoteTitle()
+	}
 	return t
+}
+
+func (s *tableScreen) remoteTitle() string {
+	if s.app.tagRead != nil {
+		return tagReadingTitle
+	}
+	if !s.loaded {
+		return ""
+	}
+	names := make([]string, len(s.data.remoteUnread))
+	for i, n := range s.data.remoteUnread {
+		names[i] = text.Clean(n)
+	}
+	switch {
+	case !s.data.remoteRead.IsZero():
+		t := " · remote tags read " + s.readTime()
+		if len(names) > 0 {
+			t += ", not " + strings.Join(names, ", ")
+		}
+		return t
+	case len(names) > 0 && s.app.tagStore().wasEntered(s.app.repo.Root()):
+		return " · remote tags not read: " + strings.Join(names, ", ")
+	}
+	return ""
+}
+
+// readTime shows the date only when the read is not of today.
+func (s *tableScreen) readTime() string {
+	now := s.app.now()
+	at := s.data.remoteRead.In(now.Location())
+	ay, am, ad := at.Date()
+	ny, nm, nd := now.Date()
+	if ay != ny || am != nm || ad != nd {
+		return at.Format("2006-01-02 15:04")
+	}
+	return at.Format("15:04")
 }
 
 func (s *tableScreen) firstPending() bool { return !s.loaded && !s.failed }
@@ -127,6 +171,9 @@ func (s *tableScreen) firstPending() bool { return !s.loaded && !s.failed }
 func (s *tableScreen) init(a *Model) tea.Cmd {
 	s.tb.SetLoading(true)
 	s.tr.SetLoading(true)
+	if s.kind == kindTags {
+		return tea.Batch(s.loadRows(a), a.startEntryRead())
+	}
 	return s.loadRows(a)
 }
 
@@ -134,12 +181,13 @@ func (s *tableScreen) loadRows(a *Model) tea.Cmd {
 	kind, ref, exclude, remote := s.kind, s.ref, s.exclude, s.remote
 	n := max(len(s.data.commits), commitPage)
 	s.rowsBusy = true
+	store := a.tagStore()
 	return load(a, s.key("rows"), func(ctx context.Context) (tableData, error) {
-		return readTable(ctx, a.repo, kind, ref, exclude, remote, n)
+		return readTable(ctx, a.repo, store, kind, ref, exclude, remote, n)
 	})
 }
 
-func readTable(ctx context.Context, repo *git.Repo, kind, ref, exclude, remote string, n int) (tableData, error) {
+func readTable(ctx context.Context, repo *git.Repo, store *remoteTagStore, kind, ref, exclude, remote string, n int) (tableData, error) {
 	d := tableData{limit: n}
 	var err error
 	if d.head, err = repo.Head(ctx); err != nil {
@@ -154,7 +202,9 @@ func readTable(ctx context.Context, repo *git.Repo, kind, ref, exclude, remote s
 			d.branches, err = repo.Branches(ctx)
 		}
 	case kindTags:
-		d.tags, err = repo.Tags(ctx)
+		if d.tags, err = repo.Tags(ctx); err == nil {
+			err = readRemoteTagData(ctx, repo, store, &d)
+		}
 	case kindCommits:
 		d.commits, err = repo.CommitsRange(ctx, exclude, rowsRef(ref, exclude, d.head), 0, n)
 		if err == nil {
@@ -196,6 +246,10 @@ func (s *tableScreen) update(a *Model, msg tea.Msg) tea.Cmd {
 	case loaded[previewResult]:
 		if m.key == s.key("preview") && a.current(m.key, m.seq) {
 			return s.onPreview(a, m)
+		}
+	case loaded[remoteCommitCheck]:
+		if m.key == s.key("commit") && a.current(m.key, m.seq) {
+			return s.onCommitCheck(a, m)
 		}
 	case loaded[textResult]:
 		if m.key == s.key("text") && a.current(m.key, m.seq) {
@@ -244,6 +298,11 @@ func (s *tableScreen) applyRows(a *Model, m loaded[tableData]) tea.Cmd {
 		s.treeReady()
 		return s.loadFailed(a, m.err)
 	}
+	var wasID string
+	if c, ok := s.tb.Cursor(); ok {
+		wasID = c.ID
+	}
+	wasVisible := s.tb.VisibleIDs()
 	s.loaded = true
 	s.data = m.value
 	s.more = s.kind == kindCommits && len(s.data.commits) >= s.data.limit
@@ -252,11 +311,41 @@ func (s *tableScreen) applyRows(a *Model, m loaded[tableData]) tea.Cmd {
 	if s.placeAt > 0 && !s.dirty {
 		s.placeCursor()
 	}
+	s.keepRemoteCursor(a, wasVisible, wasID)
 	if _, ok := s.index[s.focusAfterLoad]; ok {
 		s.tb.SelectID(s.focusAfterLoad)
 		s.focusAfterLoad = ""
 	}
 	return tea.Batch(s.syncPreview(a, true), s.loadMore(a))
+}
+
+// keepRemoteCursor stops the table clamp from putting the cursor on an unrelated local tag when a read removes its remote row.
+func (s *tableScreen) keepRemoteCursor(a *Model, was []string, id string) {
+	if _, ok := s.index[id]; ok || !strings.HasPrefix(id, "remotetag:") {
+		return
+	}
+	pos := slices.Index(was, id)
+	if pos < 0 {
+		return
+	}
+	now := s.tb.VisibleIDs()
+	remains := func(x string) bool { return strings.HasPrefix(x, "remotetag:") && slices.Contains(now, x) }
+	target := ""
+	if i := slices.IndexFunc(was[pos+1:], remains); i >= 0 {
+		target = was[pos+1+i]
+	}
+	for j := pos - 1; j >= 0 && target == ""; j-- {
+		if remains(was[j]) {
+			target = was[j]
+		}
+	}
+	if target == "" && len(now) > 0 {
+		target = now[0]
+	}
+	if target != "" {
+		s.tb.SelectID(target)
+	}
+	a.clearAhead()
 }
 
 func (s *tableScreen) loadFailed(a *Model, err error) tea.Cmd {
@@ -388,10 +477,12 @@ func (a *Model) onPreviewTick(m previewTick) tea.Cmd {
 
 func (s *tableScreen) previewTarget() (target, bool) {
 	r, ok := s.cursorInfo()
-	if !ok {
+	if !ok || r.missingText() != "" {
 		return target{}, false
 	}
-	return s.openTarget(r), true
+	t := s.openTarget(r)
+	t.check = s.remoteHashes(r)
+	return t, true
 }
 
 // syncPreview starts the load of the preview when the pair of the cursor row changes.
@@ -421,9 +512,19 @@ func (s *tableScreen) syncPreview(a *Model, force bool) tea.Cmd {
 		return nil
 	}
 	s.tr.SetLoading(true)
-	pair := t.pair
+	pair, check, store := t.pair, t.check, a.tagStore()
 	return load(a, loadKey, func(ctx context.Context) (previewResult, error) {
 		res := previewResult{key: key, volatile: volatile}
+		for _, h := range check {
+			ok, err := a.repo.CommitExists(ctx, h)
+			if err != nil {
+				return res, err
+			}
+			store.noteCommit(a.repo.Root(), h, ok)
+			if !ok {
+				return res, &git.RefNotFoundError{Name: h}
+			}
+		}
 		rp, err := a.repo.Resolve(ctx, pair)
 		if err != nil {
 			return res, err
@@ -557,7 +658,10 @@ func (s *tableScreen) markRow(a *Model) tea.Cmd {
 	if a.tables.mark.id == r.id {
 		return a.setMark(tableMark{})
 	}
-	return a.setMark(tableMark{id: r.id, ref: r.ref, label: r.markLabel()})
+	row := *r
+	return s.afterCommitCheck(a, r, func(a *Model) tea.Cmd {
+		return a.setMark(tableMark{id: row.id, ref: row.ref, label: row.markLabel()})
+	})
 }
 
 func (r *rowInfo) markLabel() string { return r.name }
@@ -576,7 +680,8 @@ func (s *tableScreen) open(a *Model) tea.Cmd {
 	if !ok {
 		return nil
 	}
-	return s.openDiff(a, s.openTarget(r), "")
+	row := *r
+	return s.afterCommitCheck(a, r, func(a *Model) tea.Cmd { return s.openDiff(a, s.openTarget(&row), "") })
 }
 
 func (s *tableScreen) openTreeFile(a *Model) tea.Cmd {
@@ -609,30 +714,35 @@ func (s *tableScreen) openDiff(a *Model, t target, path string) tea.Cmd {
 
 func (s *tableScreen) showCommits(a *Model) tea.Cmd {
 	r, ok := s.cursorInfo()
-	if !ok || (r.kind != rowBranch && r.kind != rowTag && r.kind != rowUnstaged && r.kind != rowStaged) {
+	if !ok || (r.kind != rowBranch && r.kind != rowTag && r.kind != rowRemoteTag && r.kind != rowUnstaged && r.kind != rowStaged) {
 		return nil
 	}
-	if r.ref == "" {
-		return a.push(newTableScreen(a, kindCommits, "", ""))
-	}
-	return a.push(newTableScreen(a, kindCommits, r.ref, r.name))
+	row := *r
+	return s.afterCommitCheck(a, r, func(a *Model) tea.Cmd {
+		if row.ref == "" {
+			return a.push(newTableScreen(a, kindCommits, "", ""))
+		}
+		return a.push(newTableScreen(a, kindCommits, row.ref, row.name))
+	})
 }
 
 func (s *tableScreen) showMessage(a *Model) tea.Cmd {
 	r, ok := s.cursorInfo()
-	if !ok || (r.kind != rowCommit && r.kind != rowTag) {
+	if !ok || (r.kind != rowCommit && r.kind != rowTag && r.kind != rowRemoteTag) {
 		return nil
 	}
 	hash, tag, isTag := r.hash, r.tag, r.kind == rowTag
-	return load(a, s.key("text"), func(ctx context.Context) (textResult, error) {
-		var out string
-		var err error
-		if isTag {
-			out, err = a.repo.TagMessage(ctx, tag)
-		} else {
-			out, err = a.repo.CommitMessage(ctx, hash)
-		}
-		return textResult{text: out}, err
+	return s.afterCommitCheck(a, r, func(a *Model) tea.Cmd {
+		return load(a, s.key("text"), func(ctx context.Context) (textResult, error) {
+			var out string
+			var err error
+			if isTag {
+				out, err = a.repo.TagMessage(ctx, tag)
+			} else {
+				out, err = a.repo.CommitMessage(ctx, hash)
+			}
+			return textResult{text: out}, err
+		})
 	})
 }
 
@@ -691,6 +801,9 @@ func (s *tableScreen) refresh(a *Model, why refreshReason) tea.Cmd {
 	if s.rowsBusy {
 		s.dirty = true
 		return nil
+	}
+	if why == refreshManual {
+		a.tagStore().forgetCommits(a.repo.Root())
 	}
 	s.moreBusy = false
 	a.invalidate(s.key("more"))

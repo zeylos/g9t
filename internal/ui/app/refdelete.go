@@ -91,6 +91,9 @@ func (s *tableScreen) startDelete(a *Model, act keys.Action) tea.Cmd {
 		if r.kind == rowUnstaged || r.kind == rowStaged {
 			return a.warn(r.name + " is not a branch. g9t does not delete it.")
 		}
+		if r.kind == rowRemoteTag {
+			return a.warn(remoteTagRefusal(r))
+		}
 		wants[i] = git.RefAt{Ref: r.ref, Hash: r.hash}
 	}
 	kind, repo, keyCount := s.kind, a.repo, a.keyCount

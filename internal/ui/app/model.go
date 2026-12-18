@@ -95,6 +95,9 @@ type Model struct {
 	cfg    config.Config
 	getenv func(string) string
 
+	// remoteTags holds the tags that the user read from the remotes. g9t never writes them to the repository.
+	remoteTags *remoteTagStore
+
 	th      *theme.Theme
 	dark    bool
 	profile colorprofile.Profile
@@ -184,7 +187,12 @@ type Model struct {
 	// keyCount counts the key messages, the mouse presses and the wheel events. A check that ends later asks if a key came in between.
 	keyCount uint64
 	opSpawn  func(c tea.Cmd) tea.Cmd
-	held     []heldOutput
+	// tagRead is the automatic read of the remote tags. tagReadSpawn and entryReadOff are for the tests.
+	tagRead      *tagEntryRead
+	tagReadEnded time.Time
+	tagReadSpawn func(c tea.Cmd) tea.Cmd
+	entryReadOff bool
+	held         []heldOutput
 
 	commitDraft string
 
@@ -461,6 +469,10 @@ func (a *Model) updateRunning(msg tea.Msg) (tea.Cmd, bool) {
 	switch m := msg.(type) {
 	case opDone:
 		return a.onOpDone(m), true
+	case tagEntryNames:
+		return a.onTagEntryNames(m), true
+	case tagEntryRemote:
+		return a.onTagEntryRemote(m), true
 	case interactiveRebaseDone:
 		return a.onInteractiveRebaseDone(m), true
 	case rawGitDone:
@@ -606,6 +618,7 @@ func (a *Model) exit() tea.Cmd {
 	a.stopRaw()
 	a.cancelOp()
 	a.cancelLoads()
+	a.drainEntryRead()
 	return a.quit()
 }
 
@@ -646,6 +659,9 @@ func (a *Model) runAct(act keys.Action) tea.Cmd {
 	case keys.Quit:
 		if a.askStop() {
 			return nil
+		}
+		if cmd, handled := a.entryReadKey(); handled {
+			return cmd
 		}
 		return a.exit()
 	case keys.TUICommand:

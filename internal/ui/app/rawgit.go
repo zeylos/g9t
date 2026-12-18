@@ -402,6 +402,8 @@ func (s *tableScreen) rawVars(body bool, set func(k, v string)) {
 		case rowTag:
 			set("REF", info.tag.Name)
 			set("HASH", info.hash)
+		case rowRemoteTag:
+			set("HASH", info.hash)
 		case rowStash:
 			set("REF", info.name)
 			set("HASH", info.hash)

@@ -219,9 +219,11 @@ func (a *Model) carry(old *Model) {
 		a.requestBG = nil
 	}
 	a.now, a.trace, a.after = old.now, old.trace, old.after
+	a.remoteTags = old.remoteTags
 	a.clip, a.native, a.quit, a.exec = old.clip, old.native, old.quit, old.exec
 	a.dirLister, a.readDir = old.dirLister, old.readDir
 	a.shell, a.rawStart, a.opSpawn, a.onPath = old.shell, old.rawStart, old.opSpawn, old.onPath
+	a.tagReadSpawn, a.entryReadOff = old.tagReadSpawn, old.entryReadOff
 	a.hlLines, a.hlTimeout, a.maxFileBytes = old.hlLines, old.hlTimeout, old.maxFileBytes
 	a.inheritCounters(old)
 }

@@ -278,6 +278,15 @@ func (m *Model) SelectID(id string) bool {
 	return true
 }
 
+// VisibleIDs returns the IDs of the rows that the filter shows, in order.
+func (m *Model) VisibleIDs() []string {
+	out := make([]string, len(m.visible))
+	for i, v := range m.visible {
+		out[i] = m.rows[v].ID
+	}
+	return out
+}
+
 func (m *Model) Len() int { return len(m.visible) }
 
 func (m *Model) Total() int { return len(m.rows) }

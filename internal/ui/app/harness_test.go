@@ -30,6 +30,7 @@ type harness struct {
 	loads       map[string]int
 	raws        []*fakeRaw
 	ops         []tea.Cmd
+	bg          []tea.Cmd
 }
 
 var fixedNow = time.Date(2026, 1, 1, 14, 0, 0, 0, time.UTC)
@@ -87,6 +88,7 @@ func newHarnessDetail(t *testing.T, repo *testutil.Repo, width, height int, cfg 
 		return nil
 	}
 	a.opSpawn = func(c tea.Cmd) tea.Cmd { h.ops = append(h.ops, c); return nil }
+	a.entryReadOff = true
 	a.rawStart = func(c *exec.Cmd) (rawProc, error) {
 		f := &fakeRaw{cmd: c}
 		h.raws = append(h.raws, f)

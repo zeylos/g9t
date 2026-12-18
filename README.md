@@ -7,7 +7,7 @@ You run `g9t` on your host machine next to an agent that works in a sandbox.
 
 ## What g9t does
 
-- It shows these views: diff, branches, tags, commits, stash entries and remotes.
+- It shows these views: diff, branches, tags, commits, stash entries and remotes. The tags view also shows the tags of the remotes, as read only rows. `g9t` reads them by itself the first time that the view opens in a session, and again after `f`.
 - It shows the open pull requests (`:pr` runs `gh`) and merge requests (`:mr` runs `glab`), and reviews them.
 - It keeps a local review: comments on diff lines, a draft file, and a prompt for an agent.
 - It runs git operations: stage, unstage, discard, commit, push, push tags, fetch, reset authors, reword, reset a branch to a commit, interactive rebase, add a tag, delete branches and tags, drop stash entries, fetch one remote, add a remote, and remove remotes.

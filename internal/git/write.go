@@ -103,6 +103,14 @@ func withoutTTYHint(ctx context.Context) context.Context {
 	return context.WithValue(ctx, noTTYHintKey{}, true)
 }
 
+type noPromptKey struct{}
+
+// WithoutPrompts makes the git commands that run with the context never ask a question through an askpass program.
+// An empty GIT_ASKPASS also makes git skip core.askPass and SSH_ASKPASS. A credential helper or an ssh agent that answers with no question still works.
+func WithoutPrompts(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noPromptKey{}, true)
+}
+
 // dropTraceEnv removes each GIT_TRACE variable: a trace text can show a URL with its password.
 func dropTraceEnv(env []string) []string {
 	kept := env[:0:0]
@@ -170,6 +178,9 @@ func (r *Repo) execWriteTo(ctx context.Context, stdin string, extraEnv, args []s
 	}
 	if ctx.Value(noTTYHintKey{}) != nil {
 		cmd.Env = slices.DeleteFunc(cmd.Env, func(e string) bool { return strings.HasPrefix(e, "GPG_TTY=") })
+	}
+	if ctx.Value(noPromptKey{}) != nil {
+		cmd.Env = append(cmd.Env, "GIT_ASKPASS=", "SSH_ASKPASS_REQUIRE=never", "GCM_INTERACTIVE=never")
 	}
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)

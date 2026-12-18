@@ -106,6 +106,8 @@ type op struct {
 	stopped func(a *Model, out string) tea.Cmd
 	// stopText is optional. It gives the message after a stop of the action, with no label, in place of "stopped".
 	stopText func(err error) string
+	// endOnStop makes a stop that came after the action ended still count as a stop, so that a chain of actions ends.
+	endOnStop bool
 }
 
 // opRun is the state of the running action.
@@ -393,7 +395,11 @@ func (a *Model) finishOp(m opDone) tea.Cmd {
 	if why == 0 {
 		why = refreshFull
 	}
+	a.tagStore().forgetAbsent(a.repo.Root())
 	refresh := a.refreshAll(why)
+	if m.err == nil && r.stopping && o.endOnStop {
+		m.err = context.Canceled
+	}
 	if m.err == nil {
 		a.dropHeld(o.label)
 		if o.success != nil {

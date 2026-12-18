@@ -26,6 +26,7 @@ const (
 	rowTag
 	rowCommit
 	rowStash
+	rowRemoteTag
 )
 
 // rowInfo is the data behind one table row. ref is the name that git gets; it is empty for the two first rows.
@@ -42,6 +43,8 @@ type rowInfo struct {
 	cells   []string
 	dim     bool
 	pushed  bool
+	// missing is true for a remote tag row whose commit is not in the repository.
+	missing bool
 }
 
 type tableData struct {
@@ -54,6 +57,11 @@ type tableData struct {
 	scoped   bool
 	signs    bool
 	push     pushState
+	// remoteTags are the tags of the remotes that g9t read. remoteRead is the oldest read time among them.
+	remoteTags []remoteTagItem
+	remoteRead time.Time
+	// remoteUnread are the configured remotes with no read time.
+	remoteUnread []string
 }
 
 func buildRows(kind string, d tableData, now time.Time) []rowInfo {
@@ -84,6 +92,9 @@ func buildRows(kind string, d tableData, now time.Time) []rowInfo {
 				kind: rowTag, id: t.Ref, ref: t.Ref, name: text.Clean(t.Name), hash: t.Hash, subject: t.Subject, tag: t,
 				cells: []string{t.Name, t.Short, age(now, t.Time), t.Subject},
 			})
+		}
+		for _, it := range d.remoteTags {
+			out = append(out, remoteTagRow(it, now))
 		}
 	case kindCommits:
 		for _, c := range d.commits {
@@ -164,6 +175,8 @@ type target struct {
 	bl, cl   string
 	usesMark bool
 	headBase bool // the base is HEAD: the legend shows the live name of the current branch
+	// check lists the commits of remote rows that the preview needs: the load asks git for them first.
+	check []string
 }
 
 func sidesPair(base, compare git.Side) git.Pair {
@@ -214,7 +227,7 @@ func rowTarget(r *rowInfo, mark tableMark) target {
 			return target{pair: sidesPair(git.Ref("HEAD"), git.Worktree()), headBase: true}
 		}
 		return target{pair: sidesPair(git.Ref("HEAD"), git.Ref(r.ref)), headBase: true, cl: r.name}
-	case rowTag:
+	case rowTag, rowRemoteTag:
 		return target{pair: sidesPair(git.Ref(r.ref), git.Worktree()), bl: r.name}
 	case rowCommit:
 		return target{

@@ -438,6 +438,24 @@ func (a *Model) fetchStart() tea.Cmd {
 		run:     func(ctx context.Context) (string, error) { return repo.Fetch(ctx) },
 		success: func(a *Model, out string) tea.Cmd { return a.info(fetchedText(out)) },
 	}
+	if ts, ok := a.top().(*tableScreen); ok && ts.kind == kindTags {
+		if !a.opBusy() {
+			a.endEntryRead()
+		}
+		flow := &tagReadFlow{repo: repo, store: a.tagStore()}
+		o.run = func(ctx context.Context) (string, error) {
+			out, err := repo.Fetch(ctx)
+			if err != nil {
+				return out, err
+			}
+			flow.todo, flow.namesErr = repo.RemoteNames(ctx)
+			return out, ctx.Err()
+		}
+		o.success = func(a *Model, out string) tea.Cmd {
+			flow.fetched = fetchedText(out)
+			return flow.next(a)
+		}
+	}
 	if rs, ok := a.top().(*remotesScreen); ok {
 		if rs.firstPending() {
 			return a.warn(viewLoadingText)
@@ -463,10 +481,18 @@ func (a *Model) fetchStart() tea.Cmd {
 		o.failure = func(*Model, string, error) tea.Cmd { rs.tb.ClearSelection(); return nil }
 		o.stopped = func(*Model, string) tea.Cmd { rs.tb.ClearSelection(); return nil }
 	}
+	run, store, root := o.run, a.tagStore(), repo.Root()
+	o.run = func(ctx context.Context) (string, error) {
+		out, err := run(ctx)
+		store.forgetAbsent(root)
+		return out, err
+	}
 	return a.startOp(o)
 }
 
 // fetchedText names the first ref change that git fetch reports. Those lines start with a space. The other lines, such as "From <url>", depend on the language of git.
+const fetchDoneText = "Fetch: done"
+
 func fetchedText(out string) string {
 	for _, l := range strings.Split(out, "\n") {
 		if !strings.HasPrefix(l, " ") {
@@ -476,5 +502,5 @@ func fetchedText(out string) string {
 			return "Fetched: " + text.Truncate(l, fetchSummaryMax)
 		}
 	}
-	return "Fetch: done"
+	return fetchDoneText
 }

@@ -402,4 +402,5 @@ func (a *Model) stopRaw() {
 func (a *Model) Shutdown() {
 	a.stopRaw()
 	a.stopOp()
+	a.drainEntryRead()
 }

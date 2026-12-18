@@ -30,6 +30,7 @@ type tagPick struct {
 	name   string
 	ref    git.TagRef
 	commit string
+	hash   string
 }
 
 // tagPush is one run of P or <C-p> in the tags table.
@@ -59,7 +60,7 @@ func (s *tableScreen) tagPicks() []tagPick {
 			continue
 		}
 		seen[r.tag.Name] = true
-		out = append(out, tagPick{name: r.name, ref: git.TagRef{Name: r.tag.Name, Object: r.tag.Object}, commit: r.tag.Short})
+		out = append(out, tagPick{name: r.name, ref: git.TagRef{Name: r.tag.Name, Object: r.tag.Object}, commit: r.tag.Short, hash: r.tag.Hash})
 	}
 	return out
 }
@@ -84,6 +85,9 @@ func (s *tableScreen) startTagPush(a *Model, force bool) tea.Cmd {
 	}
 	if a.opBusy() {
 		return a.warn(opBusyText)
+	}
+	if hasRemoteRow(s.selectedInfos()) {
+		return a.warn("Select local tags only.")
 	}
 	tags := s.tagPicks()
 	if len(tags) == 0 {
@@ -214,6 +218,7 @@ func (p *tagPush) confirm(a *Model, over inputState, row pushRow) {
 		WithLabels("Push", cancelLabel)
 	repo, refs, state := a.repo, p.refs(), row.remote.State
 	var res git.TagPushResult
+	var url string
 	a.confirmOpBoxOver(over, box, op{
 		label:    "Push",
 		refresh:  refreshStatus,
@@ -221,11 +226,14 @@ func (p *tagPush) confirm(a *Model, over inputState, row pushRow) {
 		run: func(ctx context.Context) (string, error) {
 			var err error
 			res, err = repo.TagPushAt(ctx, remote, refs, state)
+			if err == nil && !row.remote.FetchURLDiffers {
+				url, _ = repo.FetchURL(ctx, remote)
+			}
 			return res.Output, err
 		},
 		success: func(a *Model, _ string) tea.Cmd {
 			p.clearSelection(a)
-			return a.info(p.resultText("Pushed", remote, len(p.tags), res))
+			return tea.Batch(a.info(p.resultText("Pushed", remote, len(p.tags), res)), p.remember(a, remote, res, url))
 		},
 	}, answerAfterGrace)
 }
@@ -271,17 +279,25 @@ func alreadyHasText(remote string, n int, name string) string {
 // read reads the tags of the remote in a stoppable action. The check of the local tags comes first, so that a stale row gives no dialog.
 func (p *tagPush) read(a *Model, row pushRow) tea.Cmd {
 	remote, repo, refs := row.remote.Name, a.repo, p.refs()
+	store, at := a.tagStore(), a.now()
 	var found []git.RemoteTag
 	var skipped int
 	return a.startOp(op{
-		label:   "Reading the tags of " + remote,
-		refresh: refreshStatus,
+		label:   "Reading the tags of " + text.Clean(remote),
+		refresh: refreshRefs,
 		run: func(ctx context.Context) (string, error) {
 			if err := repo.TagPushCheck(ctx, remote, refs); err != nil {
 				return "", err
 			}
 			var err error
 			found, skipped, err = repo.RemoteTags(ctx, remote)
+			if err == nil {
+				if url, uerr := repo.FetchURL(ctx, remote); uerr == nil {
+					kept, _ := capRemoteTags(found)
+					store.put(repo.Root(), remote, kept, at, url)
+					store.forgetAbsent(repo.Root())
+				}
+			}
 			return "", err
 		},
 		success: func(a *Model, _ string) tea.Cmd { return p.confirmForce(a, row, found, skipped) },
@@ -302,18 +318,26 @@ func (p *tagPush) confirmForce(a *Model, row pushRow, found []git.RemoteTag, ski
 	remote := row.remote.Name
 	moves, items := p.compare(found)
 	if len(moves) == 0 {
-		return a.info(alreadyHasText(remote, len(p.tags), titleName(p.tags[0].name)))
+		text := alreadyHasText(remote, len(p.tags), titleName(p.tags[0].name))
+		if len(found) > remoteTagRowsLimit {
+			text = joinNote(text, capNote(remote))
+		}
+		return a.info(text)
 	}
 	moved := p.nameOf(moves[0].Name)
 	notes := []string{tagMoveNote}
 	if skipped > 0 {
 		notes = []string{"The read ignored " + plural(skipped, "tag name", "tag names") + " of the remote.", tagMoveNote}
 	}
+	if len(found) > remoteTagRowsLimit {
+		notes = slices.Insert(notes, len(notes)-1, capNote(remote))
+	}
 	box := overlay.NewConfirmList(a.th, label+" "+tagCountText(len(moves), titleName(moved))+" to "+remote+"?", []string{"URL: " + remoteURLText(row.remote)}, items, notes, maxListedFiles).
 		WithRequired(len(moves), "more with no change").
 		WithLabels(label, cancelLabel)
 	repo, state := a.repo, row.remote.State
 	var res git.TagPushResult
+	var url string
 	a.confirmOpBoxOver(nil, box, op{
 		label:    label,
 		refresh:  refreshStatus,
@@ -321,14 +345,33 @@ func (p *tagPush) confirmForce(a *Model, row pushRow, found []git.RemoteTag, ski
 		run: func(ctx context.Context) (string, error) {
 			var err error
 			res, err = repo.TagForcePushAt(ctx, remote, moves, state)
+			if err == nil && !row.remote.FetchURLDiffers {
+				url, _ = repo.FetchURL(ctx, remote)
+			}
 			return res.Output, err
 		},
 		success: func(a *Model, _ string) tea.Cmd {
 			p.clearSelection(a)
-			return a.info(p.resultText("Force pushed", remote, len(moves), res))
+			return tea.Batch(a.info(p.resultText("Force pushed", remote, len(moves), res)), p.remember(a, remote, res, url))
 		},
 	}, answerAfterGrace)
 	return nil
+}
+
+// remember adds the pushed tags to the rows of the remote with no new read: git said that the remote has them.
+func (p *tagPush) remember(a *Model, remote string, res git.TagPushResult, url string) tea.Cmd {
+	sent := slices.Concat(res.Pushed, res.Moved, res.UpToDate)
+	var add []git.RemoteTag
+	for _, t := range p.tags {
+		if slices.Contains(sent, t.ref.Name) {
+			add = append(add, git.RemoteTag{Name: t.ref.Name, Object: t.ref.Object, Commit: t.hash})
+		}
+	}
+	if len(add) == 0 || url == "" {
+		return nil
+	}
+	a.tagStore().merge(a.repo.Root(), remote, add, url)
+	return a.refreshAll(refreshRefs)
 }
 
 func (p *tagPush) nameOf(raw string) string {
