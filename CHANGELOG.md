@@ -18,6 +18,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - After `u`, the cursor goes to the next hunk, as after `s`. After a `V` selection, the cursor goes to the first changed line that remains in the hunk after it, or else before it, or else to the next hunk. Before, it stayed on the same line.
+- The top box shows the row `Branch` in place of the row `Review`. It shows the branch name, `<short hash> (detached)`, `<branch> (rebase)` during a rebase, or the name of the unborn branch. The top box no longer shows the counts of the review comments, the pull request number with its thread count and `(not current)`, or `draft file error`. The comment cards and the review table show the state of each comment, and `View: review(N)` shows the total.
 - The submit menu opens with `<C-s>` in place of `S`. The keys of the menu are now `<C-s>a`, `<C-s>c`, `<C-s>p` and `<C-s>x`. A second `<C-s>` typed while a text box saves opens the submit menu after the save.
 - With more than one remote, `<C-p>` can force push a branch with no upstream to a remote that has a remote-tracking branch for it. Before, `g9t` refused.
 - With more than one remote, `P` pushes by name to the chosen remote when git has no single destination. Before, `g9t` showed a warning and pushed nothing.

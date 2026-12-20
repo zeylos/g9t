@@ -844,6 +844,21 @@ func (a *Model) repoName() string {
 	return filepath.Base(dir)
 }
 
+func (a *Model) branchRow() string {
+	u := a.upstream
+	switch {
+	case !u.loaded:
+		return ""
+	case u.rebase != "":
+		return u.rebase + " (rebase)"
+	case u.head.Branch != "" && !u.head.Detached:
+		return u.head.Branch
+	case u.head.Short != "":
+		return u.head.Short + " (detached)"
+	}
+	return ""
+}
+
 func (a *Model) baseLines() []string {
 	g, w := a.geo, a.width
 	lines := make([]string, 0, a.height)
@@ -864,7 +879,7 @@ func (a *Model) baseLines() []string {
 			{Label: "Base", Value: base, Marked: marked},
 			{Label: "Compare", Value: compare},
 			{Label: "View", Value: a.viewPath()},
-			{Label: "Review", Value: a.reviewSummary()},
+			{Label: "Branch", Value: a.branchRow()},
 		}
 		legend := strings.Split(chrome.Legend(a.th, w, ctx, a.legendColumns()), "\n")
 		lines = append(lines, legend[:min(g.legendRows, len(legend))]...)

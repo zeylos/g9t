@@ -825,7 +825,7 @@ func TestSubmitLoadsThreadsOnce(t *testing.T) {
 	if got := len(h.a.stackPR().th.list); got != 1 {
 		t.Errorf("threads on the context = %d", got)
 	}
-	if !strings.Contains(h.legend(), "#7: 1 thread") || strings.Contains(h.legend(), "sent") {
+	if h.a.threadCount() != 1 || countsOf(h) != "" {
 		t.Errorf("legend:\n%s", h.legend())
 	}
 	if n := len(e.prDraft().Comments); n != 0 {

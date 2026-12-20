@@ -466,6 +466,20 @@ func (r *Repo) ownRebase(head string) bool {
 	return err == nil && head != "" && strings.TrimSpace(string(data)) == head
 }
 
+// RebaseBranch returns the branch that a rebase in progress moves. It is empty when no rebase runs or when the rebase starts from a detached HEAD.
+func (r *Repo) RebaseBranch() string {
+	for _, name := range []string{"rebase-merge", "rebase-apply"} {
+		data, err := os.ReadFile(filepath.Join(r.gitDir, name, "head-name"))
+		if err != nil {
+			continue
+		}
+		if branch, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "refs/heads/"); ok {
+			return branch
+		}
+	}
+	return ""
+}
+
 func (r *Repo) rebaseInProgress() bool {
 	for _, name := range []string{"rebase-merge", "rebase-apply"} {
 		if _, err := os.Lstat(filepath.Join(r.gitDir, name)); err == nil {

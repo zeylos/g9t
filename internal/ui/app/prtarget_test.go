@@ -26,13 +26,17 @@ func TestPRTargetComments(t *testing.T) {
 	h := e.harness(140, 34)
 	h.seed(wt("a.txt", 2, "worktree note", "WORK"))
 	openedPR(t, e, h)
-	if !strings.Contains(h.legend(), "Review:  #7") || strings.Contains(h.screen(), "worktree note") {
+	if tg := h.a.rv.target; tg.Kind != review.TargetPullRequest || tg.Number != 7 {
+		t.Errorf("target %+v", tg)
+	}
+	h.legendHas("Compare: #7")
+	if strings.Contains(h.screen(), "worktree note") {
 		t.Errorf("worktree comment in the pull request view:\n%s", h.screen())
 	}
 	h.comment(diff.Added, "TWO", "PR note")
 	h.comment(diff.Removed, "two", "Gone line")
 	s := h.screen()
-	if !strings.Contains(s, "PR note") || !strings.Contains(h.legend(), "Review:  #7: 2 draft") {
+	if !strings.Contains(s, "PR note") || countsOf(h) != "2 draft" {
 		t.Errorf("no card or legend:\n%s", s)
 	}
 
@@ -70,12 +74,12 @@ func TestPRTargetComments(t *testing.T) {
 	if !strings.Contains(s, "PR note") || !strings.Contains(s, "Gone line") || strings.Contains(s, "worktree note") {
 		t.Errorf("after a restart:\n%s", s)
 	}
-	if !strings.Contains(h2.legend(), "Review:  #7: 2 draft") {
+	if countsOf(h2) != "2 draft" {
 		t.Errorf("legend:\n%s", h2.legend())
 	}
 
 	h2.keys("<Esc>")
-	if h2.a.rv.target.Kind != review.TargetWorktree || strings.Contains(h2.legend(), "Review:  #7") {
+	if h2.a.rv.target.Kind != review.TargetWorktree {
 		t.Errorf("target = %+v, legend:\n%s", h2.a.rv.target, h2.legend())
 	}
 	h2.command("diff")
@@ -83,7 +87,7 @@ func TestPRTargetComments(t *testing.T) {
 	if !strings.Contains(s, "worktree note") || strings.Contains(s, "PR note") {
 		t.Errorf("worktree diff:\n%s", s)
 	}
-	if !strings.Contains(h2.legend(), "Review:  1 draft") {
+	if countsOf(h2) != "1 draft" {
 		t.Errorf("legend:\n%s", h2.legend())
 	}
 }
@@ -99,9 +103,6 @@ func TestPRTargetLateResult(t *testing.T) {
 	h.send(late)
 	if n := len(h.a.rv.rev.Comments); n != 0 {
 		t.Errorf("the late result of the worktree store gave %d comments", n)
-	}
-	if got := h.legend(); strings.Contains(got, "worktree") || strings.Contains(got, "draft") {
-		t.Errorf("legend:\n%s", got)
 	}
 }
 
@@ -122,7 +123,7 @@ func TestPRTargetMismatch(t *testing.T) {
 	if got := h.message(); got != want {
 		t.Errorf("message = %q", got)
 	}
-	if !strings.Contains(h.legend(), "Review:  #7: draft file error") {
+	if h.a.rv.err == nil {
 		t.Errorf("legend:\n%s", h.legend())
 	}
 	h.goLine(diff.Added, "TWO")
@@ -173,7 +174,7 @@ func TestPRTargetReviewTable(t *testing.T) {
 	h.comment(diff.Added, "TWO", "PR note")
 	h.command("review")
 	s := squash(h.screen())
-	if !strings.Contains(s, "PR note") || !strings.Contains(s, "a.txt:2") || !strings.Contains(s, "Review: #7: 1 draft") {
+	if !strings.Contains(s, "PR note") || !strings.Contains(s, "a.txt:2") || countsOf(h) != "1 draft" {
 		t.Fatalf("review table:\n%s", h.screen())
 	}
 	if !strings.Contains(s, "Base: main") || !strings.Contains(s, "Compare: #7 feat/login") {

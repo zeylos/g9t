@@ -62,8 +62,8 @@ func TestReviewTableRows(t *testing.T) {
 	if !strings.Contains("\n"+strings.Join(treeLines, "\n"), "\na.go\nb.go\n") {
 		t.Errorf("preview tree %q", treeLines)
 	}
-	if !strings.Contains(h.legend(), "2 draft, 1 sent") {
-		t.Errorf("legend:\n%s", h.legend())
+	if countsOf(h) != "2 draft, 1 sent" {
+		t.Errorf("counts %q", countsOf(h))
 	}
 }
 
@@ -267,7 +267,7 @@ func TestTwoProcesses(t *testing.T) {
 	h2 := newHarness(t, r, 100, 30)
 	h2.comment(diff.Added, `"new", 1`, "From the second")
 	h1.poll()
-	if !strings.Contains(h1.legend(), "1 draft") || !strings.Contains(h1.screen(), "From the second") {
+	if countsOf(h1) != "1 draft" || !strings.Contains(h1.screen(), "From the second") {
 		t.Errorf("first process:\n%s", h1.screen())
 	}
 	h1.comment(diff.Added, `"new", 6`, "From the first")
@@ -279,8 +279,8 @@ func TestTwoProcesses(t *testing.T) {
 	h1.poll()
 	h2.poll()
 	for _, h := range []*harness{h1, h2} {
-		if !strings.Contains(h.legend(), "3 draft") {
-			t.Errorf("legend:\n%s", h.legend())
+		if countsOf(h) != "3 draft" {
+			t.Errorf("counts %q", countsOf(h))
 		}
 	}
 }

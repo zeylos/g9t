@@ -684,8 +684,8 @@ func TestThreadReloadFailureKeepsTheThreads(t *testing.T) {
 	})
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t)
-	if !strings.Contains(h.legend(), "#7: 1 thread") || strings.Contains(h.legend(), "not current") {
-		t.Fatalf("legend:\n%s", h.legend())
+	if h.a.threadCount() != 1 || h.a.stackPR().th.failed {
+		t.Fatalf("threads %d, failed %t", h.a.threadCount(), h.a.stackPR().th.failed)
 	}
 	for _, kind := range []string{"http", "graphql"} {
 		fail = kind
@@ -696,8 +696,8 @@ func TestThreadReloadFailureKeepsTheThreads(t *testing.T) {
 		if got := h.message(); got == "" {
 			t.Errorf("%s: no warning", kind)
 		}
-		if !strings.Contains(h.legend(), "#7: 1 thread (not current)") {
-			t.Errorf("%s: legend:\n%s", kind, h.legend())
+		if h.a.threadCount() != 1 || !h.a.stackPR().th.failed {
+			t.Errorf("%s: threads %d, failed %t", kind, h.a.threadCount(), h.a.stackPR().th.failed)
 		}
 		if len(h.a.stackPR().th.list) != 1 {
 			t.Errorf("%s: the earlier threads must stay", kind)
@@ -705,8 +705,8 @@ func TestThreadReloadFailureKeepsTheThreads(t *testing.T) {
 	}
 	fail = ""
 	h.keys("<C-l>")
-	if strings.Contains(h.legend(), "not current") {
-		t.Errorf("a good load must clear the mark:\n%s", h.legend())
+	if h.a.stackPR().th.failed {
+		t.Errorf("a good load must clear the mark")
 	}
 }
 

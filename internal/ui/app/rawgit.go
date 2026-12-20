@@ -43,6 +43,7 @@ type upstreamInfo struct {
 	head         git.Head
 	loaded       bool
 	name, remote string
+	rebase       string
 }
 
 type shellFound struct{ path string }
@@ -106,7 +107,7 @@ func (a *Model) loadUpstream() tea.Cmd {
 		if err != nil {
 			return upstreamInfo{}, err
 		}
-		info := upstreamInfo{head: h, loaded: true}
+		info := upstreamInfo{head: h, loaded: true, rebase: a.repo.RebaseBranch()}
 		if h.Branch != "" && !h.Detached {
 			info.name, info.remote, _ = a.repo.Upstream(ctx, h.Branch)
 		}

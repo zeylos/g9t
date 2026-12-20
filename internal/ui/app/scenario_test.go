@@ -220,7 +220,7 @@ func (s *scenario) draft() review.Review {
 func TestScenarioUnstagedChanges(t *testing.T) {
 	t.Parallel()
 	s := startScenario(t, dirtyRepo(t))
-	s.see("package main", "Review:", "Base: index", "Compare: working tree (main)", "View: diff(4)")
+	s.see("package main", "Branch: main", "Base: index", "Compare: working tree (main)", "View: diff(4)")
 	screen := s.screen()
 	for _, want := range []string{"Unstaged", "a.go M", "b.go M", "d.txt D", "new.txt ?"} {
 		if !strings.Contains(squash(screen), want) {
@@ -394,7 +394,7 @@ func TestScenarioCommentCard(t *testing.T) {
 	s.see("Comment on a.go:10")
 	s.typeText("Return the error.")
 	s.keys("<C-s>")
-	s.see("draft · L10", "Return the error.", "Review: 1 draft")
+	s.see("draft · L10", "Return the error.")
 	rev := s.draft()
 	if len(rev.Comments) != 1 {
 		t.Fatalf("%d comments in the draft file", len(rev.Comments))
@@ -415,7 +415,7 @@ func (s *scenario) commentTwoFiles() {
 	s.see("Comment on a.go:10")
 	s.typeText("Return the error.")
 	s.keys("<C-s>")
-	s.see("draft · L10", "Review: 1 draft")
+	s.see("draft · L10")
 	s.keys("<Tab>", "j", "<CR>")
 	s.see(b0Removed)
 	s.keys("j")
@@ -424,7 +424,7 @@ func (s *scenario) commentTwoFiles() {
 	s.see("Comment on b.go:6")
 	s.typeText("This is wrong.")
 	s.keys("<C-s>")
-	s.see("draft · L6", "Review: 2 draft")
+	s.see("draft · L6")
 }
 
 func TestScenarioSubmitToAgent(t *testing.T) {
@@ -435,7 +435,7 @@ func TestScenarioSubmitToAgent(t *testing.T) {
 	s.keys("<C-s>")
 	s.see("Copy the draft comments for an agent")
 	s.keys("a")
-	s.see("Review: 2 sent", "sent · L6")
+	s.see("sent · L6")
 	if got := s.copied(); len(got) != 1 || got[0] != twoCommentPrompt {
 		t.Errorf("copied %q", got)
 	}
@@ -468,7 +468,7 @@ func TestScenarioStaleAfterChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.Write("a.go", strings.Replace(string(orig), `"new", 1`, `"agent", 1`, 1))
-	s.see("stale", "Review: 1 draft, 1 stale")
+	s.see("stale")
 	r.Write("a.go", string(orig))
 	s.gone("stale")
 }
@@ -487,7 +487,7 @@ func TestScenarioTwoPrograms(t *testing.T) {
 	first.typeText("From the first.")
 	first.keys("<C-s>")
 	first.see("draft · L10")
-	second.see("draft · L10", "From the first.", "Review: 1 draft")
+	second.see("draft · L10", "From the first.")
 }
 
 func TestScenarioFilterAndSearch(t *testing.T) {
@@ -533,7 +533,7 @@ func TestScenarioAgentLoop(t *testing.T) {
 	s.keys("<C-s>")
 	s.see("Copy the draft comments for an agent")
 	s.keys("a")
-	s.see("Review: 2 sent")
+	s.see("sent ·")
 	b, err := os.ReadFile(filepath.Join(r.Dir, "b.go"))
 	if err != nil {
 		t.Fatal(err)
@@ -543,7 +543,7 @@ func TestScenarioAgentLoop(t *testing.T) {
 	r.Git("-c", "user.name=agent", "-c", "user.email=agent@example.invalid", "commit", "-q", "-m", "agent")
 	s.waitFor("a default view with no status letters", func(screen string) bool {
 		tree := treeOf(screen)
-		return strings.Contains(squash(screen), "Review: 2 sent, 1 stale") && strings.Contains(tree, "a.go") && strings.Contains(tree, "b.go") &&
+		return strings.Contains(squash(screen), "stale") && strings.Contains(tree, "a.go") && strings.Contains(tree, "b.go") &&
 			!strings.ContainsAny(tree, "MD?")
 	})
 	s.command("review")
@@ -557,7 +557,7 @@ func TestScenarioAgentLoop(t *testing.T) {
 	s.keys("<Esc>", "<Esc>")
 	s.see("STATE", "sent a.go:10")
 	s.keys("k", "r")
-	s.see("Review: 1 sent, 1 stale", "View: review(1)")
+	s.see("View: review(1)")
 	s.gone("a.go:10")
 	if rev := s.draft(); len(rev.Comments) != 1 || rev.Comments[0].Path != "b.go" {
 		t.Errorf("draft file after r: %+v", rev.Comments)

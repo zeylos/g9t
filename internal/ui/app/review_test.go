@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -96,8 +97,8 @@ func TestCommentOnLine(t *testing.T) {
 	if !strings.Contains(s, "draft · L10") || !strings.Contains(s, "Return the error.") {
 		t.Errorf("no card on the screen:\n%s", s)
 	}
-	if !strings.Contains(h.legend(), "Review:  1 draft") {
-		t.Errorf("legend:\n%s", h.legend())
+	if countsOf(h) != "1 draft" {
+		t.Errorf("counts %q", countsOf(h))
 	}
 	rev := draftOf(t, r)
 	if len(rev.Comments) != 1 {
@@ -357,8 +358,8 @@ func TestDeleteAndResolveComment(t *testing.T) {
 	if len(draftOf(t, r).Comments) != 0 || strings.Contains(h.screen(), "Resolve me") {
 		t.Errorf("r did not resolve:\n%s", h.screen())
 	}
-	if strings.Contains(h.legend(), "sent") {
-		t.Errorf("legend:\n%s", h.legend())
+	if got := countsOf(h); got != "" {
+		t.Errorf("counts %q", got)
 	}
 }
 
@@ -392,7 +393,7 @@ func TestSubmitCopiesPrompt(t *testing.T) {
 			t.Errorf("comment %s is %s", c.Path, c.State)
 		}
 	}
-	if !strings.Contains(h.screen(), "sent · L10") || !strings.Contains(h.legend(), "2 sent") {
+	if !strings.Contains(h.screen(), "sent · L10") || countsOf(h) != "2 sent" {
 		t.Errorf("no sent card:\n%s", h.screen())
 	}
 	h.keys("<C-s>", "a")
@@ -462,8 +463,8 @@ func TestStaleFlag(t *testing.T) {
 	if !strings.Contains(h.screen(), "draft · L10 · 0s · stale") {
 		t.Errorf("no stale flag:\n%s", h.screen())
 	}
-	if !strings.Contains(h.legend(), "1 draft, 1 stale") {
-		t.Errorf("legend:\n%s", h.legend())
+	if countsOf(h) != "1 draft, 1 stale" {
+		t.Errorf("counts %q", countsOf(h))
 	}
 	h.command("review")
 	if !strings.Contains(h.screen(), "draft stale") {
@@ -476,7 +477,7 @@ func TestStaleFlag(t *testing.T) {
 	}
 	r.Write("a.go", string(orig))
 	h.poll()
-	if strings.Contains(h.screen(), "stale") || strings.Contains(h.legend(), "stale") {
+	if strings.Contains(h.screen(), "stale") || len(h.a.rv.stale) != 0 {
 		t.Errorf("the flag stays:\n%s", h.screen())
 	}
 }
@@ -492,8 +493,8 @@ func TestStaleOnMissingFile(t *testing.T) {
 	}
 	r.Remove("new.txt")
 	h.poll()
-	if !strings.Contains(h.legend(), "1 stale") {
-		t.Errorf("legend:\n%s", h.legend())
+	if len(h.a.rv.stale) != 1 {
+		t.Errorf("stale %v", h.a.rv.stale)
 	}
 }
 
@@ -701,4 +702,18 @@ func TestCommentCrossesFiles(t *testing.T) {
 		t.Errorf("start: %q", h.message())
 	}
 	expect("start", "a.go", "A first")
+}
+
+func countsOf(h *harness) string {
+	draft, sent, stale := review.Counts(h.a.rv.rev.Comments, h.a.rv.stale)
+	var parts []string
+	for _, p := range []struct {
+		n    int
+		word string
+	}{{draft, "draft"}, {sent, "sent"}, {stale, "stale"}} {
+		if p.n > 0 {
+			parts = append(parts, strconv.Itoa(p.n)+" "+p.word)
+		}
+	}
+	return strings.Join(parts, ", ")
 }

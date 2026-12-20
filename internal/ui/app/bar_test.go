@@ -45,7 +45,7 @@ func TestBarHeights(t *testing.T) {
 	if h.a.geo.bodyY != 7 || h.a.geo.bodyH != 28 {
 		t.Errorf("the layout moved when the prompt opened: %+v", h.a.geo)
 	}
-	if !strings.Contains(h.lines()[3], "Review:") {
+	if !strings.Contains(h.lines()[3], "Branch:") {
 		t.Errorf("the prompt covers the legend: %q", h.lines()[3])
 	}
 }

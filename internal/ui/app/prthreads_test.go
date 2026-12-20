@@ -211,7 +211,7 @@ func TestThreadsLoadOnOpenRefreshNotOnPoll(t *testing.T) {
 	if len(pc.th.list) != 2 {
 		t.Errorf("threads after <C-l>: %d", len(pc.th.list))
 	}
-	if !strings.Contains(h.legend(), "Review:  #7: 2 threads") {
+	if h.a.threadCount() != 2 {
 		t.Errorf("legend:\n%s", h.legend())
 	}
 }
@@ -231,9 +231,6 @@ func TestThreadsLoadFailure(t *testing.T) {
 	}
 	if pc := h.a.stackPR(); pc.th.loaded || len(pc.th.list) != 0 {
 		t.Errorf("threads: %+v", pc.th)
-	}
-	if strings.Contains(h.legend(), "thread") {
-		t.Errorf("legend:\n%s", h.legend())
 	}
 }
 
@@ -360,7 +357,7 @@ func TestThreadAndDraftOnSameLine(t *testing.T) {
 	if a < 0 || b < 0 || c < 0 || !(a < b && b < c) {
 		t.Errorf("order: %d %d %d (want threads in the order of the forge, then the draft):\n%s", a, b, c, s)
 	}
-	if !strings.Contains(h.legend(), "Review:  #7: 1 draft, 2 threads") {
+	if countsOf(h) != "1 draft" || h.a.threadCount() != 2 {
 		t.Errorf("legend:\n%s", h.legend())
 	}
 }
@@ -451,7 +448,7 @@ func TestThreadCardKeys(t *testing.T) {
 			t.Errorf("range comment %+v", c)
 		}
 	}
-	if !strings.Contains(h.legend(), "Review:  #7: 2 draft, 2 threads") {
+	if countsOf(h) != "2 draft" || h.a.threadCount() != 2 {
 		t.Errorf("legend:\n%s", h.legend())
 	}
 }
@@ -502,7 +499,7 @@ func TestThreadReviewRows(t *testing.T) {
 	if s := h.screen(); !strings.Contains(s, "review(5)") || screenRow(s, "my draft") > screenRow(s, "thread outdated") {
 		t.Errorf("draft rows come first:\n%s", s)
 	}
-	if !strings.Contains(h.legend(), "Review:  #7: 1 draft, 4 threads") {
+	if countsOf(h) != "1 draft" || h.a.threadCount() != 4 {
 		t.Errorf("legend:\n%s", h.legend())
 	}
 
@@ -588,9 +585,6 @@ func TestThreadLateResultDropped(t *testing.T) {
 	if len(pc.th.list) != 0 {
 		t.Errorf("a late result changed the context: %+v", pc.th)
 	}
-	if strings.Contains(h.legend(), "thread") {
-		t.Errorf("legend:\n%s", h.legend())
-	}
 }
 
 func TestThreadTextsAreCleaned(t *testing.T) {
@@ -665,7 +659,7 @@ func TestThreadCardsGitLab(t *testing.T) {
 	if l3, card := screenRow(s, " l3"), screenRow(s, "gl-unchanged"); !(l3 >= 0 && l3 < card) {
 		t.Errorf("unchanged line card: line %d card %d", l3, card)
 	}
-	if !strings.Contains(h.legend(), "Review:  !7: 4 threads") {
+	if h.a.threadCount() != 4 {
 		t.Errorf("legend:\n%s", h.legend())
 	}
 	h.command("review")

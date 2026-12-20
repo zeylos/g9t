@@ -78,7 +78,7 @@ func (r *Repo) headSlow(ctx context.Context, h Head) (Head, error) {
 	return h, nil
 }
 
-// RefSnapshot returns text that changes when a branch, the upstream of a branch, a tag, the stash or HEAD changes.
+// RefSnapshot returns text that changes when a branch, the upstream of a branch, a tag, the stash, HEAD or the rebase state changes.
 func (r *Repo) RefSnapshot(ctx context.Context) (string, error) {
 	refs, err := r.run(ctx, "for-each-ref", "--format=%(objectname) %(refname) %(upstream)", "refs/heads", "refs/remotes", "refs/tags", "refs/stash")
 	if err != nil {
@@ -96,7 +96,7 @@ func (r *Repo) RefSnapshot(ctx context.Context) (string, error) {
 	b.Write(refs)
 	b.WriteString("stash\n")
 	b.Write(stash)
-	fmt.Fprintf(&b, "HEAD %s branch=%s detached=%t unborn=%t\n", h.Hash, h.Branch, h.Detached, h.Unborn)
+	fmt.Fprintf(&b, "HEAD %s branch=%s detached=%t unborn=%t rebase=%s\n", h.Hash, h.Branch, h.Detached, h.Unborn, r.RebaseBranch())
 	return b.String(), nil
 }
 

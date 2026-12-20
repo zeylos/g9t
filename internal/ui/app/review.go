@@ -23,47 +23,6 @@ import (
 
 const confirmLines = 5
 
-func (a *Model) reviewSummary() string {
-	rv := a.rv
-	if rv == nil {
-		return ""
-	}
-	prefix := ""
-	if t := rv.target; t.Kind == review.TargetPullRequest {
-		prefix = prNumber(t)
-	}
-	if rv.err != nil {
-		if prefix != "" {
-			return prefix + ": draft file error"
-		}
-		return "draft file error"
-	}
-	draft, sent, stale := review.Counts(rv.rev.Comments, rv.stale)
-	var parts []string
-	for _, p := range []struct {
-		n    int
-		word string
-	}{{draft, "draft"}, {sent, "sent"}, {stale, "stale"}} {
-		if p.n > 0 {
-			parts = append(parts, strconv.Itoa(p.n)+" "+p.word)
-		}
-	}
-	if n := a.threadCount(); n > 0 && prefix != "" {
-		t := countText(n, "thread")
-		if pc := a.stackPR(); pc != nil && pc.th.failed {
-			t += " (not current)"
-		}
-		parts = append(parts, t)
-	}
-	switch {
-	case prefix == "":
-		return strings.Join(parts, ", ")
-	case len(parts) == 0:
-		return prefix
-	}
-	return prefix + ": " + strings.Join(parts, ", ")
-}
-
 func commentLabel(c review.Comment) string {
 	if c.StartLine == c.EndLine {
 		return "L" + strconv.Itoa(c.StartLine)
