@@ -947,7 +947,7 @@ func TestGitLabSubmitFailures(t *testing.T) {
 		if !errors.As(part.Err, &api) || api.Status != 409 {
 			t.Errorf("inner = %v", part.Err)
 		}
-		want := "The comments are published. The approval failed: glab: 409 Conflict (HTTP 409). Approve on the web page or press Sp again."
+		want := "The comments are published. The approval failed: glab: 409 Conflict (HTTP 409). Approve on the web page or press <C-s>p again."
 		if err.Error() != want {
 			t.Errorf("text = %q", err.Error())
 		}

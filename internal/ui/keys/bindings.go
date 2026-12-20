@@ -113,7 +113,7 @@ func bindingsOf(c Context) []Binding {
 			b(EditComment, "edit", 1, "e"),
 			b(ResolveComment, "resolve", 1, "r"),
 			b(DeleteComment, "delete", 1, "<C-x>"),
-			b(Submit, "submit", 1, "S"),
+			b(Submit, "submit", 1, "<C-s>"),
 			b(ShowMessage, "show thread", 1, "s"),
 		}
 	case TablePR:
@@ -141,7 +141,7 @@ func bindingsOf(c Context) []Binding {
 			b(Stage, "stage", 1, "s"),
 			b(Unstage, "unstage", 1, "u"),
 			b(Discard, "discard", 1, "<C-x>"),
-			b(Submit, "submit", 1, "S"),
+			b(Submit, "submit", 1, "<C-s>"),
 		}
 	case DiffBody:
 		return []Binding{
@@ -155,7 +155,7 @@ func bindingsOf(c Context) []Binding {
 			b(Comment, "comment", 1, "c"),
 			b(NextComment, "next comment", 1, "]"),
 			b(PreviousComment, "previous comment", 1, "["),
-			b(Submit, "submit", 1, "S"),
+			b(Submit, "submit", 1, "<C-s>"),
 			b(Stage, "stage", 1, "s"),
 			b(Unstage, "unstage", 1, "u"),
 			b(Discard, "discard", 1, "<C-x>"),

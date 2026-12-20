@@ -100,7 +100,7 @@ func TestPartialTextsWhenUnsure(t *testing.T) {
 	t.Run("approval after a publish", func(t *testing.T) {
 		m := &pm{approveR: new(httpFail("504", "504 Gateway Timeout"))}
 		_, err := m.run(t, context.Background(), approving())
-		want := "The comments are published. The result of the approval is not known: glab: 504 Gateway Timeout (HTTP 504). Check the merge request on GitLab. Then approve on the web page or press Sp again."
+		want := "The comments are published. The result of the approval is not known: glab: 504 Gateway Timeout (HTTP 504). Check the merge request on GitLab. Then approve on the web page or press <C-s>p again."
 		var p *forge.PartialError
 		if !errors.As(err, &p) || !p.Unsure || err.Error() != want {
 			t.Errorf("err = %T %v", err, err)

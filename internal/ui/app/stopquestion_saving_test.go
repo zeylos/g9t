@@ -369,7 +369,7 @@ func TestSavedCommentReplaysTabNowhere(t *testing.T) {
 }
 
 func TestSavedCommentReplaysNotTheAgentCopy(t *testing.T) {
-	e, h, pending := savingPRComment(t, "S", "a")
+	e, h, pending := savingPRComment(t, "<C-s>", "a")
 	h.run(pending)
 	if len(h.copied()) != 0 {
 		t.Errorf("copied = %v", h.copied())
@@ -410,7 +410,7 @@ func TestLoginCheckDropsTheSaveKey(t *testing.T) {
 	e.answerGitHub(e.head)
 	e.answerViewer("carol")
 	h := e.openSubmit(t, e.added())
-	h.keys("S")
+	h.keys("<C-s>")
 	cmd := h.heldKeys("p", "Please", "<C-s>", "more")
 	h.run(cmd)
 	tb := h.mainBox()

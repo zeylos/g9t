@@ -203,7 +203,7 @@ func paintCases() []paintCase {
 			e := newPREnv(t, prRemoteURL)
 			e.answerGitHub(e.head)
 			h := e.openSubmit(t)
-			h.keys("S")
+			h.keys("<C-s>")
 			return h
 		}},
 		{name: "pull request diff with thread cards", build: func(t *testing.T) *harness {

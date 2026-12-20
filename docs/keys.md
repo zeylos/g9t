@@ -51,21 +51,21 @@ The legend shows the keys of the current view in at most 5 columns of 4 rows. Th
 
 | View | Column 2 | Column 3 | Column 4 | Column 5 |
 |---|---|---|---|---|
-| Diff body, unstaged view or staged view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `S` | `C` `P`, then `2` `s` (unstaged view) or `1` `u` (staged view) |
-| Diff body, a different local diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `S` | empty, `P`, `f` |
-| Diff body, a diff view of a pull request or a merge request | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `S` | empty, empty, `f` |
-| Diff body, cursor on a comment card, unstaged view or staged view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `S` | `C` `P`, then `2` (unstaged view) or `1` (staged view) |
-| Diff body, cursor on a comment card, a different local diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `S` | empty, `P`, `f` |
-| Diff body, cursor on a comment card, a diff view of a pull request or a merge request | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `S` | empty, empty, `f` |
-| Diff, file tree, unstaged view or staged view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `S` (row 4) | `C` `P`, then `2` `s` (unstaged view) or `1` `u` (staged view) |
-| Diff, file tree, a different local diff view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `S` (row 4) | empty, `P`, `f` |
-| Diff, file tree, a diff view of a pull request or a merge request | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `S` (row 4) | empty, empty, `f` |
+| Diff body, unstaged view or staged view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `<C-s>` | `C` `P`, then `2` `s` (unstaged view) or `1` `u` (staged view) |
+| Diff body, a different local diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `<C-s>` | empty, `P`, `f` |
+| Diff body, a diff view of a pull request or a merge request | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `<C-s>` | empty, empty, `f` |
+| Diff body, cursor on a comment card, unstaged view or staged view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `<C-s>` | `C` `P`, then `2` (unstaged view) or `1` (staged view) |
+| Diff body, cursor on a comment card, a different local diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `<C-s>` | empty, `P`, `f` |
+| Diff body, cursor on a comment card, a diff view of a pull request or a merge request | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `<C-s>` | empty, empty, `f` |
+| Diff, file tree, unstaged view or staged view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `<C-s>` (row 4) | `C` `P`, then `2` `s` (unstaged view) or `1` `u` (staged view) |
+| Diff, file tree, a different local diff view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `<C-s>` (row 4) | empty, `P`, `f` |
+| Diff, file tree, a diff view of a pull request or a merge request | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `<C-s>` (row 4) | empty, empty, `f` |
 | Branch table | `<CR>` `c` `b` `y` | `/` `t` | `p` `s` `<C-r>` `<C-x>` | none |
 | Commit table | `<CR>` `s` `b` `y` | `/` `t` | `r` `R` `<C-r>` `<C-x>` | none |
 | Tag table | `<CR>` `s` `b` `y` | `/` `t` | `a` (row 1), `P` (row 2), `<C-x>` (row 4) | none |
 | Stash table | `<CR>`, empty, `b`, `y` | `/` `t` | `<C-x>` (row 4) | none |
 | Remotes table | `<CR>` (row 1), `y` (row 4) | `/` | `f` (row 1), `a` (row 2), `<C-x>` (row 4) | none |
-| Review table | `<CR>` `s` `y` `t` | `/` | `e` `r` `S` `<C-x>` | none |
+| Review table | `<CR>` `s` `y` `t` | `/` | `e` `r` `<C-s>` `<C-x>` | none |
 | Pull request table | `<CR>` `c` `s` `y` | `/` | none | none |
 | Views table | `<CR>` | `/` | none | none |
 | Keys view | `/` | none | none | none |
@@ -73,9 +73,9 @@ The legend shows the keys of the current view in at most 5 columns of 4 rows. Th
 
 `s` shows as `show` in the commit table, the tag table and the review table. `<C-x>` shows as `reset --mixed` in the commit table, as `delete` in the branch table and the tag table, as `drop` in the stash table, and as `remove` in the remotes table. `a` shows as `add` in the remotes table and in the tag table. `p`, `s`, `<C-r>` and `<C-x>` show only when the table body has the focus. In the tag table, `P` shows only when the table body has the focus. The legend shows no `<C-p>`, as for the branch table. In the commit table, `r`, `R`, `<C-r>` and `<C-x>` show only when the table body has the focus. When the file tree has the focus, these hints go away and the keys do nothing. `f` shows as `fetch` in the remotes table. The remotes table has no `t` hint, because it has no file tree. The legend uses short texts: `pane`, `tree`, `context`, `prev hunk`, `prev file`, `prev match`, `prev comment`, `filter`, `search`. The keys view keeps the full texts. For example, `/` is `filter the file tree` in the file tree of a diff and `search in the diff` in the diff body, and the legend shows `filter` and `search`.
 
-A key keeps its row when the focus moves to the file tree, except `J` and `K` in the diff view: they move one row down, under `<CR>`. The keys `/`, `t`, `S`, `y`, `C`, `P`, `f`, `1`, `2`, `s` and `u` keep their row. A row stays empty when its key does not work in the tree: with the tree in focus, a table shows `<CR>` on row 1 and `y` on row 4, and the review table shows `<CR>`, an empty row, `y` and `t`. A column with no key does not draw. An empty column takes no width, and the next column draws in its place. No view has an empty column before a column with hints.
+A key keeps its row when the focus moves to the file tree, except `J` and `K` in the diff view: they move one row down, under `<CR>`. The keys `/`, `t`, `<C-s>`, `y`, `C`, `P`, `f`, `1`, `2`, `s` and `u` keep their row. A row stays empty when its key does not work in the tree: with the tree in focus, a table shows `<CR>` on row 1 and `y` on row 4, and the review table shows `<CR>`, an empty row, `y` and `t`. A column with no key does not draw. An empty column takes no width, and the next column draws in its place. No view has an empty column before a column with hints.
 
-When the width is too small, the value of the context block gives way first, down to 10 cells. Then the legend drops the columns from the right. The diff view with body focus shows its 5 columns from a width of 99 cells in the unstaged view, 101 cells in the staged view, and with the cursor on a comment card 96 cells in the unstaged view and 98 cells in the staged view. A menu replaces the hints while it is open.
+When the width is too small, the value of the context block gives way first, down to 10 cells. Then the legend drops the columns from the right. The diff view with body focus shows its 5 columns from a width of 101 cells in the unstaged view, 103 cells in the staged view, and with the cursor on a comment card 96 cells in the unstaged view and 98 cells in the staged view. A menu replaces the hints while it is open.
 
 ## Diff view
 
@@ -93,7 +93,7 @@ The body has focus.
 | `c` | `comment` | Write a comment |
 | `]` | `next-comment` | Next comment card or thread card, in the next file with a comment when the file has no more |
 | `[` | `previous-comment` | Previous comment card or thread card, in the previous file with a comment when the file has no more |
-| `S` | `submit` | Open the submit menu |
+| `<C-s>` | `submit` | Open the submit menu |
 | `s` | `stage` | Stage the hunk under the cursor, or the selected lines. Then the cursor goes to the next hunk, as with `J`. For a `V` selection, see below |
 | `u` | `unstage` | Unstage the hunk under the cursor, or the selected lines |
 | `<C-x>` | `discard` | Discard the hunk under the cursor, or the selected lines, after a confirmation |
@@ -138,7 +138,7 @@ File tree of the diff view:
 | `za` | `toggle-directory` | Toggle directory |
 | `J` | `next-file` | Next file |
 | `K` | `previous-file` | Previous file |
-| `S` | `submit` | Open the submit menu |
+| `<C-s>` | `submit` | Open the submit menu |
 | `s` | `stage` | Stage the file or the directory |
 | `u` | `unstage` | Unstage the file or the directory |
 | `<C-x>` | `discard` | Discard the changes of the file or the directory, after a confirmation |
@@ -155,7 +155,7 @@ Yank menu (`y`) of each focus:
 - File tree: `yy` path, `yf` file path, `yp` patch.
 - In a pull request view with a sent review that has a URL, each of these menus has `yu`: the URL of the last sent review of this pull request. The URL stays for the session.
 
-Submit menu (`S`): `Sa` copy the draft comments for an agent. In a pull request view: `Sc` send as a comment, `Sp` send and approve, `Sx` send and request changes. `Sa` marks the comments as `sent`: copy with `yt` first to send them to the forge later.
+Submit menu (`<C-s>`): `<C-s>a` copy the draft comments for an agent. In a pull request view: `<C-s>c` send as a comment, `<C-s>p` send and approve, `<C-s>x` send and request changes. `<C-s>a` marks the comments as `sent`: copy with `yt` first to send them to the forge later.
 
 ## Branches
 
@@ -316,7 +316,7 @@ Yank menu of the table: `yy` remote name, `yu` URL.
 | `e` | `edit-comment` | Edit |
 | `r` | `resolve-comment` | Resolve |
 | `<C-x>` | `delete-comment` | Delete |
-| `S` | `submit` | Open the submit menu |
+| `<C-s>` | `submit` | Open the submit menu |
 | `s` | `show-message` | Show the whole thread under the cursor as text |
 
 Yank menu of the table: `yy` comment, `yr` reference, `yt` agent prompt. On a thread row: `yt` thread as text, `yf` file path.
@@ -326,7 +326,7 @@ In a pull request, the table lists the threads of the forge after the comments o
 
 Yank menu of the file tree: `yy` path, `yf` file path. With a sent review that has a URL, the menus of the table have `yu` too.
 
-Submit menu (`S`): `Sa` copy the draft comments for an agent. In a pull request view: `Sc` send as a comment, `Sp` send and approve, `Sx` send and request changes. `Sa` marks the comments as `sent`: copy with `yt` first to send them to the forge later.
+Submit menu (`<C-s>`): `<C-s>a` copy the draft comments for an agent. In a pull request view: `<C-s>c` send as a comment, `<C-s>p` send and approve, `<C-s>x` send and request changes. `<C-s>a` marks the comments as `sent`: copy with `yt` first to send them to the forge later.
 
 ## Pull requests and merge requests
 
@@ -346,10 +346,10 @@ The table of `:pr` (pull requests, tool `gh`) and `:mr` (merge requests, tool `g
 
 Yank menu of the table: `yu` URL, `yn` number, `yb` head branch.
 
-In the views of a pull request, the review is the review of that pull request. `Sa` copies the draft comments with the header of the pull request. `P` and `<C-p>` do nothing in these views (see "Push keys").
+In the views of a pull request, the review is the review of that pull request. `<C-s>a` copies the draft comments with the header of the pull request. `P` and `<C-p>` do nothing in these views (see "Push keys").
 The diff view of a pull request loads the review threads of the forge when it opens, and again with `<C-l>`. The poll does not load them. The legend row `Review` shows `#12: 2 draft, 3 threads`. After a failed load it shows `#12: 2 draft, 3 threads (not current)`: the threads are the ones of the last good load. A failed load shows a warning and never opens a view. `<C-l>` loads again, also in the `:review` table.
 
-Keys that you type while `g9t` waits in a short state that it opened are kept in order (256 keys at most). After a good save in a box, `g9t` replays only these keys: the motions (a two-key motion such as `gg` or `za` replays when both keys are kept), `N`, `c`, `e`, `S` (only as the last kept key, or when the next kept key is `c`, `p` or `x`), the verdict keys of the submit menu (`c`, `p`, `x`), and the text that goes into a box that a replayed key opened. Any other key ends the replay: it and the keys after it are dropped, with the note `The typed keys were dropped.` A first key of a two-key sequence ends the replay too, when no second key follows or when the sequence is not an allowed action. After a failed save, `g9t` drops all kept keys. A replay never answers a confirmation, never uses a menu other than the submit menu, and ends when it starts a load or an action. A replayed `<Tab>`, `y` or `<C-s>` is dropped. `<CR>` and the focus keys (`<Left>`, `<Right>`, `<S-Tab>`, `h`, `l`) never replay into a confirmation. While the login check runs, `g9t` keeps only text and editing keys for the main text box. `<Esc>` or `<C-c>` in the login check drops them.
+Keys that you type while `g9t` waits in a short state that it opened are kept in order (256 keys at most). After a good save in a box, `g9t` replays only these keys: the motions (a two-key motion such as `gg` or `za` replays when both keys are kept), `N`, `c`, `e`, `<C-s>` (only as the last kept key, or when the next kept key is `c`, `p` or `x`), the verdict keys of the submit menu (`c`, `p`, `x`), and the text that goes into a box that a replayed key opened. Any other key ends the replay: it and the keys after it are dropped, with the note `The typed keys were dropped.` A first key of a two-key sequence ends the replay too, when no second key follows or when the sequence is not an allowed action. After a failed save, `g9t` drops all kept keys. A replay never answers a confirmation, never uses a menu other than the submit menu, and ends when it starts a load or an action. A replayed `<Tab>` or `y` is dropped, and so is a `<C-s>` that a replayed key sent into a box: it never saves a box. A `<C-s>` typed twice in a box saves once and then opens the submit menu: it sends nothing. A `<C-s>` that another `<C-s>` follows is dropped with the keys after it. `<CR>` and the focus keys (`<Left>`, `<Right>`, `<S-Tab>`, `h`, `l`) never replay into a confirmation. While the login check runs, `g9t` keeps only text and editing keys for the main text box. `<Esc>` or `<C-c>` in the login check drops them.
 
 ## Views table
 

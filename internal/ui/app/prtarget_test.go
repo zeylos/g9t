@@ -144,7 +144,7 @@ func TestPRTargetAgentPrompt(t *testing.T) {
 	h := e.harness(140, 34)
 	openedPR(t, e, h)
 	h.comment(diff.Added, "TWO", "Say why.")
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	got := h.copied()
 	if len(got) != 1 || !strings.HasPrefix(got[0], "Review of pull request #7 (`feat/login` into `main`). 1 comment.\n") ||
 		!strings.Contains(got[0], "a.txt:2 (at "+e.head[:7]+")\nSay why.") {

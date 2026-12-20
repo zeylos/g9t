@@ -254,7 +254,7 @@ func TestDigitsInInputStatesDoNotSwitch(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t, changesRepo(t), 140, 36)
 		h.openBody("f.txt")
-		h.keys("S")
+		h.keys("<C-s>")
 		if _, ok := h.a.input.(*menuState); !ok {
 			t.Fatalf("input %T", h.a.input)
 		}

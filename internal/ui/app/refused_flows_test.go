@@ -133,17 +133,17 @@ func TestKeptSubmitNeedsAVerdictKeyOrTheEnd(t *testing.T) {
 		wantMenu bool
 		wantDrop bool
 	}{
-		{"S a", []string{"S", "a"}, false, true},
-		{"S esc", []string{"S", "<Esc>"}, false, true},
-		{"S alone", []string{"S"}, true, false},
-		{"S c text", []string{"S", "c", "t", "x"}, false, false},
+		{"C-s a", []string{"<C-s>", "a"}, false, true},
+		{"C-s esc", []string{"<C-s>", "<Esc>"}, false, true},
+		{"C-s alone", []string{"<C-s>"}, true, false},
+		{"C-s c text", []string{"<C-s>", "c", "t", "x"}, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h, e := keptAfterSave(t, c.kept...)
 			_, menu := h.a.input.(*menuState)
-			if c.name == "S c text" {
+			if c.name == "C-s c text" {
 				if h.a.textBox() == nil {
-					t.Errorf("no box after S c:\n%s", h.screen())
+					t.Errorf("no box after <C-s> c:\n%s", h.screen())
 				}
 			} else if menu != c.wantMenu {
 				t.Errorf("menu open = %v, want %v (input %T)", menu, c.wantMenu, h.a.input)

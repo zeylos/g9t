@@ -89,7 +89,7 @@ func (e *prEnv) outside() review.Comment {
 
 func (h *harness) submitKeys(verb, body string) {
 	h.t.Helper()
-	h.keys("S", verb)
+	h.keys("<C-s>", verb)
 	if h.a.textBox() == nil {
 		return
 	}
@@ -109,7 +109,7 @@ func TestSubmitMenuItems(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t)
-	h.keys("S")
+	h.keys("<C-s>")
 	s := h.legend()
 	for _, want := range []string{"<a>", "<c>", "<p>", "<x>"} {
 		if !strings.Contains(s, want) {
@@ -118,7 +118,7 @@ func TestSubmitMenuItems(t *testing.T) {
 	}
 	h.keys("<Esc>")
 	h.keys("?")
-	if body := keysText(h); !strings.Contains(body, "Sp  submit menu") || !strings.Contains(body, "Sx  submit menu") || !strings.Contains(body, "Sc  submit menu") {
+	if body := keysText(h); !strings.Contains(body, "<C-s>p  submit menu") || !strings.Contains(body, "<C-s>x  submit menu") || !strings.Contains(body, "<C-s>c  submit menu") {
 		t.Errorf("the keys view lacks the keys:\n%s", body)
 	}
 
@@ -247,20 +247,20 @@ func TestSubmitRefusals(t *testing.T) {
 	e.answerViewer("alice")
 	h := e.openSubmit(t, e.added())
 	before := readFile(t, e.prDraftPath())
-	h.keys("S", "p")
+	h.keys("<C-s>", "p")
 	if got := h.message(); got != "You cannot approve your own pull request" || h.a.input != nil {
 		t.Errorf("approve: message %q, input %v", got, h.a.input)
 	}
-	h.keys("S", "x")
+	h.keys("<C-s>", "x")
 	if got := h.message(); got != "You cannot request changes on your own pull request" || h.a.input != nil {
 		t.Errorf("request changes: message %q", got)
 	}
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	if h.a.textBox() == nil {
 		t.Errorf("a comment on an own pull request must open the text box:\n%s", h.screen())
 	}
 	if n := e.count(forgetest.Contains("gh", "api", "user")); n != 2 {
-		t.Errorf("viewer reads = %d, want 2 (one for each of Sp and Sx, none for Sc, no cache)", n)
+		t.Errorf("viewer reads = %d, want 2 (one for each of <C-s>p and <C-s>x, none for <C-s>c, no cache)", n)
 	}
 	if len(e.writes()) != 0 || readFile(t, e.prDraftPath()) != before {
 		t.Error("a refusal changed something")
@@ -271,7 +271,7 @@ func TestSubmitEmptyReview(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t)
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	h.keys("<C-s>")
 	if got := h.message(); got != "The review has no comment and no text" || h.a.textBox() == nil {
 		t.Errorf("message %q, box open %v", got, h.a.textBox() != nil)
@@ -292,7 +292,7 @@ func TestSubmitRefusesBeforeTheBox(t *testing.T) {
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t, e.added())
 	h.run(h.a.startOp(okOp("Busy")))
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	if h.a.input != nil || h.message() != opBusyText {
 		t.Errorf("busy: message %q", h.message())
 	}
@@ -308,7 +308,7 @@ func TestSubmitRefusesBeforeTheBox(t *testing.T) {
 	}
 	h2 := e2.harness(150, 40)
 	openedPR(t, e2, h2)
-	h2.keys("S", "c")
+	h2.keys("<C-s>", "c")
 	if h2.a.textBox() != nil || !strings.Contains(h2.message(), "Review:") {
 		t.Errorf("load error: message %q", h2.message())
 	}
@@ -325,7 +325,7 @@ func TestSubmitNoAndEscSendNothing(t *testing.T) {
 	before := readFile(t, e.prDraftPath())
 	h.submitKeys("c", "Kept text")
 	h.keys("n")
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	if got := h.a.textBox().box.Value(); got != "Kept text" {
 		t.Errorf("draft text after n = %q", got)
 	}
@@ -334,10 +334,10 @@ func TestSubmitNoAndEscSendNothing(t *testing.T) {
 	if h.a.input != nil || len(e.writes()) != 0 {
 		t.Error("Esc at the confirmation must send nothing")
 	}
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	h.typeText(" more")
 	h.keys("<Esc>", "y")
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	if got := h.a.textBox().box.Value(); got != "Kept text more" {
 		t.Errorf("draft text after Esc = %q", got)
 	}
@@ -354,7 +354,7 @@ func TestSubmitSendsOnce(t *testing.T) {
 	h.submitKeys("c", "Text")
 	h.keys("y")
 	h.keys("y", "<Esc>")
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	if got := h.message(); got != opBusyText && !strings.Contains(got, "Submit review") {
 		t.Errorf("message while the submit runs = %q", got)
 	}
@@ -378,7 +378,7 @@ func TestSubmitSuccessMarksSent(t *testing.T) {
 	h := e.openSubmit(t, e.added(), e.removed(), e.outside())
 	h.submitKeys("c", "Draft")
 	h.keys("<Esc>")
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	if got := h.a.textBox(); got != nil {
 		got.box.SetValue("Draft")
 	}
@@ -394,7 +394,7 @@ func TestSubmitSuccessMarksSent(t *testing.T) {
 	if got := h.message(); got != "Review sent: #7 comment, 2 inline comments "+ghReviewURL {
 		t.Errorf("message = %q", got)
 	}
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	if got := h.a.textBox().box.Value(); got != "" {
 		t.Errorf("the main text draft stays: %q", got)
 	}
@@ -447,7 +447,7 @@ func TestSubmitGitHubFailures(t *testing.T) {
 			if len(h.ops) != 0 || h.opBusy() {
 				t.Error("a second action started")
 			}
-			h.keys("S", "c")
+			h.keys("<C-s>", "c")
 			if got := h.a.textBox(); got != nil && got.box.Value() != "Text" {
 				t.Errorf("the text draft = %q", got.box.Value())
 			}
@@ -660,7 +660,7 @@ func TestSubmitGitLabFailures(t *testing.T) {
 		h.confirmed("p", "")
 		h.finishOps()
 		if len(s.posts) != 1 || s.posts[0] != `{"sha":"`+e.head+`"}` {
-			t.Errorf("second Sp sent %q", s.posts)
+			t.Errorf("second <C-s>p sent %q", s.posts)
 		}
 		if !strings.Contains(h.message(), "Review sent: !7 approve") {
 			t.Errorf("message = %q", h.message())
@@ -682,7 +682,7 @@ func TestSubmitGitLabFailures(t *testing.T) {
 			t.Error("the draft file changed")
 		}
 		h.keys("<Esc>")
-		h.keys("S", "p")
+		h.keys("<C-s>", "p")
 		if got := h.a.textBox().box.Value(); got != "Great" {
 			t.Errorf("the text draft = %q", got)
 		}
@@ -969,7 +969,7 @@ func TestSubmitBoxStaysOpenWhilePlanLoads(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t, e.added())
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	h.typeText("Main text")
 	cmd := h.holdPlan()
 	tb := h.a.textBox()
@@ -994,7 +994,7 @@ func TestSubmitBoxStaysOpenWhilePlanLoads(t *testing.T) {
 	if len(e.writes()) != 0 || h.a.input != nil {
 		t.Error("n must send nothing")
 	}
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	if got := h.a.textBox().box.Value(); got != "Main text" {
 		t.Errorf("the main text after n = %q", got)
 	}
@@ -1005,7 +1005,7 @@ func TestSubmitCtrlCCancelsThePlan(t *testing.T) {
 	e.answerGitHub(e.head)
 	e.answerReviewOK()
 	h := e.openSubmit(t, e.added())
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	h.typeText("Main text")
 	cmd := h.holdPlan()
 	h.keys("<C-c>")
@@ -1037,7 +1037,7 @@ func TestSubmitPlanFailureKeepsTheBox(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t, e.added())
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	h.typeText("Main text")
 	cmd := h.holdPlan()
 	if err := os.WriteFile(e.prDraftPath(), []byte("{broken"), 0o644); err != nil {
@@ -1091,7 +1091,7 @@ func TestSubmitViewerKeepsTheTypedKeys(t *testing.T) {
 	e.answerGitHub(e.head)
 	e.answerViewer("carol")
 	h := e.openSubmit(t, e.added())
-	h.keys("S")
+	h.keys("<C-s>")
 	_, cmd := h.a.Update(keyMsg("p"))
 	if got := h.message(); got != textChecking {
 		t.Errorf("message = %q", got)
@@ -1116,7 +1116,7 @@ func TestSubmitViewerIsReadEachTime(t *testing.T) {
 	e.answerViewer("carol")
 	h := e.openSubmit(t, e.added())
 	for i := 0; i < 2; i++ {
-		h.keys("S", "p")
+		h.keys("<C-s>", "p")
 		if h.a.textBox() == nil {
 			t.Fatalf("round %d: no box:\n%s", i, h.screen())
 		}
@@ -1131,7 +1131,7 @@ func TestInputGuardNeverReplacesAnInput(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t, e.added())
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	box := h.a.textBox()
 	if box == nil {
 		t.Fatal("no box")
@@ -1307,7 +1307,7 @@ func TestGitLabUnsureNoteAfterApprovalKeepsTheText(t *testing.T) {
 	}
 	h.keys("<Esc>")
 	failNotes = false
-	h.keys("S", "p")
+	h.keys("<C-s>", "p")
 	h.keys("<C-s>")
 	if s := h.confirmText(); !strings.Contains(s, textAlreadyApprovedOnlyText) {
 		t.Errorf("the approval memory is lost:\n%s", h.screen())

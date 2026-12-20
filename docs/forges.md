@@ -39,13 +39,13 @@ The diff view loads the threads of the forge when it opens and on `<C-l>`.
 
 ## Submit a review
 
-In a pull request view, the submit menu `S` sends the draft comments to the forge with your login. This action is public.
+In a pull request view, the submit menu `<C-s>` sends the draft comments to the forge with your login. This action is public.
 
 | Key | Verdict | GitHub | GitLab |
 |---|---|---|---|
-| `Sc` | Comment | `COMMENT` | `reviewed` |
-| `Sp` | Approve | `APPROVE` | approval after the publish |
-| `Sx` | Request changes | `REQUEST_CHANGES` | `requested_changes` |
+| `<C-s>c` | Comment | `COMMENT` | `reviewed` |
+| `<C-s>p` | Approve | `APPROVE` | approval after the publish |
+| `<C-s>x` | Request changes | `REQUEST_CHANGES` | `requested_changes` |
 
 1. Press the key. A text box opens for the main text of the review.
 2. Press `<C-s>`. A confirmation shows the forge, the request, the verdict and the comment counts.
@@ -55,7 +55,7 @@ In a pull request view, the submit menu `S` sends the draft comments to the forg
 - After a success, the sent inline comments show as threads.
 - After a failure, the draft file does not change.
 - A stop, a time limit, a lost connection or a 5xx answer gives `The result is not known`. Look at the forge before you submit again.
-- `Sa` copies the draft comments as an agent prompt and marks them as `sent`.
+- `<C-s>a` copies the draft comments as an agent prompt and marks them as `sent`.
 
 GitLab rules:
 

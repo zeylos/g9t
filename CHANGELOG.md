@@ -16,6 +16,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The submit menu opens with `<C-s>` in place of `S`. The keys of the menu are now `<C-s>a`, `<C-s>c`, `<C-s>p` and `<C-s>x`. `S` has no action now. A second `<C-s>` typed while a text box saves opens the submit menu after the save.
 - With more than one remote, `<C-p>` can force push a branch with no upstream to a remote that has a remote-tracking branch for it. Before, `g9t` refused.
 - With more than one remote, `P` pushes by name to the chosen remote when git has no single destination. Before, `g9t` showed a warning and pushed nothing.
 - With more than one remote, `P` no longer pushes at once and has no confirmation after the picker. `<C-p>` asks for the remote first, then for the confirmation `Force push?`.

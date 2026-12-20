@@ -185,7 +185,7 @@ func submitTwo(t *testing.T, h *harness) {
 	h.comment(diff.Added, `"new", 0`, "This is wrong.")
 	h.openFile("a.go")
 	h.comment(diff.Added, `"new", 1`, "Return the error.")
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 }
 
 func TestSubmitMarksNothingWhenTheNativeCopyFails(t *testing.T) {
@@ -242,7 +242,7 @@ func TestSubmitMarksOnlyTheCommentsOfThePrompt(t *testing.T) {
 	fakeNative{}.install(h)
 	h.openFile("a.go")
 	h.comment(diff.Added, `"new", 1`, "first")
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	if len(h.copied()) != 1 {
 		t.Fatalf("copied %q", h.copied())
 	}
@@ -276,7 +276,7 @@ func TestSubmitPromptFlagsStaleDrafts(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.Write("a.go", strings.Replace(string(orig), `"new", 1`, `"agent", 1`, 1))
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	got := h.copied()
 	if len(got) != 1 || !strings.Contains(got[0], "the lines changed after this comment") {
 		t.Errorf("copied %q", got)

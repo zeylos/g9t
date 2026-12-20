@@ -14,7 +14,7 @@ func TestEscNeverChangesThePane(t *testing.T) {
 	if h.a.bodyFocus() {
 		t.Fatal("<Tab> must focus the tree")
 	}
-	for _, open := range [][]string{{"?"}, {"S"}, {"y"}, {":"}, {"/"}} {
+	for _, open := range [][]string{{"?"}, {"<C-s>"}, {"y"}, {":"}, {"/"}} {
 		h.keys(open...)
 		h.keys("<Esc>")
 		if open[0] == "?" {

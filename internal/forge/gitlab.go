@@ -34,9 +34,9 @@ func (e *PartialError) Error() string {
 	cause := strings.TrimSuffix(line, ".")
 	switch {
 	case e.Published && e.Unsure:
-		return "The comments are published. The result of the approval is not known: " + cause + ". Check the merge request on GitLab. Then approve on the web page or press Sp again."
+		return "The comments are published. The result of the approval is not known: " + cause + ". Check the merge request on GitLab. Then approve on the web page or press <C-s>p again."
 	case e.Published:
-		return "The comments are published. The approval failed: " + cause + ". Approve on the web page or press Sp again."
+		return "The comments are published. The approval failed: " + cause + ". Approve on the web page or press <C-s>p again."
 	case e.Approved && e.Unsure:
 		return "The merge request is approved. The result of the text is not known: " + cause + ". Check the merge request on GitLab before you post the text again."
 	case e.Approved:

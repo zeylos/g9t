@@ -14,7 +14,7 @@ func TestCtrlCWhileActionRuns(t *testing.T) {
 		"prompt":      {":"},
 		"git prompt":  {"!"},
 		"search":      {"/"},
-		"menu":        {"S"},
+		"menu":        {"<C-s>"},
 	}
 	for name, open := range states {
 		t.Run(name, func(t *testing.T) {

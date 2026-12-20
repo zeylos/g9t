@@ -11,8 +11,8 @@ import (
 	"github.com/zeylos/g9t/internal/forge"
 )
 
-func TestKeptSAfterMotionOrSIsDropped(t *testing.T) {
-	for _, kept := range [][]string{{"g", "g", "S", "a"}, {"S", "S"}, {"G", "S", "<C-x>", "y"}, {"S", "<Tab>", "c"}} {
+func TestKeptSubmitAfterMotionOrSubmitIsDropped(t *testing.T) {
+	for _, kept := range [][]string{{"g", "g", "<C-s>", "a"}, {"<C-s>", "<C-s>"}, {"G", "<C-s>", "<C-x>", "y"}, {"<C-s>", "<Tab>", "c"}} {
 		t.Run(strings.Join(kept, " "), func(t *testing.T) {
 			h, e := keptAfterSave(t, kept...)
 			if h.a.input != nil {
@@ -24,15 +24,15 @@ func TestKeptSAfterMotionOrSIsDropped(t *testing.T) {
 			}
 			h.keys("c")
 			if _, menu := h.a.input.(*menuState); menu {
-				t.Error("a real key after the dropped S landed in a menu")
+				t.Error("a real key after the dropped <C-s> landed in a menu")
 			}
 		})
 	}
 }
 
-// Kept S c and text: the text goes into the main text box, and a real key after the replay goes there too.
-func TestKeptSCTextThenRealKeyGoesToTheBox(t *testing.T) {
-	h, e := keptAfterSave(t, "S", "c", "S", "a", "p")
+// Kept <C-s> c and text: the text goes into the main text box, and a real key after the replay goes there too.
+func TestKeptCtrlSCTextThenRealKeyGoesToTheBox(t *testing.T) {
+	h, e := keptAfterSave(t, "<C-s>", "c", "S", "a", "p")
 	tb := h.a.textBox()
 	if tb == nil {
 		t.Fatalf("no box:\n%s", h.screen())

@@ -6,7 +6,7 @@ import (
 )
 
 func TestKeptPrefixThenWriteKeyIsDropped(t *testing.T) {
-	for _, kept := range [][]string{{"g", "P"}, {"g", "<C-p>"}, {"g", "S", "c"}, {"z", "S"}, {"g", "y", "y"}} {
+	for _, kept := range [][]string{{"g", "P"}, {"g", "<C-p>"}, {"g", "<C-s>", "c"}, {"z", "<C-s>"}, {"g", "y", "y"}} {
 		t.Run(strings.Join(kept, " "), func(t *testing.T) {
 			h, e := keptAfterSave(t, kept...)
 			h.finishAllOps()
@@ -138,9 +138,9 @@ func TestStopQuestionOverSavingBoxIgnoresEsc(t *testing.T) {
 	}
 }
 
-// S then a: a is not a verdict key, so the replay ends in the submit menu and nothing is sent.
+// <C-s> then a: a is not a verdict key, so the replay drops both keys and nothing is sent.
 func TestKeptKeysOverCommentDoNotTouchSubmitMenuWrite(t *testing.T) {
-	e, h, pending := savingPRComment(t, "S", "a")
+	e, h, pending := savingPRComment(t, "<C-s>", "a")
 	h.run(pending)
 	h.finishAllOps()
 	if n := len(e.writes()); n != 0 {

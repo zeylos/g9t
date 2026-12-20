@@ -75,7 +75,7 @@ func TestReviewTableEmpty(t *testing.T) {
 		t.Errorf("table:\n%s", h.screen())
 	}
 	h.keys("e", "r", "<C-x>", "<CR>")
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	if h.message() != "No draft comment" {
 		t.Errorf("message %q", h.message())
 	}
@@ -310,7 +310,7 @@ func TestBrokenDraftFile(t *testing.T) {
 			if h.a.input != nil || !strings.HasPrefix(h.message(), "Review: ") {
 				t.Errorf("c opened %T, message %q", h.a.input, h.message())
 			}
-			h.keys("S", "a")
+			h.keys("<C-s>", "a")
 			h.command("review clear all")
 			h.command("review")
 			if got, _ := os.ReadFile(draftPath(r)); string(got) != content {
@@ -346,7 +346,7 @@ func TestControlBytes(t *testing.T) {
 	h.keys("<Esc>")
 	h.keys("<C-x>")
 	check("confirmation")
-	h.keys("n", "S")
+	h.keys("n", "<C-s>")
 	check("menu")
 	h.keys("a")
 	if got := h.copied(); len(got) != 1 || !strings.Contains(got[0], body) || !strings.Contains(got[0], evil+":1") {

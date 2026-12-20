@@ -224,7 +224,7 @@ func TestSubmitMainTextSurvivesTableRefresh(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t, e.added())
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	h.typeText("Long main text")
 	h.keys("<Esc>")
 	if h.a.input != nil {
@@ -237,7 +237,7 @@ func TestSubmitMainTextSurvivesTableRefresh(t *testing.T) {
 	h.keys("<C-l>")
 	h.keys("<CR>")
 	h.finishOps()
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	tb := h.a.textBox()
 	if tb == nil || tb.box.Value() != "Long main text" {
 		t.Fatalf("the main text is lost after the refresh of the table:\n%s", h.screen())

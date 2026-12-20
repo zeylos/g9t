@@ -193,7 +193,7 @@ func TestKeysViewsOwnTheirContexts(t *testing.T) {
 	for _, want := range []struct{ key, action, where string }{
 		{"J", "next hunk", ":diff"}, {"J", "next file", ":diff"}, {"/", "search in the diff", ":diff"}, {"/", "filter the file tree", ":diff"},
 		{"/", "filter", ":branches"}, {"p", "pull", ":branches"}, {"s", "switch", ":branches"}, {"s", "message", ":tags"}, {"R", "reset authors", ":commits"},
-		{"<C-x>", "drop", ":stash"}, {"c", "commits", ":pr"}, {"c", "commits", ":mr"}, {"S", "submit", ":review"}, {"f", "fetch", ":remotes"},
+		{"<C-x>", "drop", ":stash"}, {"c", "commits", ":pr"}, {"c", "commits", ":mr"}, {"<C-s>", "submit", ":review"}, {"f", "fetch", ":remotes"},
 		{"<C-a>", "views", "global"}, {"?", "keys", "global"}, {"j, <Down>", "down", "motion"}, {"/", "filter", ":views"}, {"/", "filter", ":keys"},
 		{"n", "next match", "text-view"}, {"w", "wrap or cut long lines", ":diff"},
 	} {
@@ -270,8 +270,8 @@ func TestKeysYankAndSubmitRowsOfEachView(t *testing.T) {
 		{"yy", "yank menu: path (file tree)", ":diff"}, {"yy", "yank menu: branch name", ":branches"}, {"yy", "yank menu: tag name", ":tags"},
 		{"ys", "yank menu: subject", ":commits"}, {"yy", "yank menu: stash name", ":stash"}, {"yu", "yank menu: URL", ":pr"}, {"yb", "yank menu: head branch", ":mr"},
 		{"yt", "yank menu: agent prompt", ":review"}, {"yu", "yank menu: URL", ":remotes"}, {"yy", "yank menu: all text", "text-view"},
-		{"Sa", "submit menu: Copy the draft comments for an agent", ":diff"}, {"Sa", "submit menu: Copy the draft comments for an agent", ":review"},
-		{"Sp", "submit menu: Send the draft comments to the forge and approve", ":diff"}, {"Sx", "submit menu", ":review"}, {"Sc", "submit menu", ":review"},
+		{"<C-s>a", "submit menu: Copy the draft comments for an agent", ":diff"}, {"<C-s>a", "submit menu: Copy the draft comments for an agent", ":review"},
+		{"<C-s>p", "submit menu: Send the draft comments to the forge and approve", ":diff"}, {"<C-s>x", "submit menu", ":review"}, {"<C-s>c", "submit menu", ":review"},
 	} {
 		if !hasRow(rows, want.key, want.action, want.where) {
 			t.Errorf("no row %v", want)
@@ -422,7 +422,7 @@ func TestKeysSubmitMenuRowsOfReviewAndTables(t *testing.T) {
 	h.keys("<Esc>", "<Esc>")
 	h.command("review")
 	h.keys("?")
-	if rows := visibleKeys(keysView(t, h)); !hasRow(rows, "Sa", "submit menu: Copy the draft comments for an agent", ":review") {
+	if rows := visibleKeys(keysView(t, h)); !hasRow(rows, "<C-s>a", "submit menu: Copy the draft comments for an agent", ":review") {
 		t.Errorf("no submit menu row:\n%s", linesOf(rows))
 	}
 }

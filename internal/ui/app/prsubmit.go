@@ -609,16 +609,16 @@ func (a *Model) submitOutcomeOf(p submitPlanned, d submitDone) submitOutcome {
 		switch {
 		case partial.Published && partial.Unsure:
 			more = []string{"Sent: the inline comments and the main text.", "The comments are marked as sent.", "Not known: the result of the approval.", "Reason: " + why,
-				"What to do:", "- Check the " + noun + " on the forge.", "- If it is not approved, approve on the web page.", "- Or press Sp again. g9t then sends only the approval."}
+				"What to do:", "- Check the " + noun + " on the forge.", "- If it is not approved, approve on the web page.", "- Or press <C-s>p again. g9t then sends only the approval."}
 		case partial.Published:
 			more = []string{"Sent: the inline comments and the main text.", "The comments are marked as sent.", "Failed: the approval.", "Reason: " + why,
-				"What to do:", "- Approve on the web page.", "- Or press Sp again. g9t then sends only the approval."}
+				"What to do:", "- Approve on the web page.", "- Or press <C-s>p again. g9t then sends only the approval."}
 		case partial.Unsure:
 			more = []string{"Sent: the approval.", "Not known: the result of the text.", "Reason: " + why,
-				"What to do:", "- Check the " + noun + " on the forge.", "- Do not post the text again before you check.", "- If the text is not there, post it on the web page.", "- Or press Sp again with the text. g9t keeps the text.", "g9t does not send the approval again."}
+				"What to do:", "- Check the " + noun + " on the forge.", "- Do not post the text again before you check.", "- If the text is not there, post it on the web page.", "- Or press <C-s>p again with the text. g9t keeps the text.", "g9t does not send the approval again."}
 		default:
 			more = []string{"Sent: the approval.", "Failed: the text.", "Reason: " + why,
-				"What to do:", "- Post the text on the web page.", "- Or press Sp again with the text.", "g9t does not send the approval again."}
+				"What to do:", "- Post the text on the web page.", "- Or press <C-s>p again with the text.", "g9t does not send the approval again."}
 		}
 		if d.markErr != nil {
 			more = append(more, "The draft file did not change: "+firstLine(d.markErr))

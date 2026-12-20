@@ -277,12 +277,12 @@ func TestPreviewTreeGivesAWarningForSubmit(t *testing.T) {
 	if h.message() != "" {
 		t.Errorf("J or K gave the message %q", h.message())
 	}
-	h.keys("S")
+	h.keys("<C-s>")
 	if got := h.message(); got != "Not available in the preview" {
 		t.Errorf("message %q", got)
 	}
 	if h.a.input != nil {
-		t.Error("S opened a menu")
+		t.Error("<C-s> opened a menu")
 	}
 }
 

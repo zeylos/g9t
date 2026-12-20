@@ -51,7 +51,7 @@ func TestSavingBoxKeepsTheNextKeys(t *testing.T) {
 	if tb := h.a.savingBox(); tb == nil {
 		t.Fatal("the box must be saving")
 	}
-	pending = tea.Batch(pending, h.heldKeys("S", "c", "Please check."))
+	pending = tea.Batch(pending, h.heldKeys("<C-s>", "c", "Please check."))
 	if h.a.savingBox() == nil {
 		t.Fatal("the keys must not end the saving state")
 	}
@@ -90,7 +90,7 @@ func TestLoginCheckKeepsTheTypedKeys(t *testing.T) {
 	e.answerGitHub(e.head)
 	e.answerViewer("carol")
 	h := e.openSubmit(t, e.added())
-	h.keys("S")
+	h.keys("<C-s>")
 	cmd := h.heldKeys("p", "Please check.")
 	if h.a.checkWait() == nil {
 		t.Fatalf("no waiting state: %T", h.a.input)
@@ -114,7 +114,7 @@ func TestLoginCheckEscDropsTheKeys(t *testing.T) {
 	e.answerGitHub(e.head)
 	e.answerViewer("carol")
 	h := e.openSubmit(t, e.added())
-	h.keys("S")
+	h.keys("<C-s>")
 	cmd := h.heldKeys("p", "abc", "<Esc>")
 	if h.a.input != nil || len(h.a.typed.msgs) != 0 {
 		t.Fatalf("the check must end: %T, %d keys", h.a.input, len(h.a.typed.msgs))
@@ -126,7 +126,7 @@ func TestLoginCheckEscDropsTheKeys(t *testing.T) {
 	if h.a.input != nil || h.a.textBox() != nil {
 		t.Errorf("the late login result opened an input: %T", h.a.input)
 	}
-	h.keys("S")
+	h.keys("<C-s>")
 	h.heldKeys("p")
 	if h.a.checkWait() == nil {
 		t.Error("a new check must start")
@@ -142,7 +142,7 @@ func TestLoginCheckRefusalDropsTheKeys(t *testing.T) {
 	e.answerGitHub(e.head)
 	e.answerViewer("alice")
 	h := e.openSubmit(t, e.added())
-	h.keys("S")
+	h.keys("<C-s>")
 	cmd := h.heldKeys("p", "abc")
 	h.run(cmd)
 	if got := h.message(); got != "You cannot approve your own pull request. The typed keys were dropped." {
@@ -158,7 +158,7 @@ func TestLoginCheckFailureDropsTheKeys(t *testing.T) {
 	e.answerGitHub(e.head)
 	e.fr.On(forgetest.Contains("gh", "api", "user", "--jq"), forgetest.Fail(1, "gh: boom"))
 	h := e.openSubmit(t, e.added())
-	h.keys("S")
+	h.keys("<C-s>")
 	cmd := h.heldKeys("p", "abc")
 	h.run(cmd)
 	if got := h.message(); !strings.HasSuffix(got, "The typed keys were dropped.") {
@@ -174,7 +174,7 @@ func TestLoginCheckLimitsTheBytes(t *testing.T) {
 	e.answerGitHub(e.head)
 	e.answerViewer("carol")
 	h := e.openSubmit(t, e.added())
-	h.keys("S")
+	h.keys("<C-s>")
 	cmd := h.heldKeys("p")
 	h.heldKeys(strings.Repeat("a", typedByteLimit+20))
 	if h.a.typed.size != typedByteLimit || !h.a.typed.over {
@@ -193,7 +193,7 @@ func TestSubmitCommentOpensTheBoxInTheSameUpdate(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t, e.added())
-	h.heldKeys("S", "c")
+	h.heldKeys("<C-s>", "c")
 	h.mainBox()
 	h.heldKeys("x")
 	if got := h.a.textBox().box.Value(); got != "x" {
@@ -253,7 +253,7 @@ func TestReviewKeysWaitForTheOpenedView(t *testing.T) {
 	if !strings.Contains(h.legend(), "#7") {
 		t.Fatalf("the legend must already show the pull request:\n%s", h.legend())
 	}
-	h.heldKeys("S", "c", "Please check.")
+	h.heldKeys("<C-s>", "c", "Please check.")
 	if h.a.textBox() != nil || len(h.a.typed.msgs) == 0 {
 		t.Fatalf("the keys must wait: box %v, kept %d", h.a.textBox(), len(h.a.typed.msgs))
 	}
@@ -267,7 +267,7 @@ func TestMotionKeyBeforeTheBoxIsNotDeliveredIntoIt(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h, rest := e.openPRPartway(t)
-	h.heldKeys("j", "S", "c", "Please check.")
+	h.heldKeys("j", "<C-s>", "c", "Please check.")
 	h.run(rest)
 	if got := h.mainBox().box.Value(); got != "Please check." {
 		t.Errorf("main text = %q", got)
@@ -300,7 +300,7 @@ func TestRefusedOpenerDropsTheRest(t *testing.T) {
 	h.keys("c")
 	h.typeText("Look")
 	pending := h.heldKeys("<C-s>")
-	pending = tea.Batch(pending, h.heldKeys("S", "c", "e", "r", "x"))
+	pending = tea.Batch(pending, h.heldKeys("<C-s>", "c", "e", "r", "x"))
 	h.a.op = &opRun{seq: 99, cancel: func() {}, done: make(chan struct{})}
 	h.run(pending)
 	h.a.op = nil
@@ -387,7 +387,7 @@ func TestGitLabApprovedTextFailedThenOnlyTheText(t *testing.T) {
 	}
 	h.keys("<Esc>")
 	failNotes = false
-	h.keys("S", "p")
+	h.keys("<C-s>", "p")
 	h.keys("<C-s>")
 	s := h.confirmText()
 	for _, want := range []string{"Verdict: comment", textAlreadyApprovedOnlyText} {
@@ -406,7 +406,7 @@ func TestGitLabApprovedTextFailedThenOnlyTheText(t *testing.T) {
 	if !strings.HasPrefix(h.message(), "Review sent: !7 comment") {
 		t.Errorf("message = %q", h.message())
 	}
-	h.keys("S", "p")
+	h.keys("<C-s>", "p")
 	h.keys("<C-s>")
 	if got := h.message(); got != "The merge request is already approved." {
 		t.Errorf("message = %q", got)
@@ -600,7 +600,7 @@ func TestEscQuestionOfTheMainTextBox(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t, e.added())
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	h.typeText("abc")
 	h.keys("<Esc>")
 	s := h.confirmText()
@@ -608,7 +608,7 @@ func TestEscQuestionOfTheMainTextBox(t *testing.T) {
 		t.Errorf("question:\n%s", h.screen())
 	}
 	h.keys("y")
-	h.keys("S", "c")
+	h.keys("<C-s>", "c")
 	if got := h.a.textBox().box.Value(); got != "abc" {
 		t.Errorf("text = %q", got)
 	}
@@ -767,7 +767,7 @@ func TestSentInlineCommentsStayWhenTheReloadFails(t *testing.T) {
 		t.Errorf("the sent inline comment must go after a good reload: %v", states)
 	}
 	if states["agent"] != review.Sent {
-		t.Errorf("a comment that Sa marked is not touched: %v", states)
+		t.Errorf("a comment that <C-s>a marked is not touched: %v", states)
 	}
 }
 
@@ -790,7 +790,7 @@ func TestScenarioBurstAfterTheSave(t *testing.T) {
 	s.keys("gg", "c")
 	s.typeText("Looks fine")
 	// One burst: the save, the submit menu, the verdict, the text. The user looks at the box before the second save.
-	s.keys("<C-s>", "S", "c")
+	s.keys("<C-s>", "<C-s>", "c")
 	s.typeText("Please check.")
 	s.see("Please check.")
 	s.keys("<C-s>")
@@ -798,7 +798,7 @@ func TestScenarioBurstAfterTheSave(t *testing.T) {
 	s.keys("y")
 	s.see("Review sent: #7 comment, 1 inline comment")
 	// Second burst: the verdict key and the text at once, while the login is read. A kept <C-s> is dropped.
-	s.keys("S", "p")
+	s.keys("<C-s>", "p")
 	s.typeText("Second text.")
 	s.see("Second text.")
 	s.keys("<C-s>")
@@ -830,11 +830,11 @@ func TestGitLabTextsSayMergeRequest(t *testing.T) {
 		forgetest.Out(`{"username":"alice"}`))
 	e.answerGitLab(&glServer{})
 	h := e.openSubmit(t, e.added())
-	h.keys("S", "p")
+	h.keys("<C-s>", "p")
 	if got := h.message(); got != "You cannot approve your own merge request" {
 		t.Errorf("message = %q", got)
 	}
-	h.keys("S", "x")
+	h.keys("<C-s>", "x")
 	if got := h.message(); got != "You cannot request changes on your own merge request" {
 		t.Errorf("message = %q", got)
 	}

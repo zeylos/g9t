@@ -311,7 +311,7 @@ func TestEditComment(t *testing.T) {
 	if id, ok := h.diff().dv.CursorCard(); !ok || id != c.ID {
 		t.Error("the cursor left the card")
 	}
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	if draftOf(t, r).Comments[0].State != review.Sent {
 		t.Fatal("not sent")
 	}
@@ -353,7 +353,7 @@ func TestDeleteAndResolveComment(t *testing.T) {
 		t.Errorf("y did not delete:\n%s", h.screen())
 	}
 	h.comment(diff.Added, `"new", 1`, "Resolve me")
-	h.keys("S", "a", "r")
+	h.keys("<C-s>", "a", "r")
 	if len(draftOf(t, r).Comments) != 0 || strings.Contains(h.screen(), "Resolve me") {
 		t.Errorf("r did not resolve:\n%s", h.screen())
 	}
@@ -379,7 +379,7 @@ func TestSubmitCopiesPrompt(t *testing.T) {
 	h.comment(diff.Added, `"new", 0`, "This is wrong.")
 	h.openFile("a.go")
 	h.comment(diff.Added, `"new", 1`, "Return the error.")
-	h.keys("S")
+	h.keys("<C-s>")
 	if !strings.Contains(h.legend(), "Copy the draft comments for an agent") {
 		t.Errorf("menu legend:\n%s", h.legend())
 	}
@@ -395,12 +395,12 @@ func TestSubmitCopiesPrompt(t *testing.T) {
 	if !strings.Contains(h.screen(), "sent · L10") || !strings.Contains(h.legend(), "2 sent") {
 		t.Errorf("no sent card:\n%s", h.screen())
 	}
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	if h.message() != "No draft comment" || len(h.copied()) != 1 {
 		t.Errorf("second submit: %q %q", h.message(), h.copied())
 	}
 	h.comment(diff.Added, `"new", 6`, "A new one.")
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	want := "Review of the working tree on branch `main`. 1 comment.\n" +
 		"Verify each comment against the current code before you change the code.\n\na.go:30\nA new one.\n"
 	if got := h.copied(); len(got) != 2 || got[1] != want {
@@ -413,7 +413,7 @@ func TestSubmitInTree(t *testing.T) {
 	r := dirtyRepo(t)
 	h := newHarness(t, r, 100, 30)
 	h.comment(diff.Added, `"new", 1`, "x")
-	h.keys("<Tab>", "S", "a")
+	h.keys("<Tab>", "<C-s>", "a")
 	if len(h.copied()) != 1 {
 		t.Errorf("copied %q", h.copied())
 	}
@@ -426,7 +426,7 @@ func TestSubmitDetachedHead(t *testing.T) {
 	short := r.Git("rev-parse", "--short", "HEAD")
 	h := newHarness(t, r, 100, 30)
 	h.comment(diff.Added, `"new", 1`, "x")
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	want := "Review of the working tree at `" + short + "`. 1 comment.\n"
 	if got := h.copied(); len(got) != 1 || !strings.HasPrefix(got[0], want) {
 		t.Errorf("copied %q, want prefix %q", got, want)
@@ -440,7 +440,7 @@ func TestSubmitUsesTemplates(t *testing.T) {
 	cfg.Copy.Line = "@{path}#L{line}"
 	h := newHarnessConfig(t, r, 100, 30, cfg)
 	h.comment(diff.Added, `"new", 1`, "x")
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	if got := h.copied(); len(got) != 1 || !strings.Contains(got[0], "\n@a.go#L10\nx\n") {
 		t.Errorf("copied %q", got)
 	}
@@ -470,7 +470,7 @@ func TestStaleFlag(t *testing.T) {
 		t.Errorf("table:\n%s", h.screen())
 	}
 	h.keys("<Esc>")
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	if got := h.copied(); len(got) != 1 || !strings.Contains(got[0], "a.go:10 (the lines changed after this comment)\nCheck this\n") {
 		t.Errorf("copied %q", got)
 	}
@@ -531,7 +531,7 @@ func TestAgentLoop(t *testing.T) {
 	h.comment(diff.Added, `"new", 0`, "Fix b")
 	h.openFile("a.go")
 	h.comment(diff.Added, `"new", 1`, "Fix a")
-	h.keys("S", "a")
+	h.keys("<C-s>", "a")
 	r.Git("add", "-A")
 	r.Git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "agent")
 	h.poll()
@@ -635,7 +635,7 @@ func TestCardGeometry(t *testing.T) {
 			h.screen()
 			h.keys("<Esc>")
 			h.screen()
-			h.keys("S")
+			h.keys("<C-s>")
 			h.screen()
 			h.keys("<Esc>")
 			h.command("review")

@@ -9,14 +9,14 @@ import (
 
 func TestKeptKeysNeverAnswerADialog(t *testing.T) {
 	for _, kept := range [][]string{
-		{"S", "c", "y", "<C-s>", "y"},
+		{"<C-s>", "c", "y", "<C-s>", "y"},
 		{"c", "<C-s>", "y"},
 		{"e", "<Esc>", "y"},
 		{"<C-x>", "<Esc>", "y"},
 		{"K", "<C-x>", "y"},
-		{"j", "S", "<Esc>", "y"},
-		{"S", "p", "y"},
-		{"S", "x", "<C-s>", "y"},
+		{"j", "<C-s>", "<Esc>", "y"},
+		{"<C-s>", "p", "y"},
+		{"<C-s>", "x", "<C-s>", "y"},
 		{"<Tab>", "<CR>"},
 		{"l", "<CR>"},
 		{"<CR>"},
@@ -71,7 +71,7 @@ func TestKeptTopMotionReplays(t *testing.T) {
 func TestReadyKeysNeverAnswerADialog(t *testing.T) {
 	for _, kept := range [][]string{
 		{"<C-x>", "y"},
-		{"S", "a", "y"},
+		{"<C-s>", "a", "y"},
 		{"c", "x", "<C-s>", "y"},
 		{"<Tab>", "<CR>"},
 		{"l", "<CR>"},

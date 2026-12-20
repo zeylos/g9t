@@ -293,7 +293,7 @@ func TestDraftFileOfTheOtherKindIsNotLoadedAndNotSent(t *testing.T) {
 	if rv := h.a.rv; rv.err == nil || len(rv.rev.Comments) != 0 {
 		t.Errorf("the draft was loaded: err %v, %d comments", rv.err, len(rv.rev.Comments))
 	}
-	h.keys("S", "p")
+	h.keys("<C-s>", "p")
 	h.keys("<C-s>")
 	h.keys("y")
 	h.finishOps()

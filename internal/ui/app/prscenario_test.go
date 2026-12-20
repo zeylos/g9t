@@ -48,7 +48,7 @@ func TestScenarioSubmitReview(t *testing.T) {
 	s.typeText("Looks fine")
 	s.keys("<C-s>")
 	s.see("draft · L1")
-	s.keys("S")
+	s.keys("<C-s>")
 	s.see("Send the draft comments to the forge as a comment")
 	s.keys("c")
 	s.see("Review of #7: comment")
