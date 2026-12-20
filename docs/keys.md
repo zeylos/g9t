@@ -95,15 +95,21 @@ The body has focus.
 | `[` | `previous-comment` | Previous comment card or thread card, in the previous file with a comment when the file has no more |
 | `<C-s>` | `submit` | Open the submit menu |
 | `s` | `stage` | Stage the hunk under the cursor, or the selected lines. Then the cursor goes to the next hunk, as with `J`. For a `V` selection, see below |
-| `u` | `unstage` | Unstage the hunk under the cursor, or the selected lines |
+| `u` | `unstage` | Unstage the hunk under the cursor, or the selected lines. Then the cursor goes to the next hunk, as `s` does. For a `V` selection, see below |
+| `S` | `stage-back` | Stage the hunk under the cursor, or the selected lines, as `s` does. Then the cursor goes to the previous hunk, as with `K`. For a `V` selection, see below |
+| `U` | `unstage-back` | Unstage the hunk under the cursor, or the selected lines, as `u` does. Then the cursor goes to the previous hunk, as with `K`. For a `V` selection, see below |
 | `<C-x>` | `discard` | Discard the hunk under the cursor, or the selected lines, after a confirmation |
 | `<Left>`, `H` | `scroll-left` | Move the body 8 cells to the left (wrap off only) |
 | `<Right>`, `L` | `scroll-right` | Move the body 8 cells to the right (wrap off only) |
 | `0` | `scroll-start` | Move the body back to the start (wrap off only) |
 
-After `s` stages a hunk, the cursor goes to the next hunk, as with `J`. At the last hunk of a file, it goes to the first hunk of the next file. If no next file exists, the cursor stays.
+After `s` or `u` acts on a hunk, the cursor goes to the next hunk, as with `J`. At the last hunk of a file, it goes to the first hunk of the next file. If no next file exists, the cursor stays.
 
-After `s` stages selected lines, the cursor goes to the first changed line that remains in the hunk after the selection, or else before it. If no changed line remains, the cursor goes to the next hunk. `s` in the file tree does not use this rule.
+After `s` or `u` acts on selected lines, the cursor goes to the first changed line that remains in the hunk after the selection, or else before it. If no changed line remains, the cursor goes to the next hunk. If the cursor would land on a line that is not changed, it goes to the changed line nearest to the selection. At equal distance, it takes the line on the side of that rule. If the selection clears the last hunk of the last file, the cursor stays. `s` and `u` in the file tree do not use this rule.
+
+After `S` or `U` acts on a hunk, the cursor goes to the previous hunk. The previous hunk is the last hunk above the place of the lines that the key acted on, as with `K`. If the file has no hunk above that place, the cursor goes to the last hunk of the previous file. If no previous file exists, the cursor goes to the nearest hunk that remains. If the file leaves the view and no previous file exists, the cursor goes to the first hunk of the next file.
+
+After `S` or `U` acts on selected lines, the cursor goes to the last changed line that remains in the hunk before the selection. If no such line remains, the cursor goes to the previous hunk, with the same rule. `S` and `U` work only in the diff body. In the file tree they do nothing. They show the same warnings as `s` and `u`, and they move the cursor only when a change happened.
 
 `s` and `<C-x>` work in the view of the unstaged changes (`:diff`). `u` works in the view of the staged changes (`:diff HEAD INDEX`). In each other view, and on a comment card, they show a warning. `1` and `2` are global keys, but they change the view only in these two views. In each other view, they show the warning `<1> and <2> work in the views of the unstaged and the staged changes (:diff)`.
 
@@ -422,7 +428,7 @@ Notes on these keys:
 
 `1` and `2` show the other view of the two in place: the stack does not grow and `<Esc>` goes where it went before. The pane focus stays. The new view opens the same file when the other list has it, and else its first file. They show `A git command runs` while an action runs, and `The view is loading.` while the view loads. They give no warning when the view of the key is on the screen and ready. They never go into the queue and they never replay: they drop the kept keys with `The next keys were dropped.` A kept or replayed `1` or `2` ends a replay with `The typed keys were dropped.` `C` gives `The view is loading.` in each of these cases: a switch (`1` or `2`) is pending; the view on top loads for the first time (also the start view directly after the start of the program, and the view of `:diff` until its data shows); kept motion keys wait for a load. A refresh of a view that is already loaded (the poll, `<C-l>`) does not refuse `C`. When the result of a switch arrives while a box or a confirmation is open, the switch does not happen: `Switch was cancelled: another input was open.`
 
-Keys that you type while a stage, unstage or discard action runs wait in a queue of 64 keys until the view shows the new state. The queue holds motions, `J`, `K`, `s`, `u`, `V`, `z`, `w` and `<Tab>`, and replays them in order. A queued `<Tab>` switches the pane and ends the replay: `g9t` drops the keys after it, with the note `The next keys were dropped.` `<Esc>`, `:`, `!`, `<C-x>`, a view change or a failed action clears it. The move keys `<Left>`, `H`, `<Right>`, `L` and `0` run at once. They do not enter the queue and they do not clear it: the kept keys stay and replay as if you did not type the move key.
+Keys that you type while a stage, unstage or discard action runs wait in a queue of 64 keys until the view shows the new state. The queue holds motions, `J`, `K`, `s`, `u`, `S`, `U`, `V`, `z`, `w` and `<Tab>`, and replays them in order. A queued `<Tab>` switches the pane and ends the replay: `g9t` drops the keys after it, with the note `The next keys were dropped.` `<Esc>`, `:`, `!`, `<C-x>`, a view change or a failed action clears it. The move keys `<Left>`, `H`, `<Right>`, `L` and `0` run at once. They do not enter the queue and they do not clear it: the kept keys stay and replay as if you did not type the move key.
 
 ## Push keys
 

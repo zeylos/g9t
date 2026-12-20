@@ -11,7 +11,7 @@ import (
 	"github.com/zeylos/g9t/internal/ui/keys"
 )
 
-func TestCtrlSOpensTheSubmitMenuAndSIsFree(t *testing.T) {
+func TestCtrlSOpensTheSubmitMenuAndSDoesNot(t *testing.T) {
 	e := newPREnv(t, prRemoteURL)
 	e.answerGitHub(e.head)
 	h := e.openSubmit(t)

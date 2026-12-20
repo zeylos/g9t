@@ -35,6 +35,8 @@ const (
 	Submit            Action = "submit"
 	Stage             Action = "stage"
 	Unstage           Action = "unstage"
+	StageBack         Action = "stage-back"
+	UnstageBack       Action = "unstage-back"
 	Discard           Action = "discard"
 	Commit            Action = "commit"
 	Push              Action = "push"

@@ -25,7 +25,7 @@ func gapFile() diff.File {
 func TestNextHunkAfterCountsGapAndDeletionOnlyHunk(t *testing.T) {
 	t.Parallel()
 	f := gapFile()
-	n := nextHunkAfter(f, "a", diff.Range{Start: 1, End: 3})
+	n := nextHunkAfter(f, "a", effect{f: f, r: diff.Range{Start: 1, End: 3}})
 	if n.line != 20 || n.back != 2 || !n.remaining {
 		t.Fatalf("anchor %+v, want line 20 and back 2", *n)
 	}
@@ -38,7 +38,7 @@ func TestNextHunkAfterCountsGapAndDeletionOnlyHunk(t *testing.T) {
 func TestRemainingAfterNeverEndsOnGap(t *testing.T) {
 	t.Parallel()
 	f := gapFile()
-	n := remainingAfter(f, "a", diff.Range{Start: 1, End: 2})
+	n := remainingAfter(f, "a", effect{f: f, r: diff.Range{Start: 1, End: 2}})
 	if n == nil || n.line != 20 || !n.remaining {
 		t.Fatalf("anchor %+v", n)
 	}
@@ -59,7 +59,7 @@ func TestNextHunkAfterWithoutGapKeepsHunkSearch(t *testing.T) {
 		},
 		Hunks: []diff.Hunk{{Start: 0, End: 1}, {Start: 2, End: 3}},
 	}
-	n := nextHunkAfter(f, "a", diff.Range{Start: 0, End: 1})
+	n := nextHunkAfter(f, "a", effect{f: f, r: diff.Range{Start: 0, End: 1}})
 	if n.line != 2 || n.remaining || n.back != 0 {
 		t.Errorf("anchor %+v", *n)
 	}

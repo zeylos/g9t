@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/zeylos/g9t/internal/diff"
 	"github.com/zeylos/g9t/internal/testutil"
 )
 
@@ -213,7 +214,7 @@ func TestStageMovesToNextHunkAfterDeletedBlock(t *testing.T) {
 	}
 }
 
-func TestCursorStaysOnSameLineAfterUnstage(t *testing.T) {
+func TestCursorGoesToNextHunkAfterUnstage(t *testing.T) {
 	t.Parallel()
 	r := deletedBlock(t)
 	r.Git("add", "f.txt")
@@ -221,7 +222,7 @@ func TestCursorStaysOnSameLineAfterUnstage(t *testing.T) {
 	h.command("diff HEAD INDEX")
 	h.keys("<CR>")
 	h.doOp("u")
-	h.keys("J")
+	h.wantCursorOn("f.txt", diff.Removed, "30")
 	h.doOp("u")
 	got := r.Git("diff", "-U0")
 	if !strings.Contains(got, "-5") || !strings.Contains(got, "+B30") || strings.Contains(got, "C45") {

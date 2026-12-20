@@ -9,6 +9,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `S` and `U` in the diff body stage and unstage as `s` and `u` do, then move the cursor to the previous hunk, in the way that `K` does. After a `V` selection, the cursor goes to the last changed line that remains before it, or else to the previous hunk. They do nothing in the file tree.
 - `a` in the tags table adds a tag on HEAD. A prompt asks for the name, then a text box asks for the message: an empty message gives a lightweight tag and a text gives an annotated tag. It follows `tag.gpgSign` and `tag.forceSignAnnotated`.
 - `P` in the tags table pushes the tag under the cursor or the tags of the `V` selection to a remote, after a confirmation. `<C-p>` force pushes them with a lease: `g9t` reads the tags of the remote first, shows the old and the new value of each tag, and moves a tag only when the remote still holds the value that it read. A tag on a remote never moves with `P`.
 - The tags table shows the tags of the remotes as rows `<remote>/<name>`. `g9t` reads them by itself the first time in a session that the tags view opens for a repository, with no key. The read is quiet and does not block, `<C-c>` stops it, and each remote has a limit of 30 seconds. The automatic read starts no askpass program: a remote that needs a question from git fails quietly. `f` in the tags table runs the fetch, then reads them again. The rows are read only and live in memory: the read creates no tag in the repository. The plain fetch can still create local tags by tag following, as `git fetch` does. The title shows when the tags were read. This contacts each remote: it is the first entry of the tags view and the key `f`, besides `<C-p>`. Before, `g9t` did not read the tags of a remote.
@@ -16,7 +17,8 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The submit menu opens with `<C-s>` in place of `S`. The keys of the menu are now `<C-s>a`, `<C-s>c`, `<C-s>p` and `<C-s>x`. `S` has no action now. A second `<C-s>` typed while a text box saves opens the submit menu after the save.
+- After `u`, the cursor goes to the next hunk, as after `s`. After a `V` selection, the cursor goes to the first changed line that remains in the hunk after it, or else before it, or else to the next hunk. Before, it stayed on the same line.
+- The submit menu opens with `<C-s>` in place of `S`. The keys of the menu are now `<C-s>a`, `<C-s>c`, `<C-s>p` and `<C-s>x`. A second `<C-s>` typed while a text box saves opens the submit menu after the save.
 - With more than one remote, `<C-p>` can force push a branch with no upstream to a remote that has a remote-tracking branch for it. Before, `g9t` refused.
 - With more than one remote, `P` pushes by name to the chosen remote when git has no single destination. Before, `g9t` showed a warning and pushed nothing.
 - With more than one remote, `P` no longer pushes at once and has no confirmation after the picker. `<C-p>` asks for the remote first, then for the confirmation `Force push?`.
@@ -26,6 +28,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- After `s` on a `V` selection, the cursor goes to the changed line that the rule names, or else to the nearest changed line. Before, it could land on a context line near the end of a file, in a large file, or when git moved repeated lines.
 - The diff views ask git for a minimal diff when each side of the file is 64 KiB or less. Before, a file with many blank lines could show a deleted blank line, and an added one, after a stage of blank lines. A larger file keeps the plain diff. A configured `histogram` or `patience` algorithm is kept, and so is the algorithm of a diff driver for a file type.
 
 ## [0.2.0] - 2026-12-12

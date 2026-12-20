@@ -158,6 +158,8 @@ func bindingsOf(c Context) []Binding {
 			b(Submit, "submit", 1, "<C-s>"),
 			b(Stage, "stage", 1, "s"),
 			b(Unstage, "unstage", 1, "u"),
+			b(StageBack, "stage, previous hunk", 1, "S"),
+			b(UnstageBack, "unstage, previous hunk", 1, "U"),
 			b(Discard, "discard", 1, "<C-x>"),
 			b(ScrollLeft, "move left", 1, "<Left>", "H"),
 			b(ScrollRight, "move right", 1, "<Right>", "L"),

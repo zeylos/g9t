@@ -125,6 +125,8 @@ type diffScreen struct {
 	dirty       bool
 	bodyFocused bool
 	neighbors   []string
+	// neighborsBefore holds the part of neighbors that lies before the acted files, for S and U.
+	neighborsBefore []string
 	// treeTitle replaces the title of the file tree, for example the number of a pull request.
 	treeTitle string
 
@@ -581,13 +583,19 @@ func (s *diffScreen) onFiles(a *Model, m loaded[[]git.FileChange]) tea.Cmd {
 		path = s.wantPath
 	case s.hasFile && s.hasChange(s.path):
 		path = s.path
-		if n := s.anchor(); n != nil && n.lastInFile && n.path == path {
-			if p, ok := s.tr.Step(1); ok {
-				path, s.land = p, landFirst
+		if n := s.anchor(); n != nil && n.path == path {
+			switch {
+			case n.lastInFile:
+				if p, ok := s.tr.Step(1); ok {
+					path, s.land = p, landFirst
+				}
 			}
 		}
 	default:
 		path = s.firstListed(next)
+		if len(next) > 0 && slices.Contains(s.neighborsBefore, path) {
+			s.land = landLast
+		}
 	}
 	if cmd := s.openFile(a, path); cmd != nil {
 		return cmd
@@ -836,10 +844,28 @@ func (s *diffScreen) onFile(a *Model, m loaded[fileResult]) tea.Cmd {
 		s.after = nil
 		switch {
 		case !keep || n.path != path || n.lastInFile:
+		case n.before:
+			if n.pick != nil && s.dv.GoToChangeAt(n.pick.line, n.pick.down, n.line, n.down > 0) || s.dv.GoToHunkAbove(n.line, n.down) {
+				break
+			}
+			if p, ok := s.tr.Step(-1); ok {
+				s.haveWant, s.wantCard, s.land = false, "", landLast
+				return s.openFile(a, p)
+			}
+			if len(s.dv.File().Hunks) > 0 {
+				s.dv.GoToFirstHunk()
+			}
 		case n.remaining:
-			s.dv.GoToChangeBefore(n.line, n.back)
+			var ok bool
+			if n.at != nil {
+				ok = s.dv.GoToChangeAt(n.at.line, n.at.down, 0, false)
+			} else {
+				ok = s.dv.GoToChangeBefore(n.line, n.back)
+			}
+			s.landOnChange(n, ok)
 		default:
-			s.dv.GoToHunkAtNewLine(n.line)
+			ok := s.dv.GoToHunkAtNewLine(n.line)
+			s.landOnChange(n, ok)
 		}
 	}
 	s.haveWant, s.wantCard, s.land = false, "", landFirst
@@ -848,6 +874,14 @@ func (s *diffScreen) onFile(a *Model, m loaded[fileResult]) tea.Cmd {
 		return tea.Batch(cmds, a.warn("No comment card in this file"))
 	}
 	return cmds
+}
+
+// landOnChange is the safety net of s and u on a selection: a landing that fails or is not a changed line goes to the changed line nearest to the place.
+func (s *diffScreen) landOnChange(n *nextHunk, landed bool) {
+	if n.place == nil || landed && s.dv.OnChange() {
+		return
+	}
+	s.dv.GoToChangeNear(n.place.line, n.place.down, n.nearUp)
 }
 
 func (s *diffScreen) loadHighlight(a *Model, r fileResult) tea.Cmd {
@@ -958,7 +992,7 @@ func (s *diffScreen) handle(a *Model, act keys.Action) (bool, tea.Cmd) {
 		return s.dv.Handle(act), nil
 	case keys.NextComment, keys.PreviousComment:
 		return true, s.crossComment(a, act == keys.NextComment)
-	case keys.Stage, keys.Unstage, keys.Discard:
+	case keys.Stage, keys.Unstage, keys.StageBack, keys.UnstageBack, keys.Discard:
 		return true, s.stageKey(a, act)
 	case keys.Search:
 		return true, a.openSearch()

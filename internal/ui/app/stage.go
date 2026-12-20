@@ -47,13 +47,15 @@ func (k stageKind) past() string {
 
 func stageKindOf(act keys.Action) stageKind {
 	switch act {
-	case keys.Unstage:
+	case keys.Unstage, keys.UnstageBack:
 		return doUnstage
 	case keys.Discard:
 		return doDiscard
 	}
 	return doStage
 }
+
+func isBackKey(act keys.Action) bool { return act == keys.StageBack || act == keys.UnstageBack }
 
 // stageTarget is what an action changes: files of the tree, or a patch.
 type stageTarget struct {
@@ -64,9 +66,12 @@ type stageTarget struct {
 	preview []string
 	check   func(ctx context.Context) error
 	after   *nextHunk
+	// back is true for S and U: the files that stay go before the acted files, and the cursor goes backward.
+	back bool
 }
 
 // The stage does not change the worktree, so compare-side line numbers stay valid.
+// The unstage changes the index, which is the compare side, so the anchor of u uses the numbers that the index has after the unstage.
 type nextHunk struct {
 	path string
 	// line is the compare-side line that locates the target. 0 means the end of the file.
@@ -77,23 +82,144 @@ type nextHunk struct {
 	// remaining is true when the target is a changed line that the stage left in the hunk.
 	remaining  bool
 	lastInFile bool
+	// before is true for S and U. Then line and down give the place of the acted lines, and pick the last changed line that stays before them.
+	// A position survives the reload. A hunk index does not, because git can realign repeated lines.
+	before bool
+	// down is the number of lines from the line at line down to the target. With line at 0, it is the index of the target.
+	down int
+	pick *position
+	// place is set for s and u on a selection: the row after the line before the selection. A landing that fails falls back to the changed line nearest to it.
+	place *position
+	// at is the position of the target when it lies before the selection. Lines before the acted lines keep their numbers.
+	at *position
+	// nearUp is true when the target lies before the selection. Then the net takes the line above the place on a tie.
+	nearUp bool
 }
 
-func stageAnchor(f diff.File, path string, r diff.Range) *nextHunk {
-	if n := remainingAfter(f, path, r); n != nil {
+type position struct{ line, down int }
+
+func stageAnchorBefore(f diff.File, path string, r diff.Range) *nextHunk {
+	at := positionOf(f, r.Start)
+	// Git can move removed lines across the line at line, so the place is the row just after that line, not a count of rows.
+	at.down = min(at.down, 1)
+	if at.line == 0 {
+		at.down = 0
+	}
+	return &nextHunk{path: path, before: true, line: at.line, down: at.down, pick: remainingBefore(f, r)}
+}
+
+// placeBefore is the place just after the last numbered line before the row idx. The row idx itself can leave the view.
+func placeBefore(f diff.File, idx int) position {
+	for i := idx - 1; i >= 0; i-- {
+		if l := f.Lines[i]; l.New > 0 && l.Kind != diff.Gap {
+			return position{line: l.New, down: idx - i}
+		}
+	}
+	return position{down: idx}
+}
+
+func positionOf(f diff.File, idx int) position {
+	anchor := idx
+	for anchor >= 0 && (f.Lines[anchor].New == 0 || f.Lines[anchor].Kind == diff.Gap) {
+		anchor--
+	}
+	if anchor < 0 {
+		return position{down: idx}
+	}
+	return position{line: f.Lines[anchor].New, down: idx - anchor}
+}
+
+// remainingBefore locates the last changed line that a stage leaves in the hunks of the range before its start.
+func remainingBefore(f diff.File, r diff.Range) *position {
+	pick := -1
+	for _, h := range f.Hunks {
+		if h.End <= r.Start || h.Start >= r.End {
+			continue
+		}
+		for i := h.Start; i < min(h.End, r.Start); i++ {
+			if l := f.Lines[i]; l.Kind == diff.Added || l.Kind == diff.Removed {
+				pick = i
+			}
+		}
+	}
+	if pick < 0 {
+		return nil
+	}
+	p := positionOf(f, pick)
+	return &p
+}
+
+// effect says how an action changes the compare-side rows of its range. A stage leaves them alone.
+// An unstage changes the index: an added line leaves it, and a removed line comes back as a context row.
+type effect struct {
+	f       diff.File
+	r       diff.Range
+	unstage bool
+}
+
+// shift gives how much the action changes the compare-side number of the line at idx.
+func (e effect) shift(idx int) int {
+	if !e.unstage {
+		return 0
+	}
+	n := 0
+	for i := e.r.Start; i < min(idx, e.r.End); i++ {
+		switch e.f.Lines[i].Kind {
+		case diff.Removed:
+			n++
+		case diff.Added:
+			n--
+		}
+	}
+	return n
+}
+
+// shown tells whether the line at idx stays a row of the view after the action.
+func (e effect) shown(idx int) bool {
+	if idx < e.r.Start || idx >= e.r.End {
+		return true
+	}
+	return e.unstage && e.f.Lines[idx].Kind == diff.Removed
+}
+
+func stageAnchor(f diff.File, path string, r diff.Range, k stageKind) *nextHunk {
+	e := effect{f: f, r: r, unstage: k == doUnstage}
+	if n := remainingAfter(f, path, e); n != nil {
 		return n
 	}
-	return nextHunkAfter(f, path, r)
+	return nextHunkAfter(f, path, e)
 }
 
-func nextHunkAfter(f diff.File, path string, r diff.Range) *nextHunk {
+// lineAfter returns the first compare-side line number from index from on, and its index. At the end of the file it returns 0 and the number of lines.
+// The index lets the caller count the Gap lines and the removed lines that lie before the line.
+// It skips the added lines that the action removes from the compare side.
+func (e effect) lineAfter(from int) (line, at int) {
+	for i := from; i < len(e.f.Lines); i++ {
+		l := e.f.Lines[i]
+		if l.New > 0 && !(e.unstage && l.Kind == diff.Added && i >= e.r.Start && i < e.r.End) {
+			return l.New, i
+		}
+	}
+	return 0, len(e.f.Lines)
+}
+
+func (e effect) number(line, at int) int {
+	if line == 0 {
+		return 0
+	}
+	return line + e.shift(at)
+}
+
+func nextHunkAfter(f diff.File, path string, e effect) *nextHunk {
+	r := e.r
 	start, ok := diff.NextHunk(f, r.End-1)
 	if !ok {
 		return &nextHunk{path: path, lastInFile: true}
 	}
 	h, _ := diff.HunkAt(f, start)
 	hk := f.Hunks[h]
-	line, at := lineAfter(f, hk.End)
+	line, at := e.lineAfter(hk.End)
+	line = e.number(line, at)
 	if at > hk.End {
 		// A Gap or a deletion-only hunk lies between the target and the line, so a hunk search by line would stop one hunk too far.
 		return &nextHunk{path: path, line: line, back: at - hk.Start, remaining: true}
@@ -102,7 +228,8 @@ func nextHunkAfter(f diff.File, path string, r diff.Range) *nextHunk {
 }
 
 // remainingAfter locates the first changed line that a partial stage leaves in the hunks of the range. It prefers a line after the range.
-func remainingAfter(f diff.File, path string, r diff.Range) *nextHunk {
+func remainingAfter(f diff.File, path string, e effect) *nextHunk {
+	r := e.r
 	pick := -1
 	for _, h := range f.Hunks {
 		if h.End <= r.Start || h.Start >= r.End {
@@ -121,32 +248,27 @@ func remainingAfter(f diff.File, path string, r diff.Range) *nextHunk {
 	if pick < 0 {
 		return nil
 	}
+	if pick < r.Start {
+		p := positionOf(f, pick)
+		return &nextHunk{path: path, remaining: true, at: &p, nearUp: true}
+	}
 	if f.Lines[pick].Kind == diff.Added {
-		return &nextHunk{path: path, line: f.Lines[pick].New, remaining: true}
+		return &nextHunk{path: path, line: f.Lines[pick].New + e.shift(pick), remaining: true}
 	}
 	end := pick
 	for end < len(f.Lines) && f.Lines[end].Kind == diff.Removed {
 		end++
 	}
-	line, at := lineAfter(f, end)
+	line, at := e.lineAfter(end)
+	line = e.number(line, at)
 	back := 0
 	for i := pick; i < at; i++ {
-		if i < r.Start || i >= r.End {
+		// With no line after, GoToChangeBefore counts from the end of the last hunk, and the rows that become context rows lie below it.
+		if e.shown(i) && (line > 0 || i < r.Start || i >= r.End) {
 			back++
 		}
 	}
 	return &nextHunk{path: path, line: line, back: back, remaining: true}
-}
-
-// lineAfter returns the first compare-side line number from index from on, and its index. At the end of the file it returns 0 and the number of lines.
-// The index lets the caller count the Gap lines and the removed lines that lie before the line.
-func lineAfter(f diff.File, from int) (line, at int) {
-	for i := from; i < len(f.Lines); i++ {
-		if l := f.Lines[i]; l.New > 0 {
-			return l.New, i
-		}
-	}
-	return 0, len(f.Lines)
 }
 
 func (t stageTarget) where() string {
@@ -188,6 +310,7 @@ func stageWarning(k stageKind) string {
 
 func (s *diffScreen) stageKey(a *Model, act keys.Action) tea.Cmd {
 	k := stageKindOf(act)
+	back := isBackKey(act)
 	if a.opBusy() {
 		return a.warn(opBusyText)
 	}
@@ -195,12 +318,15 @@ func (s *diffScreen) stageKey(a *Model, act keys.Action) tea.Cmd {
 		return a.warn(stageWarning(k))
 	}
 	if !s.bodyFocused {
+		if back {
+			return nil
+		}
 		return s.stageTree(a, k)
 	}
 	if s.onCard() {
 		return a.warn("Not available on a comment card")
 	}
-	return s.stageBody(a, k)
+	return s.stageBody(a, k, back)
 }
 
 func (s *diffScreen) stageTree(a *Model, k stageKind) tea.Cmd {
@@ -260,13 +386,13 @@ func (s *diffScreen) conflictOrNested(k stageKind, t stageTarget) string {
 	return ""
 }
 
-func (s *diffScreen) stageBody(a *Model, k stageKind) tea.Cmd {
+func (s *diffScreen) stageBody(a *Model, k stageKind, back bool) tea.Cmd {
 	f := s.dv.File()
 	if !s.hasFile {
 		return a.warn(noChanges)
 	}
 	if f.Binary || len(f.Lines) == 0 || f.Status == 'U' {
-		return s.stageFiles(a, k, []string{s.path})
+		return s.stageFiles(a, k, []string{s.path}, back)
 	}
 	dir := diff.Reverse
 	if k == doStage {
@@ -275,8 +401,9 @@ func (s *diffScreen) stageBody(a *Model, k stageKind) tea.Cmd {
 	rng, hasRange := s.dv.Selection()
 	var patch, object string
 	var err error
+	selected := s.dv.HasSelection() && hasRange
 	switch {
-	case s.dv.HasSelection() && hasRange:
+	case selected:
 		if !changedIn(f, rng) {
 			return a.warn("No changed line in the selection")
 		}
@@ -294,16 +421,24 @@ func (s *diffScreen) stageBody(a *Model, k stageKind) tea.Cmd {
 	}
 	if err != nil {
 		if f.Status == 'T' || (strings.ContainsRune("AD?", rune(f.Status)) && !f.Partial && coversFile(f, rng)) {
-			return s.stageFiles(a, k, []string{s.path})
+			return s.stageFiles(a, k, []string{s.path}, back)
 		}
 		return a.warn("No patch for these lines: " + plainError(err))
 	}
 	if f.Status == '?' && k == doDiscard && !f.Partial && coversFile(f, rng) {
-		return s.stageFiles(a, k, []string{s.path})
+		return s.stageFiles(a, k, []string{s.path}, back)
 	}
 	t := stageTarget{patch: patch, file: s.path, object: object, preview: []string{s.path}, paths: []string{s.path}, check: s.fileCheck(a)}
-	if k == doStage {
-		t.after = stageAnchor(f, s.path, rng)
+	t.back = back
+	switch {
+	case back:
+		t.after = stageAnchorBefore(f, s.path, rng)
+	case k != doDiscard:
+		t.after = stageAnchor(f, s.path, rng, k)
+		if selected {
+			p := placeBefore(f, rng.Start)
+			t.after.place = &p
+		}
 	}
 	return s.stageRun(a, k, t)
 }
@@ -364,11 +499,12 @@ func (s *diffScreen) fileCheck(a *Model) func(ctx context.Context) error {
 	}
 }
 
-func (s *diffScreen) stageFiles(a *Model, k stageKind, files []string) tea.Cmd {
+func (s *diffScreen) stageFiles(a *Model, k stageKind, files []string, back bool) tea.Cmd {
 	t, warning := s.treeTarget(files)
 	if warning != "" {
 		return a.warn(warning)
 	}
+	t.back = back
 	return s.stageRun(a, k, t)
 }
 
@@ -606,6 +742,7 @@ func countOf(n int, word string) string {
 }
 
 // rememberNeighbors keeps the files that the tree can show next when the acted files leave the view: first the ones after them, then the ones before.
+// For S and U the order is the other way, and the cursor lands on the last hunk of a file before them.
 func (s *diffScreen) rememberNeighbors(t stageTarget) {
 	files := s.tr.Files()
 	pivot := -1
@@ -615,20 +752,26 @@ func (s *diffScreen) rememberNeighbors(t stageTarget) {
 			break
 		}
 	}
-	s.neighbors = nil
+	s.neighbors, s.neighborsBefore = nil, nil
 	if pivot < 0 {
 		return
 	}
+	var after, before []string
 	for _, f := range files[pivot+1:] {
 		if !slices.Contains(t.preview, f) {
-			s.neighbors = append(s.neighbors, f)
+			after = append(after, f)
 		}
 	}
 	for i := pivot - 1; i >= 0; i-- {
 		if !slices.Contains(t.preview, files[i]) {
-			s.neighbors = append(s.neighbors, files[i])
+			before = append(before, files[i])
 		}
 	}
+	if t.back {
+		s.neighbors, s.neighborsBefore = append(before, after...), before
+		return
+	}
+	s.neighbors = append(after, before...)
 }
 
 // takeNeighbors returns the remembered files once the action has ended and no newer refresh waits. In a tree it also moves the cursor to the first listed one.

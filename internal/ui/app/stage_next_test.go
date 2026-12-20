@@ -37,7 +37,7 @@ func (h *harness) wantCursorLine(path string, kind diff.Kind, text string) {
 		h.t.Fatalf("the cursor is not on a code line:\n%s", h.screen())
 	}
 	if l := d.dv.File().Lines[idx]; l.Kind != kind || l.Text != text {
-		h.t.Errorf("the cursor is on %v %q, want %v %q:\n%s", l.Kind, l.Text, kind, text, h.screen())
+		h.t.Errorf("the cursor is on %s %q, want %s %q:\n%s", kindName(l.Kind), l.Text, kindName(kind), text, h.screen())
 	}
 	if _, shown := d.dv.ScreenRow(idx); !shown {
 		h.t.Errorf("the cursor line is not in view:\n%s", h.screen())
