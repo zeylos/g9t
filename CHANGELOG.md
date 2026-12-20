@@ -7,6 +7,8 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
 ### Added
 
 - `S` and `U` in the diff body stage and unstage as `s` and `u` do, then move the cursor to the previous hunk, in the way that `K` does. After a `V` selection, the cursor goes to the last changed line that remains before it, or else to the previous hunk. They do nothing in the file tree.
@@ -26,6 +28,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The first push refuses, before the push, a remote with its own push refspec, a mirror remote, a remote with the `vcs` setting, a remote with an invalid name and a remote with no URL. This also applies when the repository has one remote. Before, git itself failed or pushed to a path with the name of the remote.
 - Each push (`P`, `<C-p>`) now refuses a remote for which git has no URL (an empty `url` value), because git then pushes into a local path with the name of the remote.
 - `P` and `<C-p>` work only in the diff views, the commit table, the branch table and the tags table. They do nothing in each other view, and in each view of a pull request or a merge request (the list, the diff, the commit table and its diffs). The keys view shows no push row over such a view.
+- The Go dependencies are at their latest versions, with Bubble Tea v2.4.1.
 
 ### Fixed
 
