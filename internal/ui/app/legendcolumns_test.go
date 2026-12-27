@@ -45,11 +45,11 @@ func (h *harness) legendHint(key string) (chrome.Hint, bool) {
 	return chrome.Hint{}, false
 }
 
-// legendFiveColumnsWidth is the least width at which the unstaged diff view with body focus shows its git column.
-const legendFiveColumnsWidth = 101
+// legendFiveColumnsWidth is the least width at which the changes view with body focus shows its git column.
+const legendFiveColumnsWidth = 102
 
-// legendStagedFiveColumnsWidth is the same for the staged view. The hint <1> unstaged is one cell wider than <u> unstage.
-const legendStagedFiveColumnsWidth = 103
+// legendStagedFiveColumnsWidth is the same for :diff HEAD INDEX.
+const legendStagedFiveColumnsWidth = 101
 
 type legendState struct {
 	name string
@@ -112,18 +112,18 @@ func legendStates() []legendState {
 	return []legendState{
 		{"diff body", body("diff main feature", "f.txt"), ": ! <Tab> ?|J K z y|/ n N t|c ] [ <C-s>|- P f"},
 		{"diff tree", tree("diff main feature", "f.txt"), ": ! <Tab> ?|<CR> J K y|/ - - t|- - - <C-s>|- P f"},
-		{"unstaged body", func(t *testing.T) *harness {
+		{"changes body", func(t *testing.T) *harness {
 			h := newHarness(t, stageRepo(t), 140, 36)
 			h.openBody("g.txt")
 			return h
-		}, ": ! <Tab> ?|J K z y|/ n N t|c ] [ <C-s>|C P 2 s"},
-		{"unstaged tree", func(t *testing.T) *harness {
+		}, ": ! <Tab> ?|J K z y|/ n N t|c ] [ <C-s>|C P s u"},
+		{"changes tree", func(t *testing.T) *harness {
 			h := newHarness(t, stageRepo(t), 140, 36)
 			h.treeAt("g.txt")
 			return h
-		}, ": ! <Tab> ?|<CR> J K y|/ - - t|- - - <C-s>|C P 2 s"},
-		{"staged body", body("diff HEAD INDEX", "s.txt"), ": ! <Tab> ?|J K z y|/ n N t|c ] [ <C-s>|C P 1 u"},
-		{"staged tree", tree("diff HEAD INDEX", "s.txt"), ": ! <Tab> ?|<CR> J K y|/ - - t|- - - <C-s>|C P 1 u"},
+		}, ": ! <Tab> ?|<CR> J K y|/ - - t|- - - <C-s>|C P s u"},
+		{"staged body", body("diff HEAD INDEX", "s.txt"), ": ! <Tab> ?|J K z y|/ n N t|c ] [ <C-s>|C P f"},
+		{"staged tree", tree("diff HEAD INDEX", "s.txt"), ": ! <Tab> ?|<CR> J K y|/ - - t|- - - <C-s>|C P f"},
 		{"comment card", func(t *testing.T) *harness {
 			h := newHarness(t, stageRepo(t), 140, 36)
 			h.openBody("g.txt")
@@ -133,7 +133,7 @@ func legendStates() []legendState {
 				t.Fatal("the cursor is not on the card")
 			}
 			return h
-		}, ": ! <Tab> ?|J K z y|/ n N t|e r <C-x> <C-s>|C P 2"},
+		}, ": ! <Tab> ?|J K z y|/ n N t|e r <C-x> <C-s>|C P"},
 		{"branches body", table("branches", false), ": ! <Tab> ?|<CR> c b y|/ t|p s <C-r> <C-x>"},
 		{"branches tree", table("branches", true), ": ! <Tab> ?|<CR> - - y|/ t"},
 		{"commits body", table("commits", false), ": ! <Tab> ?|<CR> s b y|/ t|r R <C-r> <C-x>"},
@@ -340,6 +340,7 @@ func TestLegendShowsFiveColumnsAt102Cells(t *testing.T) {
 
 func TestLegendCutsTheContextOfTheStagedDiffAt103Cells(t *testing.T) {
 	t.Parallel()
+	// The legend of :diff HEAD INDEX has no <s> and <u>: it keeps five columns down to 101 cells, not 103.
 	h := newHarness(t, stageRepo(t), 103, 36)
 	h.keys(":")
 	h.typeText("diff HEAD INDEX")
@@ -347,8 +348,12 @@ func TestLegendCutsTheContextOfTheStagedDiffAt103Cells(t *testing.T) {
 	if n := len(h.a.legendColumns()); n != 5 {
 		t.Errorf("legend columns at 103 cells = %d, want 5", n)
 	}
+	if leg := squash(h.legend()); !strings.Contains(leg, "Compare: index (main)") || !strings.Contains(leg, "<C> commit") {
+		t.Errorf("the context value must show at 103 cells with the git column:\n%s", h.legend())
+	}
+	h.resize(legendStagedFiveColumnsWidth, 36)
 	if leg := squash(h.legend()); !strings.Contains(leg, "Compare: index") || strings.Contains(leg, "(main)") || !strings.Contains(leg, "<C> commit") {
-		t.Errorf("the context value must be cut at 103 cells and the git column must show:\n%s", h.legend())
+		t.Errorf("the context value must be cut at %d cells and the git column must show:\n%s", legendStagedFiveColumnsWidth, h.legend())
 	}
 	least := 0
 	for w := 103; w >= 60; w-- {

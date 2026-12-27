@@ -55,8 +55,6 @@ const (
 	AddTag            Action = "add-tag"
 	AddRemote         Action = "add-remote"
 	RemoveRemote      Action = "remove-remote"
-	ShowUnstaged      Action = "show-unstaged"
-	ShowStaged        Action = "show-staged"
 )
 
 const (

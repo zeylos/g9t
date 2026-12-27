@@ -374,39 +374,51 @@ func TestWrapSettingStaysInAFileChange(t *testing.T) {
 	}
 }
 
+// A command opens a new view, and the new view starts with the option diff.wrap: the setting of the view that it replaces is not carried.
 func TestWrapSwitchKeepsTheSettingOfTheView(t *testing.T) {
 	t.Parallel()
 	for _, start := range []bool{true, false} {
-		h := newWrapHarness(t, xRepo(t), 120, 30)
+		r := xRepo(t)
+		r.Git("add", "-A")
+		h := newWrapHarness(t, r, 120, 30)
 		h.openBody("a.txt")
 		h.diff().dv.SetWrap(start)
-		h.keys("2")
-		h.settle()
-		if !h.diff().inStagedView() || h.wrapped() != start {
-			t.Fatalf("start %v: staged %v, wrap %v", start, h.diff().inStagedView(), h.wrapped())
+		h.command("diff HEAD INDEX")
+		h.openBody("a.txt")
+		if !h.diff().inStagedView() || !h.wrapped() {
+			t.Fatalf("start %v: staged pair %v, wrap %v, want the option value true", start, h.diff().inStagedView(), h.wrapped())
 		}
 		h.keys("w")
-		h.keys("1")
-		h.settle()
-		if !h.diff().inUnstagedView() || h.wrapped() != !start {
-			t.Errorf("start %v: unstaged %v, wrap %v after the switch back", start, h.diff().inUnstagedView(), h.wrapped())
+		if h.wrapped() {
+			t.Fatalf("start %v: w did not turn wrap off in the staged pair", start)
+		}
+		h.command("diff")
+		h.openBody("a.txt")
+		if !h.diff().inChanges() || !h.wrapped() {
+			t.Errorf("start %v: changes view %v, wrap %v after the command, want the option value true", start, h.diff().inChanges(), h.wrapped())
 		}
 	}
 }
 
 func TestWrapContextSettingIsNotCarriedBySwitch(t *testing.T) {
 	t.Parallel()
-	h := newHarness(t, xRepo(t), 120, 30)
+	r := xRepo(t)
+	r.Git("add", "a.txt")
+	h := newHarness(t, r, 120, 30)
 	h.openBody("a.txt")
 	full := h.diff().dv.FullFile()
 	h.keys("z")
 	if h.diff().dv.FullFile() == full {
 		t.Fatal("z does not toggle")
 	}
-	h.keys("2")
+	// The next view of the same file is the staged pair: it starts with the default.
+	h.command("diff HEAD INDEX")
 	h.settle()
+	if !h.diff().inStagedView() {
+		t.Fatalf("the staged pair is not open")
+	}
 	if got := h.diff().dv.FullFile(); got != full {
-		t.Errorf("the switch carries the z setting: %v", got)
+		t.Errorf("the new view carries the z setting: %v", got)
 	}
 }
 
@@ -910,7 +922,8 @@ func (h *harness) wantBoxBelowTheEnd() {
 func TestWrapCommentOnATwoRowLineAtTheBottom(t *testing.T) {
 	t.Parallel()
 	r := shortWrapRepo(t)
-	h := newWrapHarness(t, r, 100, 24)
+	// The mark cell widens the gutter, so 120 cells keep the line on two or three rows.
+	h := newWrapHarness(t, r, 120, 24)
 	h.openBody("f.txt")
 	h.goLine(diff.Added, "S ab")
 	idx := h.wrapCursor()
@@ -988,11 +1001,9 @@ func TestWrapUnstageSelectedLines(t *testing.T) {
 	r := wrapRepo(t)
 	r.Git("add", "f.txt")
 	h := newWrapHarness(t, r, 120, 40)
-	h.keys("2")
-	h.settle()
 	h.openBody("f.txt")
-	if !h.diff().inStagedView() || !h.wrapped() {
-		t.Fatalf("staged %v, wrap %v", h.diff().inStagedView(), h.wrapped())
+	if !h.diff().inChanges() || !h.wrapped() {
+		t.Fatalf("changes %v, wrap %v", h.diff().inChanges(), h.wrapped())
 	}
 	h.goLine(diff.Added, "L3 ")
 	h.keys("V", "j", "u")
@@ -1005,6 +1016,9 @@ func TestWrapUnstageSelectedLines(t *testing.T) {
 	}
 	if !strings.Contains(got, "+L5 ") || !strings.Contains(got, "+L20 ") {
 		t.Errorf("the index lost other lines:\n%s", got)
+	}
+	if !h.wrapped() || h.diff().dv.File().Lines[h.lineAt("L3 ")].Stage != diff.Unstaged || h.diff().dv.File().Lines[h.lineAt("L5 ")].Stage != diff.Staged {
+		t.Errorf("the rows do not show the lines L3 as unstaged and L5 as staged")
 	}
 }
 
@@ -1024,11 +1038,16 @@ func TestWrapCursorLineStaysOnTheScreenAfterAStage(t *testing.T) {
 	}
 }
 
+// A w typed while :diff HEAD INDEX opens toggles the new view.
 func TestWrapKeyTypedWhileTheSwitchOpensIsCarried(t *testing.T) {
 	t.Parallel()
-	h := newWrapHarness(t, xRepo(t), 120, 30)
+	r := xRepo(t)
+	r.Git("add", "a.txt")
+	h := newWrapHarness(t, r, 120, 30)
 	h.openBody("a.txt")
-	cmd := h.hold(keyMsg("2"))
+	h.keys(":")
+	h.typeText("diff HEAD INDEX")
+	cmd := h.hold(keyMsg("<CR>"))
 	h.keys("w")
 	h.run(cmd)
 	h.settle()

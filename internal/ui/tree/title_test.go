@@ -68,28 +68,23 @@ func TestPlainTitleLineMatchesReference(t *testing.T) {
 func TestTitlesFillTheWidthAndShowAnEllipsisWhenCut(t *testing.T) {
 	for _, profile := range []colorprofile.Profile{colorprofile.TrueColor, colorprofile.ANSI} {
 		for _, title := range append(plainTitles, "") {
-			for tabs := 0; tabs < 3; tabs++ {
-				for width := 0; width <= 40; width++ {
-					for _, loading := range []bool{false, true} {
-						m := New(theme.New("github", true, profile))
-						m.SetSize(width, 4)
-						m.SetItems(items("a.txt:M"))
-						m.SetTitle(title)
-						if tabs < 2 {
-							m.SetTabs(testTabs, tabs)
-						}
-						m.SetLoading(loading)
-						line := ansi.Strip(m.titleLine())
-						if text.Width(line) != width {
-							t.Fatalf("%v %q tabs %d width %d loading %v: width %d %q", profile, title, tabs, width, loading, text.Width(line), line)
-						}
-						if tabs < 2 || title == "" || width == 0 || (loading && width == text.Width(loadingTail)) {
-							continue
-						}
-						body := strings.TrimRight(strings.TrimSuffix(line, "(loading)"), " ─")
-						if text.Width(" "+title) > text.Width(body) && !strings.Contains(line, "…") {
-							t.Errorf("%v %q width %d loading %v: hidden text with no ellipsis: %q", profile, title, width, loading, line)
-						}
+			for width := 0; width <= 40; width++ {
+				for _, loading := range []bool{false, true} {
+					m := New(theme.New("github", true, profile))
+					m.SetSize(width, 4)
+					m.SetItems(items("a.txt:M"))
+					m.SetTitle(title)
+					m.SetLoading(loading)
+					line := ansi.Strip(m.titleLine())
+					if text.Width(line) != width {
+						t.Fatalf("%v %q width %d loading %v: width %d %q", profile, title, width, loading, text.Width(line), line)
+					}
+					if title == "" || width == 0 || (loading && width == text.Width(loadingTail)) {
+						continue
+					}
+					body := strings.TrimRight(strings.TrimSuffix(line, "(loading)"), " ─")
+					if text.Width(" "+title) > text.Width(body) && !strings.Contains(line, "…") {
+						t.Errorf("%v %q width %d loading %v: hidden text with no ellipsis: %q", profile, title, width, loading, line)
 					}
 				}
 			}

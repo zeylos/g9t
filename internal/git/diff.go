@@ -169,6 +169,10 @@ func (r *Repo) baseAgainstHead(ctx context.Context, ref string) (string, error) 
 func (r *Repo) Resolve(ctx context.Context, p Pair) (Resolved, error) {
 	rp := Resolved{Pair: p}
 	switch p.Kind {
+	case PairChanges:
+		rp, err := r.Resolve(ctx, Pair{Kind: PairSides, Base: p.Base, Compare: p.Compare})
+		rp.Pair = p
+		return rp, err
 	case PairCommit:
 		return r.resolveCommit(ctx, rp)
 	case PairStash:
@@ -341,6 +345,11 @@ func dropConflictDuplicates(files []FileChange) []FileChange {
 
 // FileDiff returns the raw unified diff of one file. A negative context gives the full file. A diff above the output cap gives ErrTooLarge.
 func (r *Repo) FileDiff(ctx context.Context, rp Resolved, f FileChange, context int) ([]byte, error) {
+	return r.fileDiff(ctx, rp, f, context, nil)
+}
+
+// fileDiff is FileDiff with extra arguments for the git diff command.
+func (r *Repo) fileDiff(ctx context.Context, rp Resolved, f FileChange, context int, extra []string) ([]byte, error) {
 	ctx = withOutputCap(ctx, r.diffCap)
 	if context < 0 || context > fullContext {
 		context = fullContext
@@ -350,13 +359,14 @@ func (r *Repo) FileDiff(ctx context.Context, rp Resolved, f FileChange, context 
 		if strings.HasSuffix(f.Path, "/") {
 			return nil, ErrNestedRepository
 		}
-		return r.untrackedDiff(ctx, rp, f, unified)
+		return r.untrackedDiff(ctx, rp, f, unified, extra)
 	}
 	if f.Status == 'U' {
 		if rp.Pair.Kind != PairSides || rp.Pair.Base.Kind != SideIndex || rp.Pair.Compare.Kind != SideWorktree {
 			return nil, ErrUnmerged
 		}
-		args := append(r.diffHunkArgs(ctx, []sideSource{{spec: ":2:" + f.Path}, {worktree: f.Path}}), "-2", unified, "--", f.Path)
+		args := append(r.diffHunkArgs(ctx, []sideSource{{spec: ":2:" + f.Path}, {worktree: f.Path}}), extra...)
+		args = append(args, "-2", unified, "--", f.Path)
 		out, err := r.run(ctx, args...)
 		if err != nil {
 			return nil, err
@@ -367,9 +377,10 @@ func (r *Repo) FileDiff(ctx context.Context, rp Resolved, f FileChange, context 
 		if len(strings.TrimSpace(string(out))) > 0 {
 			return out, nil
 		}
-		return r.emptyConflictDiff(ctx, rp, f, unified)
+		return r.emptyConflictDiff(ctx, rp, f, unified, extra)
 	}
-	args := append(r.diffHunkArgs(ctx, changeSources(rp, f)), "-M", unified)
+	args := append(r.diffHunkArgs(ctx, changeSources(rp, f)), extra...)
+	args = append(args, "-M", unified)
 	args = append(args, rp.Args...)
 	args = append(args, "--")
 	if f.OldPath != "" {
@@ -379,7 +390,7 @@ func (r *Repo) FileDiff(ctx context.Context, rp Resolved, f FileChange, context 
 }
 
 // emptyConflictDiff handles a conflict whose "ours" side equals the working tree. When "ours" deleted the file, the working tree file shows as all added.
-func (r *Repo) emptyConflictDiff(ctx context.Context, rp Resolved, f FileChange, unified string) ([]byte, error) {
+func (r *Repo) emptyConflictDiff(ctx context.Context, rp Resolved, f FileChange, unified string, extra []string) ([]byte, error) {
 	staged, err := r.run(ctx, "ls-files", "-u", "-z", "--", f.Path)
 	if err != nil {
 		return nil, err
@@ -392,10 +403,10 @@ func (r *Repo) emptyConflictDiff(ctx context.Context, rp Resolved, f FileChange,
 	if _, err := os.Lstat(filepath.Join(r.root, f.Path)); err != nil {
 		return nil, ErrUnmerged
 	}
-	return r.untrackedDiff(ctx, rp, FileChange{Path: f.Path, Status: '?'}, unified)
+	return r.untrackedDiff(ctx, rp, FileChange{Path: f.Path, Status: '?'}, unified, extra)
 }
 
-func (r *Repo) untrackedDiff(ctx context.Context, rp Resolved, f FileChange, unified string) ([]byte, error) {
+func (r *Repo) untrackedDiff(ctx context.Context, rp Resolved, f FileChange, unified string, extra []string) ([]byte, error) {
 	if rp.Pair.Kind == PairStash {
 		rev, err := r.stashUntrackedRev(ctx, rp)
 		if err != nil {
@@ -408,7 +419,8 @@ func (r *Repo) untrackedDiff(ctx context.Context, rp Resolved, f FileChange, uni
 		if err != nil {
 			return nil, err
 		}
-		args := append(r.diffHunkArgs(ctx, []sideSource{{spec: rev + ":" + f.Path}}), unified, empty, rev, "--", f.Path)
+		args := append(r.diffHunkArgs(ctx, []sideSource{{spec: rev + ":" + f.Path}}), extra...)
+		args = append(args, unified, empty, rev, "--", f.Path)
 		return r.run(ctx, args...)
 	}
 	info, err := os.Lstat(filepath.Join(r.root, f.Path))
@@ -418,7 +430,8 @@ func (r *Repo) untrackedDiff(ctx context.Context, rp Resolved, f FileChange, uni
 	if info.Mode()&(fs.ModeNamedPipe|fs.ModeSocket|fs.ModeDevice|fs.ModeCharDevice|fs.ModeIrregular) != 0 {
 		return nil, ErrNotRegular
 	}
-	args := append(r.diffHunkArgs(ctx, []sideSource{{worktree: f.Path}}), "--no-index", unified, "--", "/dev/null", f.Path)
+	args := append(r.diffHunkArgs(ctx, []sideSource{{worktree: f.Path}}), extra...)
+	args = append(args, "--no-index", unified, "--", "/dev/null", f.Path)
 	res, err := r.result(ctx, args...)
 	if err != nil {
 		return nil, err

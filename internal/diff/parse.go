@@ -42,6 +42,7 @@ func Parse(raw []byte) (File, error) {
 	if len(blocks) > 1 {
 		if second := blocks[1]; first.Status == 'D' && second.Status == 'A' && first.Path == second.Path {
 			second.Status = 'T'
+			second.OldBlob = first.OldBlob
 			return second, nil
 		}
 	}
@@ -73,6 +74,10 @@ header:
 			f.OldMode = strings.TrimSpace(l[len("old mode "):])
 		case strings.HasPrefix(l, "new mode "):
 			f.NewMode = strings.TrimSpace(l[len("new mode "):])
+		case strings.HasPrefix(l, "index "):
+			if ids, _, _ := strings.Cut(l[len("index "):], " "); strings.Contains(ids, "..") {
+				f.OldBlob, f.NewBlob, _ = strings.Cut(ids, "..")
+			}
 		case strings.HasPrefix(l, "new file mode"):
 			isNew = true
 		case strings.HasPrefix(l, "deleted file mode"):

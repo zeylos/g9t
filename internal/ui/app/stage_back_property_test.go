@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -80,13 +81,24 @@ func propDiff(t *testing.T, r *testutil.Repo, staged bool, path string) (diff.Fi
 	return f, len(f.Hunks) > 0
 }
 
+// With repeated lines, git can stage another equal row than the selected one, so the cursor must be on a row that the key can take, or no such row lies before it.
 func TestStageBackLandsAboveThePlaceProperty(t *testing.T) {
+	runBackProperty(t, false)
+}
+
+// With no repeated line, git cannot realign the lines. S and U act as s and u, and the cursor goes to the exact row of the model:
+// the last changed row before the selection in its hunk, else the previous hunk, else the previous file, else the first changed row after the selection in its hunk, else it stays.
+func TestStageBackLandsOnTheRowOfTheModelProperty(t *testing.T) {
+	runBackProperty(t, true)
+}
+
+func runBackProperty(t *testing.T, unique bool) {
 	const cases = 60
 	var ran atomic.Int32
 	for seed := uint64(1); seed <= cases; seed++ {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
-			if propCase(t, seed) {
+			if propCase(t, seed, unique) {
 				ran.Add(1)
 			}
 		})
@@ -98,16 +110,20 @@ func TestStageBackLandsAboveThePlaceProperty(t *testing.T) {
 	})
 }
 
-func propCase(t *testing.T, seed uint64) bool {
+func propCase(t *testing.T, seed uint64, unique bool) bool {
 	rng := rand.New(rand.NewPCG(seed, 7))
 	staged := seed%2 == 0
 	names := []string{"a.txt", "b.txt"}
 	base, work := map[string][]string{}, map[string][]string{}
 	for _, name := range names {
-		base[name] = propLines(rng, 20+rng.IntN(25))
+		lines, edit := propLines, propEdit
+		if unique {
+			lines, edit = uniqueLines, uniqueEdit
+		}
+		base[name] = lines(rng, 20+rng.IntN(25))
 		work[name] = base[name]
 		if rng.IntN(4) > 0 {
-			work[name] = propEdit(rng, base[name], strings.ToUpper(name[:1]))
+			work[name] = edit(rng, base[name], strings.ToUpper(name[:1]))
 		}
 	}
 	target := names[rng.IntN(2)]
@@ -177,7 +193,7 @@ func propCase(t *testing.T, seed uint64) bool {
 	var rng2 diff.Range
 	if selection {
 		var ok bool
-		if rng2, ok = hb.diff().dv.Selection(); !ok || !changedIn(f, rng2) {
+		if rng2, ok = hb.diff().dv.Selection(); !ok || !hasChangedRowIn(f, rng2) {
 			return false
 		}
 	} else {
@@ -189,12 +205,13 @@ func propCase(t *testing.T, seed uint64) bool {
 		rng2 = diff.Range{Start: f.Hunks[hk].Start, End: f.Hunks[hk].End}
 	}
 	place := placePos(f, rng2.Start)
-	desc := fmt.Sprintf("seed %d staged=%v target=%s range=%v selection=%v place=%v", seed, staged, target, rng2, selection, place)
+	desc := fmt.Sprintf("seed %d unique=%v staged=%v target=%s range=%v selection=%v place=%v", seed, unique, staged, target, rng2, selection, place)
 
 	backKey, plainKey := "S", "s"
 	if staged {
 		backKey, plainKey = "U", "u"
 	}
+	cursorBefore, _ := hb.diff().dv.CursorLine()
 	hb.doOp(backKey)
 	hs.doOp(plainKey)
 
@@ -211,60 +228,142 @@ func propCase(t *testing.T, seed uint64) bool {
 		}
 	}
 
-	files := map[string]diff.File{}
-	for _, name := range names {
-		if nf, ok := propDiff(t, rb, staged, name); ok {
-			files[name] = nf
-		}
-	}
-	if len(files) == 0 {
-		return true
-	}
 	d := hb.diff()
 	idx, onLine := d.dv.CursorLine()
 	if !d.hasFile || !onLine {
 		t.Fatalf("%s: the view has changes and the cursor is not on a code line:\n%s", desc, hb.screen())
 	}
-	shown, nf := false, d.dv.File()
-	if _, shown = d.dv.ScreenRow(idx); !shown {
+	if _, shown := d.dv.ScreenRow(idx); !shown {
 		t.Errorf("%s: the cursor line is not in view:\n%s", desc, hb.screen())
 	}
-	if l := nf.Lines[idx]; !isChanged(l) {
-		t.Fatalf("%s: the cursor is on a %s line %q of %s:\n%s", desc, kindName(l.Kind), l.Text, d.path, hb.screen())
+	takes := takesOf(doStage)
+	if staged {
+		takes = takesOf(doUnstage)
 	}
-	tf, targetLeft := files[target]
-	if !targetLeft {
+	var other *diff.File
+	if af, ok := propDiff(t, rb, staged, "a.txt"); ok && target == "b.txt" {
+		other = &af
+	}
+	if unique {
+		wantModelLanding(t, hb, desc, f, rng2, true, target, cursorBefore, other, "a.txt")
 		return true
 	}
-	entirely, partly := false, false
-	for _, h := range tf.Hunks {
-		entirely = entirely || placePos(tf, h.End-1) < place
-		partly = partly || placePos(tf, h.Start) <= place
-	}
-	switch {
-	case entirely:
-		if d.path != target {
-			t.Fatalf("%s: a hunk lies above the place and the cursor left %s for %s:\n%s", desc, target, d.path, hb.screen())
-		}
-		if pos := placePos(nf, idx); pos > place {
-			t.Errorf("%s: the cursor is at position %v, below the place:\n%s", desc, pos, hb.screen())
-		}
-	case !partly && target == "b.txt" && !(selection && changedBefore(f, rng2)):
-		if af, ok := files["a.txt"]; ok {
-			last := af.Hunks[len(af.Hunks)-1]
-			if d.path != "a.txt" || idx != last.Start {
-				t.Errorf("%s: no hunk lies above the place; the cursor is on %s index %d, want the last hunk of a.txt at %d:\n%s", desc, d.path, idx, last.Start, hb.screen())
-			}
-		}
-	}
+	wantUsefulLanding(t, hb, desc, true, takes, other != nil && d.path == target)
 	return true
 }
 
-func changedBefore(f diff.File, r diff.Range) bool {
-	for _, h := range f.Hunks {
-		if h.End > r.Start && h.Start < r.End && h.Start < r.Start {
-			return true
+func hasChangedRowIn(f diff.File, r diff.Range) bool {
+	return slices.ContainsFunc(f.Lines[r.Start:r.End], isChanged)
+}
+
+// modelHunk is the hunk of the last changed row of r (the first one, when back is true).
+func modelHunk(f diff.File, r diff.Range, back bool) (int, bool) {
+	edge := -1
+	for i := r.Start; i < r.End; i++ {
+		if isChanged(f.Lines[i]) && (edge < 0 || !back) {
+			edge = i
 		}
 	}
-	return false
+	if edge < 0 {
+		return 0, false
+	}
+	return diff.HunkAt(f, edge)
+}
+
+// modelInFile is the model of the rule in one file where each changed row outside r is a row that the key takes:
+// the nearest changed row after r in its hunk, else the start of the next hunk; the mirror when back is true.
+func modelInFile(f diff.File, r diff.Range, back bool) (int, bool) {
+	at, ok := modelHunk(f, r, back)
+	if !ok {
+		return 0, false
+	}
+	h := f.Hunks[at]
+	if back {
+		for i := min(r.Start, h.End) - 1; i >= h.Start; i-- {
+			if isChanged(f.Lines[i]) {
+				return i, true
+			}
+		}
+		if at > 0 {
+			return f.Hunks[at-1].Start, true
+		}
+		return 0, false
+	}
+	for i := max(r.End, h.Start); i < h.End; i++ {
+		if isChanged(f.Lines[i]) {
+			return i, true
+		}
+	}
+	if at+1 < len(f.Hunks) {
+		return f.Hunks[at+1].Start, true
+	}
+	return 0, false
+}
+
+// modelOtherSide is the model of the rule when nothing remains in the direction of the key: the nearest changed row of the same hunk on the other side of r.
+func modelOtherSide(f diff.File, r diff.Range, back bool) (int, bool) {
+	at, ok := modelHunk(f, r, back)
+	if !ok {
+		return 0, false
+	}
+	h := f.Hunks[at]
+	if back {
+		for i := max(r.End, h.Start); i < h.End; i++ {
+			if isChanged(f.Lines[i]) {
+				return i, true
+			}
+		}
+		return 0, false
+	}
+	for i := min(r.Start, h.End) - 1; i >= h.Start; i-- {
+		if isChanged(f.Lines[i]) {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// wantModelLanding checks the cursor against the model of the rule (D11 and the other side). other is the file that comes next in the direction of the key
+// and has work for it (nil when none). The row of that file is its first hunk start, or its last one when back is true.
+func wantModelLanding(t *testing.T, h *harness, desc string, f diff.File, r diff.Range, back bool, target string, cursorBefore int, other *diff.File, otherPath string) {
+	t.Helper()
+	wantPath, wantIdx := target, cursorBefore
+	if row, ok := modelInFile(f, r, back); ok {
+		wantIdx = row
+	} else if other != nil {
+		wantPath, wantIdx = otherPath, other.Hunks[0].Start
+		if back {
+			wantIdx = other.Hunks[len(other.Hunks)-1].Start
+		}
+	} else if row, ok := modelOtherSide(f, r, back); ok {
+		wantIdx = row
+	}
+	d := h.diff()
+	if idx, _ := d.dv.CursorLine(); d.path != wantPath || idx != wantIdx {
+		t.Errorf("%s: the cursor is on %s row %d, want %s row %d:\n%s", desc, d.path, idx, wantPath, wantIdx, h.screen())
+	}
+}
+
+// wantUsefulLanding is the check for repeated lines, where git can stage another equal row than the selected one.
+// The cursor must be on a row that the key can take, or no such row may lie in the direction of the key from the cursor.
+func wantUsefulLanding(t *testing.T, h *harness, desc string, back bool, takes func(diff.Stage) bool, otherWork bool) {
+	t.Helper()
+	d := h.diff()
+	idx, ok := d.dv.CursorLine()
+	if !ok {
+		t.Fatalf("%s: the cursor is not on a code line:\n%s", desc, h.screen())
+	}
+	f := d.dv.File()
+	if l := f.Lines[idx]; isChanged(l) && takes(l.Stage) {
+		return
+	}
+	for i, l := range f.Lines {
+		if isChanged(l) && takes(l.Stage) && (back && i < idx || !back && i > idx) {
+			t.Errorf("%s: the cursor is on row %d with stage %v, and row %d lies in the direction of the key and is a row for it:\n%s", desc, idx, f.Lines[idx].Stage, i, h.screen())
+			return
+		}
+	}
+	if otherWork {
+		t.Errorf("%s: the cursor stays on row %d though another file has work in the direction of the key:\n%s", desc, idx, h.screen())
+	}
 }

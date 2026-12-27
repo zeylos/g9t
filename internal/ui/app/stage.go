@@ -62,220 +62,13 @@ type stageTarget struct {
 	paths   []string
 	object  string
 	patch   string
-	file    string
 	preview []string
 	check   func(ctx context.Context) error
-	after   *nextHunk
+	after   *changeGoal
 	// back is true for S and U: the files that stay go before the acted files, and the cursor goes backward.
 	back bool
-}
-
-// The stage does not change the worktree, so compare-side line numbers stay valid.
-// The unstage changes the index, which is the compare side, so the anchor of u uses the numbers that the index has after the unstage.
-type nextHunk struct {
-	path string
-	// line is the compare-side line that locates the target. 0 means the end of the file.
-	line int
-	seq  uint64
-	// back is the number of lines from the line at line up to the target. It is not 0 for a removed line.
-	back int
-	// remaining is true when the target is a changed line that the stage left in the hunk.
-	remaining  bool
-	lastInFile bool
-	// before is true for S and U. Then line and down give the place of the acted lines, and pick the last changed line that stays before them.
-	// A position survives the reload. A hunk index does not, because git can realign repeated lines.
-	before bool
-	// down is the number of lines from the line at line down to the target. With line at 0, it is the index of the target.
-	down int
-	pick *position
-	// place is set for s and u on a selection: the row after the line before the selection. A landing that fails falls back to the changed line nearest to it.
-	place *position
-	// at is the position of the target when it lies before the selection. Lines before the acted lines keep their numbers.
-	at *position
-	// nearUp is true when the target lies before the selection. Then the net takes the line above the place on a tie.
-	nearUp bool
-}
-
-type position struct{ line, down int }
-
-func stageAnchorBefore(f diff.File, path string, r diff.Range) *nextHunk {
-	at := positionOf(f, r.Start)
-	// Git can move removed lines across the line at line, so the place is the row just after that line, not a count of rows.
-	at.down = min(at.down, 1)
-	if at.line == 0 {
-		at.down = 0
-	}
-	return &nextHunk{path: path, before: true, line: at.line, down: at.down, pick: remainingBefore(f, r)}
-}
-
-// placeBefore is the place just after the last numbered line before the row idx. The row idx itself can leave the view.
-func placeBefore(f diff.File, idx int) position {
-	for i := idx - 1; i >= 0; i-- {
-		if l := f.Lines[i]; l.New > 0 && l.Kind != diff.Gap {
-			return position{line: l.New, down: idx - i}
-		}
-	}
-	return position{down: idx}
-}
-
-func positionOf(f diff.File, idx int) position {
-	anchor := idx
-	for anchor >= 0 && (f.Lines[anchor].New == 0 || f.Lines[anchor].Kind == diff.Gap) {
-		anchor--
-	}
-	if anchor < 0 {
-		return position{down: idx}
-	}
-	return position{line: f.Lines[anchor].New, down: idx - anchor}
-}
-
-// remainingBefore locates the last changed line that a stage leaves in the hunks of the range before its start.
-func remainingBefore(f diff.File, r diff.Range) *position {
-	pick := -1
-	for _, h := range f.Hunks {
-		if h.End <= r.Start || h.Start >= r.End {
-			continue
-		}
-		for i := h.Start; i < min(h.End, r.Start); i++ {
-			if l := f.Lines[i]; l.Kind == diff.Added || l.Kind == diff.Removed {
-				pick = i
-			}
-		}
-	}
-	if pick < 0 {
-		return nil
-	}
-	p := positionOf(f, pick)
-	return &p
-}
-
-// effect says how an action changes the compare-side rows of its range. A stage leaves them alone.
-// An unstage changes the index: an added line leaves it, and a removed line comes back as a context row.
-type effect struct {
-	f       diff.File
-	r       diff.Range
-	unstage bool
-}
-
-// shift gives how much the action changes the compare-side number of the line at idx.
-func (e effect) shift(idx int) int {
-	if !e.unstage {
-		return 0
-	}
-	n := 0
-	for i := e.r.Start; i < min(idx, e.r.End); i++ {
-		switch e.f.Lines[i].Kind {
-		case diff.Removed:
-			n++
-		case diff.Added:
-			n--
-		}
-	}
-	return n
-}
-
-// shown tells whether the line at idx stays a row of the view after the action.
-func (e effect) shown(idx int) bool {
-	if idx < e.r.Start || idx >= e.r.End {
-		return true
-	}
-	return e.unstage && e.f.Lines[idx].Kind == diff.Removed
-}
-
-func stageAnchor(f diff.File, path string, r diff.Range, k stageKind) *nextHunk {
-	e := effect{f: f, r: r, unstage: k == doUnstage}
-	if n := remainingAfter(f, path, e); n != nil {
-		return n
-	}
-	return nextHunkAfter(f, path, e)
-}
-
-// lineAfter returns the first compare-side line number from index from on, and its index. At the end of the file it returns 0 and the number of lines.
-// The index lets the caller count the Gap lines and the removed lines that lie before the line.
-// It skips the added lines that the action removes from the compare side.
-func (e effect) lineAfter(from int) (line, at int) {
-	for i := from; i < len(e.f.Lines); i++ {
-		l := e.f.Lines[i]
-		if l.New > 0 && !(e.unstage && l.Kind == diff.Added && i >= e.r.Start && i < e.r.End) {
-			return l.New, i
-		}
-	}
-	return 0, len(e.f.Lines)
-}
-
-func (e effect) number(line, at int) int {
-	if line == 0 {
-		return 0
-	}
-	return line + e.shift(at)
-}
-
-func nextHunkAfter(f diff.File, path string, e effect) *nextHunk {
-	r := e.r
-	start, ok := diff.NextHunk(f, r.End-1)
-	if !ok {
-		return &nextHunk{path: path, lastInFile: true}
-	}
-	h, _ := diff.HunkAt(f, start)
-	hk := f.Hunks[h]
-	line, at := e.lineAfter(hk.End)
-	line = e.number(line, at)
-	if at > hk.End {
-		// A Gap or a deletion-only hunk lies between the target and the line, so a hunk search by line would stop one hunk too far.
-		return &nextHunk{path: path, line: line, back: at - hk.Start, remaining: true}
-	}
-	return &nextHunk{path: path, line: line}
-}
-
-// remainingAfter locates the first changed line that a partial stage leaves in the hunks of the range. It prefers a line after the range.
-func remainingAfter(f diff.File, path string, e effect) *nextHunk {
-	r := e.r
-	pick := -1
-	for _, h := range f.Hunks {
-		if h.End <= r.Start || h.Start >= r.End {
-			continue
-		}
-		for i := h.Start; i < h.End; i++ {
-			l := f.Lines[i]
-			if (l.Kind != diff.Added && l.Kind != diff.Removed) || (i >= r.Start && i < r.End) {
-				continue
-			}
-			if pick < 0 || (pick < r.End && i >= r.End) {
-				pick = i
-			}
-		}
-	}
-	if pick < 0 {
-		return nil
-	}
-	if pick < r.Start {
-		p := positionOf(f, pick)
-		return &nextHunk{path: path, remaining: true, at: &p, nearUp: true}
-	}
-	if f.Lines[pick].Kind == diff.Added {
-		return &nextHunk{path: path, line: f.Lines[pick].New + e.shift(pick), remaining: true}
-	}
-	end := pick
-	for end < len(f.Lines) && f.Lines[end].Kind == diff.Removed {
-		end++
-	}
-	line, at := e.lineAfter(end)
-	line = e.number(line, at)
-	back := 0
-	for i := pick; i < at; i++ {
-		// With no line after, GoToChangeBefore counts from the end of the last hunk, and the rows that become context rows lie below it.
-		if e.shown(i) && (line > 0 || i < r.Start || i >= r.End) {
-			back++
-		}
-	}
-	return &nextHunk{path: path, line: line, back: back, remaining: true}
-}
-
-func (t stageTarget) where() string {
-	if t.file == "" {
-		return ""
-	}
-	return " of " + t.file
+	// done is the success message, when it is not the verb and the object.
+	done string
 }
 
 // discardPrep is the data of a discard confirmation. A load command reads it.
@@ -284,90 +77,25 @@ type discardPrep struct {
 	info   git.DiscardInfo
 }
 
-func (s *diffScreen) inUnstagedView() bool {
-	p := s.pair
-	return p.Kind == git.PairSides && p.Base.Kind == git.SideIndex && p.Compare.Kind == git.SideWorktree
-}
-
+// inStagedView tells that the screen shows HEAD against the index, the one pair outside the changes screen where C works.
 func (s *diffScreen) inStagedView() bool {
 	p := s.pair
 	return p.Kind == git.PairSides && p.Base.Kind == git.SideRef && p.Base.Ref == "HEAD" && p.Compare.Kind == git.SideIndex
 }
 
-func (s *diffScreen) stageWorks(k stageKind) bool {
-	if k == doUnstage {
-		return s.inStagedView()
-	}
-	return s.inUnstagedView()
-}
-
-func stageWarning(k stageKind) string {
-	if k == doUnstage {
-		return "Unstage works in the view of the staged changes (:diff HEAD INDEX)"
-	}
-	return k.label() + " works in the view of the unstaged changes (:diff)"
+func stageRefusal(k stageKind) string {
+	return k.label() + " works in the changes view (:diff)"
 }
 
 func (s *diffScreen) stageKey(a *Model, act keys.Action) tea.Cmd {
 	k := stageKindOf(act)
-	back := isBackKey(act)
+	if !s.inChanges() {
+		return a.warn(stageRefusal(k))
+	}
 	if a.opBusy() {
 		return a.warn(opBusyText)
 	}
-	if !s.stageWorks(k) {
-		return a.warn(stageWarning(k))
-	}
-	if !s.bodyFocused {
-		if back {
-			return nil
-		}
-		return s.stageTree(a, k)
-	}
-	if s.onCard() {
-		return a.warn("Not available on a comment card")
-	}
-	return s.stageBody(a, k, back)
-}
-
-func (s *diffScreen) stageTree(a *Model, k stageKind) tea.Cmd {
-	cursor, isDir, ok := s.tr.CursorPath()
-	if !ok {
-		return a.warn(noChanges)
-	}
-	selected := s.tr.HasSelection()
-	paths := s.tr.Selected()
-	t, warning := s.treeTarget(paths)
-	if warning != "" {
-		return a.warn(warning)
-	}
-	if isDir && !selected && len(t.paths) > 1 {
-		t.object = cursor + "/"
-	}
-	return s.stageRun(a, k, t)
-}
-
-// treeTarget keeps the files that have a change. A rename needs both of its paths.
-func (s *diffScreen) treeTarget(files []string) (stageTarget, string) {
-	var t stageTarget
-	for _, p := range files {
-		c, ok := s.changeFor(p)
-		if !ok || c.Status == 0 {
-			continue
-		}
-		t.preview = append(t.preview, p)
-		t.paths = append(t.paths, strings.TrimSuffix(c.Path, "/"))
-		if c.Status == 'R' && c.OldPath != "" {
-			t.paths = append(t.paths, c.OldPath)
-		}
-	}
-	if len(t.preview) == 0 {
-		return t, "No change to act on"
-	}
-	t.object = t.preview[0]
-	if len(t.preview) > 1 {
-		t.object = strconv.Itoa(len(t.preview)) + " files"
-	}
-	return t, ""
+	return s.changesKey(a, k, isBackKey(act))
 }
 
 func (s *diffScreen) conflictOrNested(k stageKind, t stageTarget) string {
@@ -384,63 +112,6 @@ func (s *diffScreen) conflictOrNested(k stageKind, t stageTarget) string {
 		}
 	}
 	return ""
-}
-
-func (s *diffScreen) stageBody(a *Model, k stageKind, back bool) tea.Cmd {
-	f := s.dv.File()
-	if !s.hasFile {
-		return a.warn(noChanges)
-	}
-	if f.Binary || len(f.Lines) == 0 || f.Status == 'U' {
-		return s.stageFiles(a, k, []string{s.path}, back)
-	}
-	dir := diff.Reverse
-	if k == doStage {
-		dir = diff.Forward
-	}
-	rng, hasRange := s.dv.Selection()
-	var patch, object string
-	var err error
-	selected := s.dv.HasSelection() && hasRange
-	switch {
-	case selected:
-		if !changedIn(f, rng) {
-			return a.warn("No changed line in the selection")
-		}
-		patch, err = diff.Patch(f, rng, dir)
-		object = s.linesText(f, rng)
-	default:
-		hunk, ok := s.cursorHunk(a)
-		if !ok {
-			return a.warn("No hunk under the cursor")
-		}
-		h := f.Hunks[hunk]
-		rng = diff.Range{Start: h.Start, End: h.End}
-		patch, err = diff.HunkPatch(f, hunk, dir)
-		object = "the hunk at line " + strconv.Itoa(s.firstLine(f, rng))
-	}
-	if err != nil {
-		if f.Status == 'T' || (strings.ContainsRune("AD?", rune(f.Status)) && !f.Partial && coversFile(f, rng)) {
-			return s.stageFiles(a, k, []string{s.path}, back)
-		}
-		return a.warn("No patch for these lines: " + plainError(err))
-	}
-	if f.Status == '?' && k == doDiscard && !f.Partial && coversFile(f, rng) {
-		return s.stageFiles(a, k, []string{s.path}, back)
-	}
-	t := stageTarget{patch: patch, file: s.path, object: object, preview: []string{s.path}, paths: []string{s.path}, check: s.fileCheck(a)}
-	t.back = back
-	switch {
-	case back:
-		t.after = stageAnchorBefore(f, s.path, rng)
-	case k != doDiscard:
-		t.after = stageAnchor(f, s.path, rng, k)
-		if selected {
-			p := placeBefore(f, rng.Start)
-			t.after.place = &p
-		}
-	}
-	return s.stageRun(a, k, t)
 }
 
 // cursorHunk returns the hunk whose changed lines or context lines hold the cursor line.
@@ -479,51 +150,6 @@ func hunkAt(f diff.File, idx, ctx int) (int, bool) {
 		best, bestDist = i, d
 	}
 	return best, best >= 0
-}
-
-// fileCheck returns the check that the file still has the diff that the view shows. It runs before the patch applies.
-func (s *diffScreen) fileCheck(a *Model) func(ctx context.Context) error {
-	if s.mark == "" {
-		return nil
-	}
-	repo, rp, change, ctxArg, mark := a.repo, s.rp, s.markChange, s.markCtx, s.mark
-	return func(ctx context.Context) error {
-		raw, err := repo.FileDiff(ctx, rp, change, ctxArg)
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if err != nil || diffMark(raw) != mark {
-			return errFileChanged
-		}
-		return nil
-	}
-}
-
-func (s *diffScreen) stageFiles(a *Model, k stageKind, files []string, back bool) tea.Cmd {
-	t, warning := s.treeTarget(files)
-	if warning != "" {
-		return a.warn(warning)
-	}
-	t.back = back
-	return s.stageRun(a, k, t)
-}
-
-func changedIn(f diff.File, r diff.Range) bool {
-	for _, l := range f.Lines[r.Start:r.End] {
-		if l.Kind == diff.Added || l.Kind == diff.Removed {
-			return true
-		}
-	}
-	return false
-}
-
-func coversFile(f diff.File, r diff.Range) bool {
-	for i, l := range f.Lines {
-		if (l.Kind == diff.Added || l.Kind == diff.Removed) && (i < r.Start || i >= r.End) {
-			return false
-		}
-	}
-	return true
 }
 
 // shownLines gives the line numbers that the user sees: the compare side, or the base side when the range only removes lines.
@@ -568,32 +194,19 @@ func (s *diffScreen) stageRun(a *Model, k stageKind, t stageTarget) tea.Cmd {
 	if k == doDiscard {
 		return s.discardPrepare(a, t)
 	}
-	return s.startStage(a, k, t)
+	return s.changesBegin(a, k, t, git.DiscardInfo{})
 }
 
-func (s *diffScreen) startStage(a *Model, k stageKind, t stageTarget) tea.Cmd {
-	return s.begin(a, k, t, git.DiscardInfo{})
-}
-
-// begin starts the action. The keys of the view wait until the refresh that follows it shows the new state.
-func (s *diffScreen) begin(a *Model, k stageKind, t stageTarget, info git.DiscardInfo) tea.Cmd {
-	if a.opBusy() {
-		return a.warn(opBusyText)
-	}
-	o := s.stageOp(a, k, t, info)
-	s.rememberNeighbors(t)
+func (s *diffScreen) launch(a *Model, o op, pin diffview.Side) tea.Cmd {
 	s.after = nil
 	s.endSelection()
 	s.settling = true
-	s.pin = diffview.SideCompare
-	if k != doStage {
-		s.pin = diffview.SideBase
-	}
+	s.pin = pin
 	return a.startOp(o)
 }
 
 // anchor returns the target of the last stage, but only for the refresh that this stage started.
-func (s *diffScreen) anchor() *nextHunk {
+func (s *diffScreen) anchor() *changeGoal {
 	if n := s.after; n != nil && s.chain >= n.seq {
 		return n
 	}
@@ -627,26 +240,31 @@ func (s *diffScreen) stageOp(a *Model, k stageKind, t stageTarget, info git.Disc
 			if s.after != nil {
 				s.after.seq = a.opSeq
 			}
-			return a.info(k.past() + " " + t.object + t.where())
+			if t.done != "" {
+				return a.info(t.done)
+			}
+			return a.info(k.past() + " " + t.object)
 		},
 	}
+	var write func(ctx context.Context) (string, error)
 	switch {
 	case t.patch != "":
 		cached, reverse := k != doDiscard, k != doStage
-		o.run = func(ctx context.Context) (string, error) {
-			if t.check != nil {
-				if err := t.check(ctx); err != nil {
-					return "", err
-				}
-			}
-			return repo.ApplyPatch(ctx, t.patch, cached, reverse)
-		}
+		write = func(ctx context.Context) (string, error) { return repo.ApplyPatch(ctx, t.patch, cached, reverse) }
 	case k == doStage:
-		o.run = func(ctx context.Context) (string, error) { return repo.Stage(ctx, t.paths) }
+		write = func(ctx context.Context) (string, error) { return repo.Stage(ctx, t.paths) }
 	case k == doUnstage:
-		o.run = func(ctx context.Context) (string, error) { return repo.Unstage(ctx, t.paths) }
+		write = func(ctx context.Context) (string, error) { return repo.Unstage(ctx, t.paths) }
 	default:
-		o.run = func(ctx context.Context) (string, error) { return repo.DiscardFiles(ctx, info) }
+		write = func(ctx context.Context) (string, error) { return repo.DiscardFiles(ctx, info) }
+	}
+	o.run = func(ctx context.Context) (string, error) {
+		if t.check != nil {
+			if err := t.check(ctx); err != nil {
+				return "", err
+			}
+		}
+		return write(ctx)
 	}
 	return o
 }
@@ -683,7 +301,7 @@ func (s *diffScreen) onDiscardPrep(a *Model, m loaded[discardPrep]) tea.Cmd {
 }
 
 func (a *Model) confirmDiscard(s *diffScreen, t stageTarget, info git.DiscardInfo) {
-	yes := func() tea.Cmd { return s.begin(a, doDiscard, t, info) }
+	yes := func() tea.Cmd { return s.changesBegin(a, doDiscard, t, info) }
 	if t.patch != "" {
 		a.askConfirm("Discard?", patchConfirmLines(s, t), "Discard", yes)
 		return
@@ -779,9 +397,9 @@ func (s *diffScreen) takeNeighbors(a *Model) []string {
 	if len(s.neighbors) == 0 || a.op != nil || s.dirty {
 		return nil
 	}
-	list := s.neighbors
-	s.neighbors = nil
-	if !s.bodyFocused {
+	list, acted := s.neighbors, s.acted
+	s.neighbors, s.acted = nil, nil
+	if !s.bodyFocused && !slices.ContainsFunc(acted, s.hasChange) {
 		if p := s.firstListed(list); p != "" {
 			s.tr.MoveTo(p)
 		}

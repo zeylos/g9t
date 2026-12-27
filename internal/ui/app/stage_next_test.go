@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -74,8 +75,12 @@ func TestStageMovesToNextHunkInMiddle(t *testing.T) {
 	h.openBody("a.txt")
 	h.goLine(diff.Removed, "l12")
 	h.doOp("s")
-	h.wantExactMessage("Staged the hunk at line 12 of a.txt")
+	h.wantExactMessage("Staged hunk (2 lines)")
 	h.wantCursorOn("a.txt", diff.Removed, "l25")
+	if got := h.rows(); !slices.Contains(got, "-Sl12") || !slices.Contains(got, "+SA12") {
+		t.Errorf("rows %q", got)
+	}
+	wantState(t, r, "a.txt", trio{index: stageLines(30, map[int]string{12: "A12"})})
 }
 
 func TestStageFirstHunkMovesToSecondHunk(t *testing.T) {
@@ -131,11 +136,12 @@ func TestStageLastHunkOfLastFileStays(t *testing.T) {
 	h.openBody("c.txt")
 	h.goLine(diff.Removed, "l25")
 	h.doOp("s")
-	h.wantExactMessage("Staged the hunk at line 25 of c.txt")
+	h.wantExactMessage("Staged hunk (2 lines)")
 	d := h.diff()
 	if d.path != "c.txt" || !d.bodyFocused {
 		t.Errorf("the body shows %q:\n%s", d.path, h.screen())
 	}
+	h.wantCursor("c.txt -Sl25")
 }
 
 func TestStageOnlyHunkOfFileMovesToNextFile(t *testing.T) {
@@ -155,8 +161,8 @@ func TestStageSelectionStaysInHunkWithRemainingLines(t *testing.T) {
 	h.goLine(diff.Removed, "l03")
 	h.keys("V")
 	h.doOp("s")
-	h.wantExactMessage("Staged line 3 of a.txt")
-	h.wantCursorOn("a.txt", diff.Removed, "l04")
+	h.wantExactMessage("Staged 1 line")
+	h.wantCursor("a.txt -Ul04")
 }
 
 func TestStageSelectionInMiddleOfHunkGoesToLineAfterIt(t *testing.T) {
@@ -206,7 +212,7 @@ func TestStageSelectionOfFirstLinesGoesToFirstRemainingLine(t *testing.T) {
 	h.goLine(diff.Added, "N01")
 	h.keys("V", "j")
 	h.doOp("s")
-	h.wantCursorOn("v.txt", diff.Added, "N03")
+	h.wantCursor("v.txt +UN03")
 }
 
 func TestStageSelectionInMiddleGoesToFirstRemainingLineAfterIt(t *testing.T) {
@@ -219,14 +225,17 @@ func TestStageSelectionInMiddleGoesToFirstRemainingLineAfterIt(t *testing.T) {
 	h.wantCursorLine("v.txt", diff.Added, "N07")
 }
 
+// The old rule went to the first remaining row before the selection. D11 goes to the next hunk with work.
 func TestStageSelectionOfLastLinesGoesToFirstRemainingLineBeforeIt(t *testing.T) {
 	t.Parallel()
-	h := newHarness(t, valueRepo(t), 120, 36)
+	r := valueRepo(t)
+	h := newHarness(t, r, 120, 36)
 	h.openBody("v.txt")
 	h.goLine(diff.Added, "N09")
 	h.keys("V", "j")
 	h.doOp("s")
-	h.wantCursorLine("v.txt", diff.Added, "N01")
+	h.wantCursor("v.txt -Ul28")
+	wantState(t, r, "v.txt", trio{index: stageLines(30, map[int]string{10: "l10\nN09\nN10"})})
 }
 
 func TestStageSelectionOfRemovedLinesGoesToFirstRemainingRemovedLine(t *testing.T) {
@@ -236,7 +245,7 @@ func TestStageSelectionOfRemovedLinesGoesToFirstRemainingRemovedLine(t *testing.
 	h.goLine(diff.Removed, "l11")
 	h.keys("V", "j")
 	h.doOp("s")
-	h.wantCursorOn("d.txt", diff.Removed, "l13")
+	h.wantCursor("d.txt -Ul13")
 }
 
 func TestStageSelectionInMiddleOfRemovedLines(t *testing.T) {
@@ -249,6 +258,7 @@ func TestStageSelectionInMiddleOfRemovedLines(t *testing.T) {
 	h.wantCursorLine("d.txt", diff.Removed, "l16")
 }
 
+// The old rule went to the first remaining row before the selection. D11 goes to the next hunk with work, in the next file.
 func TestStageSelectionOfLastRemovedLinesGoesBeforeIt(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, valueRepo(t), 120, 36)
@@ -256,7 +266,7 @@ func TestStageSelectionOfLastRemovedLinesGoesBeforeIt(t *testing.T) {
 	h.goLine(diff.Removed, "l19")
 	h.keys("V", "j")
 	h.doOp("s")
-	h.wantCursorOn("d.txt", diff.Removed, "l11")
+	h.wantCursor("v.txt +UN01")
 }
 
 func TestStageSelectionOfUntrackedFileStaysInFile(t *testing.T) {
@@ -292,12 +302,15 @@ func TestStageFallsBackToSameCompareLineWhenAnchorIsLost(t *testing.T) {
 	r := nextHunkRepo(t)
 	h := newHarness(t, r, 120, 36)
 	h.openBody("a.txt")
-	h.goLine(diff.Added, "A12")
+	h.goTo("+UA12")
 	h.keys("s")
 	cmd := h.landLater()
-	h.diff().after.line = 9999
+	if h.diff().after == nil || h.diff().after.row == nil {
+		t.Fatalf("no goal row after the stage: %+v", h.diff().after)
+	}
+	h.diff().after.row = &diff.RowRef{Num: 9999}
 	h.run(cmd)
-	h.wantCursorLine("a.txt", diff.Context, "A12")
+	h.wantCursor("a.txt +SA12")
 }
 
 func TestStageQueuedKeyStopsAtFileBoundary(t *testing.T) {
@@ -310,11 +323,11 @@ func TestStageQueuedKeyStopsAtFileBoundary(t *testing.T) {
 	if d := h.diff(); d.path != "c.txt" {
 		t.Fatalf("the body shows %q:\n%s", d.path, h.screen())
 	}
-	wantNote(t, h, "Staged the hunk at line 5 of b.txt")
+	wantNote(t, h, "Staged hunk (2 lines)")
 	if got := cachedText(r); strings.Contains(got, "C3") || strings.Contains(got, "C25") {
 		t.Errorf("c.txt is staged:\n%s", got)
 	}
-	h.wantCursorOn("c.txt", diff.Removed, "l03")
+	h.wantCursor("c.txt -Ul03")
 }
 
 func TestStageBeginClearsTheOldTarget(t *testing.T) {
@@ -322,8 +335,8 @@ func TestStageBeginClearsTheOldTarget(t *testing.T) {
 	h := newHarness(t, nextHunkRepo(t), 120, 36)
 	h.openBody("a.txt")
 	d := h.diff()
-	d.after = &nextHunk{path: "a.txt", line: 12}
-	h.run(d.startStage(h.a, doStage, stageTarget{paths: []string{"b.txt"}, object: "b.txt", preview: []string{"b.txt"}}))
+	d.after = &changeGoal{path: "a.txt"}
+	h.run(d.stageRun(h.a, doStage, stageTarget{paths: []string{"b.txt"}, object: "b.txt", preview: []string{"b.txt"}}))
 	if d.after != nil {
 		t.Error("the old target stays")
 	}
@@ -335,12 +348,12 @@ func TestOnFileErrorsClearTheTarget(t *testing.T) {
 	h := newHarness(t, nextHunkRepo(t), 120, 36)
 	d := h.diff()
 	key := d.key("file")
-	d.after = &nextHunk{path: "a.txt", line: 12}
+	d.after = &changeGoal{path: "a.txt"}
 	h.send(loaded[fileResult]{key: key, seq: h.a.seqs[key], err: errors.New("boom")})
 	if d.after != nil {
 		t.Error("the target stays after a failed load")
 	}
-	d.after = &nextHunk{path: "a.txt", line: 12}
+	d.after = &changeGoal{path: "a.txt"}
 	h.send(loaded[fileResult]{key: key, seq: h.a.seqs[key], value: fileResult{
 		change: git.FileChange{Path: "a.txt", Status: 'M'}, err: errors.New("read failed"),
 	}})
@@ -354,7 +367,7 @@ func TestListAndResolveErrorsClearTheTarget(t *testing.T) {
 	h := newHarness(t, nextHunkRepo(t), 120, 36)
 	d := h.diff()
 	for _, key := range []string{d.key("files"), d.key("resolve")} {
-		d.after = &nextHunk{path: "a.txt", line: 12}
+		d.after = &changeGoal{path: "a.txt"}
 		switch key {
 		case d.key("files"):
 			h.send(loaded[[]git.FileChange]{key: key, seq: h.a.seqs[key], err: errors.New("boom")})
@@ -372,7 +385,7 @@ func TestEmptyListClearsTheTarget(t *testing.T) {
 	h := newHarness(t, nextHunkRepo(t), 120, 36)
 	d := h.diff()
 	key := d.key("files")
-	d.after = &nextHunk{path: "a.txt", line: 12}
+	d.after = &changeGoal{path: "a.txt"}
 	h.send(loaded[[]git.FileChange]{key: key, seq: h.a.seqs[key]})
 	if d.after != nil {
 		t.Error("the target stays after an empty list")
@@ -461,7 +474,7 @@ func TestStageTargetIsForTheChainOfTheAction(t *testing.T) {
 	h := newHarness(t, nextHunkRepo(t), 120, 36)
 	h.openBody("a.txt")
 	d := h.diff()
-	d.after = &nextHunk{path: "a.txt", line: 12, seq: 5}
+	d.after = &changeGoal{path: "a.txt", seq: 5}
 	h.a.opSeq = 5
 	d.chain = 4
 	if d.anchor() != nil {
@@ -480,13 +493,14 @@ func TestStageTargetIsForTheChainOfTheAction(t *testing.T) {
 	}
 }
 
+// The view refuses a write while it loads, so the refresh starts after the key and before the end of the action.
 func TestStageRefreshInFlightDoesNotTakeTheTarget(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nextHunkRepo(t), 120, 36)
 	h.openBody("a.txt")
 	d := h.diff()
-	old := d.refresh(h.a, refreshFull)
 	h.keys("s")
+	old := d.refresh(h.a, refreshFull)
 	cmd := h.landLater()
 	if d.after == nil {
 		t.Fatal("no target after the stage")
@@ -548,6 +562,7 @@ func TestStageNoHunkUnderCursorKeepsCursor(t *testing.T) {
 	h.noOp()
 }
 
+// With the tree focus, the staged file stays open and the tree keeps the cursor.
 func TestStageTreeFocusMovesToNextFile(t *testing.T) {
 	t.Parallel()
 	r := nextHunkRepo(t)
@@ -555,12 +570,14 @@ func TestStageTreeFocusMovesToNextFile(t *testing.T) {
 	h.openTree("b.txt")
 	h.doOp("s")
 	d := h.diff()
-	if d.path != "c.txt" || d.bodyFocused {
+	if d.path != "b.txt" || d.bodyFocused {
 		t.Errorf("the body shows %q, focus %v", d.path, d.bodyFocused)
 	}
-	if idx, _ := d.dv.CursorLine(); d.dv.File().Lines[idx].Text != "l03" {
-		t.Errorf("the cursor is on %q", d.dv.File().Lines[idx].Text)
+	h.wantCursor("tree b.txt")
+	if got := h.rows(); !slices.Contains(got, "-Sl05") || !slices.Contains(got, "+SB5") {
+		t.Errorf("rows %q", got)
 	}
+	wantState(t, r, "b.txt", trio{index: stageLines(10, map[int]string{5: "B5"})})
 }
 
 func TestStageClickDuringOperationWins(t *testing.T) {

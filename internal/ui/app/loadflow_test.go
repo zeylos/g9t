@@ -144,10 +144,10 @@ func TestFirstFrameShowsLoading(t *testing.T) {
 	if n := strings.Count(body, "Loading..."); n < 2 {
 		t.Errorf("body and tree must show Loading...:\n%s", h.screen())
 	}
-	if h.message() != "Loading diff..." {
+	if h.message() != "Loading changes..." {
 		t.Errorf("message %q", h.message())
 	}
-	h.legendHas("View: diff", "Base: index")
+	h.legendHas("View: changes", "Base: HEAD")
 	h.run(start)
 	if h.message() != "" || strings.Contains(h.screen(), "Loading...") {
 		t.Errorf("Loading... stays after the load:\n%s", h.screen())
@@ -178,7 +178,7 @@ func TestLoadingMessageShowsWhileTheFileListLoads(t *testing.T) {
 		case nil:
 		case tea.BatchMsg:
 			queue = append(queue, m...)
-		case loaded[[]git.FileChange]:
+		case loaded[git.Changes]:
 			held = m
 		default:
 			_, next := h.a.Update(m)
@@ -188,7 +188,7 @@ func TestLoadingMessageShowsWhileTheFileListLoads(t *testing.T) {
 	if held == nil {
 		t.Fatal("no file list result")
 	}
-	if h.message() != "Loading diff..." {
+	if h.message() != "Loading changes..." {
 		t.Errorf("message %q while the files load", h.message())
 	}
 	h.send(held)
@@ -220,12 +220,12 @@ func TestLegendCountsOfLowerViewsAreCurrent(t *testing.T) {
 	h.seed(wt("b.go", 6, "First.", b0Text))
 	h.command("review")
 	h.keys("<CR>")
-	h.legendHas("review(1) > diff(")
+	h.legendHas("review(1) > changes(")
 	h.openFile("a.go")
 	h.comment(diff.Added, `"new", 1`, "Second.")
-	h.legendHas("review(2) > diff(")
+	h.legendHas("review(2) > changes(")
 	h.a.rv.rev.Comments = h.a.rv.rev.Comments[:1]
-	h.legendHas("review(1) > diff(")
+	h.legendHas("review(1) > changes(")
 }
 
 func TestOpenSelectsTheFirstFileWithAChange(t *testing.T) {

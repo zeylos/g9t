@@ -17,7 +17,7 @@ const minChangedRatio = 1.25
 var changedRows = []struct {
 	name string
 	row  Row
-}{{"added", RowAdded}, {"removed", RowRemoved}}
+}{{"added", RowAdded}, {"removed", RowRemoved}, {"staged added", RowAddedStaged}, {"staged removed", RowRemovedStaged}}
 
 var profiles = []colorprofile.Profile{colorprofile.TrueColor, colorprofile.ANSI256}
 
@@ -113,7 +113,7 @@ func TestHasChanged(t *testing.T) {
 				if th.HasChanged() {
 					t.Errorf("profile %v: the unpainted theme must have no changed part", profile)
 				}
-				for _, row := range []Row{RowPlain, RowAdded, RowRemoved} {
+				for _, row := range allRows {
 					for c := highlight.Plain; c <= highlight.Error; c++ {
 						var got, want lipgloss.Style = th.ChangedCode(c, row), th.Code(c, row, false, false)
 						if got.Render("x") != want.Render("x") {

@@ -18,7 +18,11 @@ type Line struct {
 	Text  string // no line ending and no "+", "-" or " " sign
 	NoEOL bool   // the side has no newline after this line
 	CR    bool   // the line ends with a carriage return before the newline
+	Stage Stage  // where a changed line of a merged file is
 }
+
+// Changed tells that the line is an added or a removed line.
+func (l Line) Changed() bool { return l.Kind == Added || l.Kind == Removed }
 
 // Hunk is a group of changed lines that touch each other. Start and End are a half-open range in File.Lines.
 type Hunk struct{ Start, End int }
@@ -30,7 +34,10 @@ type File struct {
 	Binary        bool
 	OldMode       string // from an "old mode" header; "" when the mode does not change
 	NewMode       string
+	OldBlob       string // from the "index" header; "" when the header is absent
+	NewBlob       string
 	Partial       bool // Lines has Gap lines and is not the full file
+	Merged        bool // Lines join the staged and the unstaged diff; each changed line has a Stage
 	Lines         []Line
 	Hunks         []Hunk
 }

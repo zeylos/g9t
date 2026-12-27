@@ -1,0 +1,24 @@
+  12  12     func Log(ctx context.Context) {                                     
+> 13     ● -     old line                                                        
+      13 ● +     new line                                                        
+  14  14         x := 1                                                          
+      15 ○ +     y := 2                                                          
+  15     ○ -     z := 3                                                          
+  16  16         return x                                                        
+         ◐ -     foo()                                                           
+      17 ○ +     foo(1)                                                          
+  17  18     }                                                                   
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 
+                                                                                 

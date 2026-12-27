@@ -41,11 +41,21 @@ func pushTableCtxs(kind keys.Context) []keys.Context {
 	return append(tableCtxs(kind), keys.PushKeys)
 }
 
+var diffCtxs = []keys.Context{keys.DiffBody, keys.Card, keys.Tree, keys.TreeDiff, keys.PushKeys}
+
+// stageActions work in the changes view only.
+var stageActions = []keys.Action{keys.Stage, keys.Unstage, keys.StageBack, keys.UnstageBack, keys.Discard}
+
+var markRows = []keyRow{
+	{"Marks", "● staged  ○ unstaged  ◐ staged, then changed", ""},
+}
+
 var viewKeysTable = []viewKeys{
-	{where: ":diff", ctxs: []keys.Context{keys.DiffBody, keys.Card, keys.Tree, keys.TreeDiff, keys.PushKeys}, yank: &diffScreen{}, extra: threadDiffRows},
+	{where: ":diff", ctxs: diffCtxs, skip: stageActions, yank: &diffScreen{}, extra: threadDiffRows},
 	{where: ":branches", ctxs: pushTableCtxs(keys.TableBranches), yank: &tableScreen{kind: kindBranches}},
 	{where: ":tags", ctxs: pushTableCtxs(keys.TableTags), yank: &tableScreen{kind: kindTags}},
 	{where: ":commits", ctxs: pushTableCtxs(keys.TableCommits), yank: &tableScreen{kind: kindCommits}},
+	{where: ":changes", ctxs: diffCtxs, yank: &diffScreen{}, extra: append(slices.Clone(markRows), threadDiffRows...)},
 	{where: ":stash", ctxs: tableCtxs(keys.TableStash), yank: &tableScreen{kind: kindStash}},
 	{where: ":pr", ctxs: []keys.Context{keys.Table, keys.TablePR}, yank: &prScreen{}},
 	{where: ":mr", ctxs: []keys.Context{keys.Table, keys.TablePR}, yank: &prScreen{}},

@@ -14,7 +14,7 @@ import (
 	"github.com/zeylos/g9t/internal/ui/theme/themetest"
 )
 
-var wantViewRows = []string{"diff", "branches", "tags", "commits", "stash", "pr", "mr", "review", "remotes", "keys"}
+var wantViewRows = []string{"diff", "branches", "tags", "commits", "changes", "stash", "pr", "mr", "review", "remotes", "keys"}
 
 // notViews lists the commands of the command table that open no view.
 var notViews = []string{"theme", "q", "views", "cd"}
@@ -82,7 +82,12 @@ func TestViewsKeyOpensTheTableFromEachView(t *testing.T) {
 		open func(t *testing.T) *harness
 		want string
 	}{
-		{"diff", func(t *testing.T) *harness { return diffHarness(t, longRepo(t)) }, "diff"},
+		{"diff", func(t *testing.T) *harness {
+			h := diffHarness(t, longRepo(t))
+			h.command("diff HEAD INDEX")
+			return h
+		}, "diff"},
+		{"changes", func(t *testing.T) *harness { return diffHarness(t, longRepo(t)) }, "changes"},
 		{"table", func(t *testing.T) *harness {
 			h := newTableHarness(t, branchRepo(t), 120, 30)
 			h.command("tags")
@@ -202,12 +207,20 @@ func TestViewsTableMoves(t *testing.T) {
 	if got := h.viewsCursor(); got != "keys" {
 		t.Errorf("G: cursor on %q", got)
 	}
-	h.keys("gg", "j")
+	h.keys("gg")
+	if got := h.viewsCursor(); got != "diff" {
+		t.Errorf("gg: cursor on %q", got)
+	}
+	h.keys("j")
 	if got := h.viewsCursor(); got != "branches" {
 		t.Errorf("gg j: cursor on %q", got)
 	}
+	h.keys("j")
+	if got := h.viewsCursor(); got != "tags" {
+		t.Errorf("gg j j: cursor on %q", got)
+	}
 	h.keys("k")
-	if got := h.viewsCursor(); got != "diff" {
+	if got := h.viewsCursor(); got != "branches" {
 		t.Errorf("k: cursor on %q", got)
 	}
 }
@@ -507,7 +520,7 @@ func TestKeysListTheViewsKeyAndCommand(t *testing.T) {
 
 func TestViewsRowsFollowTheToolsOnPath(t *testing.T) {
 	t.Parallel()
-	base := []string{"diff", "branches", "tags", "commits", "stash"}
+	base := []string{"diff", "branches", "tags", "commits", "changes", "stash"}
 	tail := []string{"review", "remotes", "keys"}
 	cases := []struct {
 		name  string

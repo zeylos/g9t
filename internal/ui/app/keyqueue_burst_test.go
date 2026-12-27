@@ -9,7 +9,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/zeylos/g9t/internal/diff"
 	"github.com/zeylos/g9t/internal/testutil"
 )
 
@@ -218,15 +217,18 @@ func TestCursorGoesToNextHunkAfterUnstage(t *testing.T) {
 	t.Parallel()
 	r := deletedBlock(t)
 	r.Git("add", "f.txt")
-	h := newHarness(t, r, 120, 36)
-	h.command("diff HEAD INDEX")
-	h.keys("<CR>")
+	h := changesView(t, r)
+	h.openBody("f.txt")
 	h.doOp("u")
-	h.wantCursorOn("f.txt", diff.Removed, "30")
+	h.wantExactMessage("Unstaged hunk (15 lines)")
+	h.wantCursor("f.txt -S30")
 	h.doOp("u")
 	got := r.Git("diff", "-U0")
 	if !strings.Contains(got, "-5") || !strings.Contains(got, "+B30") || strings.Contains(got, "C45") {
 		t.Errorf("wrong hunks in the worktree diff:\n%s", got)
+	}
+	if got := cachedText(r); !strings.Contains(got, "+C45") || strings.Contains(got, "B30") || strings.Contains(got, "-5") {
+		t.Errorf("wrong hunks in the index:\n%s", got)
 	}
 }
 
@@ -246,7 +248,7 @@ func TestStageRefusesWhenFileChangedBeforeApply(t *testing.T) {
 	if got := cachedText(r); got != "" {
 		t.Errorf("the index changed:\n%s", got)
 	}
-	if h.a.top().name() != "diff" {
+	if h.a.top().name() != "changes" {
 		t.Errorf("top view %s", h.a.top().name())
 	}
 }
@@ -381,7 +383,7 @@ func TestStageFoldedContextLine(t *testing.T) {
 	h.openBody("g.txt")
 	h.keys("z", "k")
 	h.doOp("s")
-	h.wantExactMessage("Staged the hunk at line 3 of g.txt")
+	h.wantExactMessage("Staged hunk (2 lines)")
 	wantGit(t, r, "g.txt", "diff", "--cached", "--name-only")
 }
 
@@ -411,7 +413,7 @@ func TestPushTargetChangedIsWarning(t *testing.T) {
 	r.Git("checkout", "-q", "-b", "other")
 	h.finishOps()
 	h.wantExactMessage("The branch or its push destination changed. Try again.")
-	if h.a.top().name() != "diff" {
+	if h.a.top().name() != "changes" {
 		t.Errorf("top view %s", h.a.top().name())
 	}
 }
@@ -647,7 +649,7 @@ func TestScenarioBurstStagesThreeHunks(t *testing.T) {
 	s := startScenario(t, r)
 	s.see("X10")
 	s.keys("s", "s", "s")
-	s.see("Staged the hunk at line 40")
+	s.see("Staged hunk (3 lines)")
 	got := cachedText(r)
 	for _, want := range []string{"+X10", "+X25", "+X40"} {
 		if !strings.Contains(got, want) {

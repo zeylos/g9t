@@ -198,16 +198,16 @@ func TestShowCommitsFromBranchAndTag(t *testing.T) {
 	h.command("branches")
 	h.moveTo("refs/heads/feature")
 	h.keys("c")
-	h.legendHas("View: branches(4) > commits(3) feature")
+	h.legendHas("View: branches(3) > commits(3) feature")
 	h.keys("j", "j")
 	h.keys("<Esc>")
-	h.legendHas("View: branches(4)")
+	h.legendHas("View: branches(3)")
 	if h.cursorID() != "refs/heads/feature" {
 		t.Errorf("cursor is on %q", h.cursorID())
 	}
-	h.moveTo(idStaged)
+	h.moveTo(idChanges)
 	h.keys("c")
-	h.legendHas("View: branches(4) > commits(3)")
+	h.legendHas("View: branches(3) > commits(3)")
 	if h.top().title() != "commits(3)" {
 		t.Errorf("top view is %q, the commits of HEAD have no ref label", h.top().title())
 	}
@@ -288,7 +288,8 @@ func TestEmptyTables(t *testing.T) {
 	h.command("tags")
 	h.has("No tags")
 	h.command("branches")
-	h.has("Unstaged changes", "Staged changes")
+	h.has("Changes", "Working tree against HEAD")
+	h.hasNot("Unstaged changes", "Staged changes")
 }
 
 func TestUnbornRepository(t *testing.T) {
@@ -298,8 +299,8 @@ func TestUnbornRepository(t *testing.T) {
 	h.command("commits")
 	h.has("No commits")
 	h.command("branches")
-	h.keys("j", "<CR>")
-	h.legendHas("Base: main", "Compare: index (main)")
+	h.keys("<CR>")
+	h.legendHas("Base: HEAD", "Compare: working tree (main)")
 	h.has("staged.txt")
 	if _, ok := h.top().(*diffScreen); !ok {
 		t.Fatal("no diff view")

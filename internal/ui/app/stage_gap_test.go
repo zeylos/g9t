@@ -6,61 +6,65 @@ import (
 	"github.com/zeylos/g9t/internal/diff"
 )
 
-func gapFile() diff.File {
-	return diff.File{
-		Partial: true,
-		Lines: []diff.Line{
-			{Kind: diff.Gap},
-			{Kind: diff.Removed, Old: 3},
-			{Kind: diff.Removed, Old: 4},
-			{Kind: diff.Gap},
-			{Kind: diff.Removed, Old: 9},
-			{Kind: diff.Gap},
-			{Kind: diff.Added, New: 20},
-		},
-		Hunks: []diff.Hunk{{Start: 1, End: 3}, {Start: 4, End: 5}, {Start: 6, End: 7}},
+// gapRepo has a partial file: a hunk of two removed rows, a deletion-only hunk and a hunk that adds a row, each one after a Gap row.
+func gapRepo(t *testing.T) *harness {
+	t.Helper()
+	r := trioRepo(t, map[string]trio{"big.txt": {
+		head:  stageLines(20100, nil),
+		index: stageLines(20100, nil),
+		work:  stageLines(20100, map[int]string{10: "", 11: "", 9000: "", 20050: "W"}),
+	}})
+	h := changesView(t, r)
+	h.openBody("big.txt")
+	if f := h.diff().dv.File(); !f.Partial {
+		t.Fatal("the file is not partial")
+	}
+	return h
+}
+
+func (h *harness) wantNoGapCursor() {
+	h.t.Helper()
+	d := h.diff()
+	if idx, ok := d.dv.CursorLine(); !ok || d.dv.File().Lines[idx].Kind == diff.Gap {
+		h.t.Errorf("the cursor is on a Gap row or on no row (%d, %v)", idx, ok)
 	}
 }
 
 func TestNextHunkAfterCountsGapAndDeletionOnlyHunk(t *testing.T) {
 	t.Parallel()
-	f := gapFile()
-	n := nextHunkAfter(f, "a", effect{f: f, r: diff.Range{Start: 1, End: 3}})
-	if n.line != 20 || n.back != 2 || !n.remaining {
-		t.Fatalf("anchor %+v, want line 20 and back 2", *n)
-	}
-	// After the stage the first hunk is gone: Gap, Removed, Gap, Added.
-	if got := 3 - n.back; got != 1 {
-		t.Errorf("the anchor resolves to row %d, want the removed row 1", got)
-	}
+	h := gapRepo(t)
+	h.goTo("-Ul10")
+	h.doOp("s")
+	h.wantExactMessage("Staged hunk (2 lines)")
+	h.wantCursor("big.txt -Ul9000")
+	h.wantNoGapCursor()
+	h.doOp("s")
+	h.wantCursor("big.txt -Ul20050")
 }
 
 func TestRemainingAfterNeverEndsOnGap(t *testing.T) {
 	t.Parallel()
-	f := gapFile()
-	n := remainingAfter(f, "a", effect{f: f, r: diff.Range{Start: 1, End: 2}})
-	if n == nil || n.line != 20 || !n.remaining {
-		t.Fatalf("anchor %+v", n)
-	}
-	// Staged: index 1. Left: Gap(0) Removed(old 4) Gap Removed Gap Added; the added line is at row 5.
-	if row := 5 - n.back; row != 1 {
-		t.Errorf("the anchor resolves to row %d, want the removed row 1 (back %d)", row, n.back)
-	}
+	h := gapRepo(t)
+	h.selectRows("-Ul10", "-Ul10")
+	h.doOp("s")
+	h.wantExactMessage("Staged 1 line")
+	h.wantCursor("big.txt -Ul11")
+	h.wantNoGapCursor()
+	h.selectRows("-Ul9000", "-Ul9000")
+	h.doOp("S")
+	h.wantCursor("big.txt -Sl10")
+	h.wantNoGapCursor()
 }
 
 func TestNextHunkAfterWithoutGapKeepsHunkSearch(t *testing.T) {
 	t.Parallel()
-	f := diff.File{
-		Lines: []diff.Line{
-			{Kind: diff.Removed, Old: 1},
-			{Kind: diff.Context, Old: 2, New: 1},
-			{Kind: diff.Removed, Old: 3},
-			{Kind: diff.Context, Old: 4, New: 2},
-		},
-		Hunks: []diff.Hunk{{Start: 0, End: 1}, {Start: 2, End: 3}},
+	r := trioRepo(t, map[string]trio{"f.txt": {head: stageLines(4, nil), index: stageLines(4, nil), work: stageLines(4, map[int]string{1: "", 3: ""})}})
+	h := changesView(t, r)
+	h.openBody("f.txt")
+	if got := h.rows(); len(got) != 4 {
+		t.Fatalf("rows %q", got)
 	}
-	n := nextHunkAfter(f, "a", effect{f: f, r: diff.Range{Start: 0, End: 1}})
-	if n.line != 2 || n.remaining || n.back != 0 {
-		t.Errorf("anchor %+v", *n)
-	}
+	h.goTo("-Ul01")
+	h.doOp("s")
+	h.wantCursor("f.txt -Ul03")
 }

@@ -24,7 +24,7 @@ func shownPairs(th *Theme) []shownPair {
 	for _, r := range []struct {
 		n string
 		r Row
-	}{{"plain", RowPlain}, {"added", RowAdded}, {"removed", RowRemoved}} {
+	}{{"plain", RowPlain}, {"added", RowAdded}, {"removed", RowRemoved}, {"staged added", RowAddedStaged}, {"staged removed", RowRemovedStaged}} {
 		rows["normal "+r.n] = th.Background(r.r, false, false)
 		rows["cursor "+r.n] = th.Background(r.r, true, false)
 		rows["selected "+r.n] = th.Background(r.r, false, true)
@@ -58,6 +58,10 @@ func shownPairs(th *Theme) []shownPair {
 
 func namedRowState(name string) (row Row, cursor, sel, idle bool) {
 	switch {
+	case strings.HasSuffix(name, "staged added"):
+		row = RowAddedStaged
+	case strings.HasSuffix(name, "staged removed"):
+		row = RowRemovedStaged
 	case strings.HasSuffix(name, "added"):
 		row = RowAdded
 	case strings.HasSuffix(name, "removed"):
@@ -103,7 +107,7 @@ func TestCursorRowContrastByProfile(t *testing.T) {
 		for _, dark := range []bool{true, false} {
 			th := New("github", dark, prof)
 			body := terminalColour(th, th.Fill(SurfaceBody).GetBackground())
-			for _, r := range []Row{RowPlain, RowAdded, RowRemoved} {
+			for _, r := range allRows {
 				base := terminalColour(th, th.Background(r, false, false).GetBackground())
 				cur := terminalColour(th, th.Background(r, true, false).GetBackground())
 				idle := terminalColour(th, th.IdleBackground(r).GetBackground())

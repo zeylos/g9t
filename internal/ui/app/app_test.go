@@ -17,12 +17,12 @@ func TestStartScreen(t *testing.T) {
 	h := newHarness(t, dirtyRepo(t), 120, 36)
 	s := h.screen()
 	leg := squash(h.legend())
-	for _, want := range []string{"Base: index", "Compare: working tree (main)", "View: diff(4)"} {
+	for _, want := range []string{"Base: HEAD", "Compare: working tree (main)", "View: changes(4)"} {
 		if !strings.Contains(leg, want) {
 			t.Errorf("legend has no %q: %s", want, leg)
 		}
 	}
-	for _, want := range []string{"a.go M", "b.go M", "d.txt D", "new.txt ?"} {
+	for _, want := range []string{"a.go M ○", "b.go M ○", "d.txt D ○", "new.txt ? ○"} {
 		if !strings.Contains(squash(s), want) {
 			t.Errorf("tree has no %q", want)
 		}
@@ -111,7 +111,7 @@ func TestFocusAndKeys(t *testing.T) {
 		t.Error("<Esc> in the body moved the focus")
 	}
 	h.keys("<Esc>", "<Esc>")
-	if len(h.a.stack) != 1 || h.top().name() != "diff" {
+	if len(h.a.stack) != 1 || h.top().name() != "changes" {
 		t.Error("<Esc> on the last screen changed the stack")
 	}
 }
@@ -163,7 +163,7 @@ func TestRefresh(t *testing.T) {
 
 	r.Write("zz.txt", "new\n")
 	h.poll()
-	if !strings.Contains(squash(h.screen()), "zz.txt ?") || !strings.Contains(squash(h.legend()), "diff(5)") {
+	if !strings.Contains(squash(h.screen()), "zz.txt ? ○") || !strings.Contains(squash(h.legend()), "changes(5)") {
 		t.Error("the new file is not in the tree")
 	}
 
@@ -267,14 +267,14 @@ func TestDiffCommands(t *testing.T) {
 		t.Errorf("message %q", h.message())
 	}
 	run("diff HEAD INDEX")
-	if s := squash(h.screen()); !strings.Contains(s, "Staged") || !strings.Contains(s, "a.txt M") {
+	if s := squash(h.screen()); !strings.Contains(s, "Base HEAD") || !strings.Contains(s, "a.txt M") {
 		t.Errorf("staged: %s", s)
 	}
 	if !strings.Contains(squash(h.legend()), "Base: HEAD") || !strings.Contains(squash(h.legend()), "Compare: index (main)") {
 		t.Errorf("legend: %s", h.legend())
 	}
 	run("diff")
-	if !strings.Contains(squash(h.legend()), "Base: index") {
+	if leg := squash(h.legend()); !strings.Contains(leg, "Base: HEAD") || !strings.Contains(leg, "Compare: working tree (main)") {
 		t.Errorf("legend: %s", h.legend())
 	}
 	if len(h.a.stack) != 1 {
@@ -409,17 +409,17 @@ func TestKeysView(t *testing.T) {
 	line := mustLine(t, h)
 	d := h.diff()
 	h.keys("?")
-	if !strings.Contains(squash(h.legend()), "View: diff(4) > keys") {
+	if !strings.Contains(squash(h.legend()), "View: changes(4) > keys") {
 		t.Errorf("legend: %s", h.legend())
 	}
-	if s := squash(h.screen()); !strings.Contains(s, "J next hunk :diff") || !strings.Contains(s, "KEY ACTION WHERE") {
+	if s := squash(h.screen()); !strings.Contains(s, "J next hunk :changes") || !strings.Contains(s, "KEY ACTION WHERE") {
 		t.Errorf("the keys view shows:\n%s", h.screen())
 	}
 	if h.a.geo.hasTree {
 		t.Error("the file tree shows under the keys view")
 	}
 	rows := allKeys(keysView(t, h))
-	for _, want := range [][]string{{"J", "next hunk", ":diff"}, {"", "toggle tree", "global"}, {":diff [<base> [<compare>]]", "", "command"}, {":keys", "", "command"}} {
+	for _, want := range [][]string{{"J", "next hunk", ":changes"}, {"", "toggle tree", "global"}, {":diff [<base> [<compare>]]", "", "command"}, {":keys", "", "command"}} {
 		if !hasRow(rows, want[0], want[1], want[2]) {
 			t.Errorf("the keys view has no row %q", want)
 		}
@@ -586,6 +586,25 @@ func TestHostileText(t *testing.T) {
 	}
 	h.keys("<Tab>", "y")
 	check()
+}
+
+func TestCommandCompletionOfCommitsAndChanges(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, dirtyRepo(t), 120, 24)
+	for in, want := range map[string]string{"c": "ommits", "co": "mmits", "ch": "anges", "chan": "ges", "changes": ""} {
+		if got := h.a.complete(in); got != want {
+			t.Errorf("complete(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for in, want := range map[string]string{"c": "commits", "ch": "changes"} {
+		h.keys(":")
+		h.typeText(in)
+		h.keys("<Tab>")
+		if got := h.a.input.(*promptState).in.Value(); got != want {
+			t.Errorf("prompt %q after <Tab> on %q", got, in)
+		}
+		h.keys("<Esc>")
+	}
 }
 
 func TestCompleteReviewSubcommands(t *testing.T) {

@@ -31,7 +31,7 @@ func TestRowStateContrastFloors(t *testing.T) {
 				cursor, sel, idle bool
 			}
 			states := []state{{"normal", false, false, false}, {"cursor", true, false, false}, {"idle", true, false, true}, {"selected", false, true, false}, {"cursor+selected", true, true, false}, {"idle+selected", true, true, true}}
-			for _, row := range []Row{RowPlain, RowAdded, RowRemoved} {
+			for _, row := range allRows {
 				base := view(th.Background(row, false, false).GetBackground())
 				for _, s := range states {
 					var bg lipgloss.Style
@@ -90,7 +90,7 @@ func TestCursorAndIdleRowsVisibleIn256Colours(t *testing.T) {
 	view := profileView(colorprofile.ANSI256)
 	for _, dark := range []bool{true, false} {
 		th := New("github", dark, colorprofile.ANSI256)
-		for _, row := range []Row{RowPlain, RowAdded, RowRemoved} {
+		for _, row := range allRows {
 			base := view(th.Background(row, false, false).GetBackground())
 			cur := contrast(view(th.Background(row, true, false).GetBackground()), base)
 			idle := contrast(view(th.IdleBackground(row).GetBackground()), base)

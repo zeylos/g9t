@@ -193,9 +193,7 @@ func TestRemotesUnboundKeysDoNothing(t *testing.T) {
 	fakeRemote(r, "origin", "https://example.invalid/o.git", "main")
 	h := remotesAt(t, r, 140)
 	notice := map[string]string{
-		"1": "<1> and <2> work in the views of the unstaged and the staged changes (:diff)",
-		"2": "<1> and <2> work in the views of the unstaged and the staged changes (:diff)",
-		"C": "Commit works in the views of the unstaged and the staged changes (:diff)",
+		"C": commitViewText,
 	}
 	for _, k := range []string{"b", "c", "s", "t", "w", "z", "1", "2", "C"} {
 		h.keys(k)

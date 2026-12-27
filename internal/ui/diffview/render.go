@@ -139,7 +139,7 @@ func (m *Model) flags(i int, isCur bool) uint8 {
 }
 
 func (m *Model) codeRow(i int, f uint8) string {
-	return m.cached(rowKey{line: i, flags: f}, func() string { return m.drawLine(i, f) })
+	return m.cached(rowKey{line: i, flags: f, stage: m.file.Lines[i].Stage}, func() string { return m.drawLine(i, f) })
 }
 
 func (m *Model) cached(key rowKey, draw func() string) string {
@@ -266,19 +266,39 @@ func (s lineStyle) key(role uint8) styleKey {
 	return styleKey{role: role, row: s.kind, cursor: s.cursorBg, sel: s.sel, idle: s.idleBg}
 }
 
-func newLineStyle(ln diff.Line, f uint8) (lineStyle, string) {
+// stageMark is the gutter mark of a merged file. Each mark is one cell wide.
+func stageMark(s diff.Stage) string {
+	switch s {
+	case diff.Staged:
+		return "●"
+	case diff.Unstaged:
+		return "○"
+	case diff.IndexOnly:
+		return "◐"
+	}
+	return " "
+}
+
+func newLineStyle(ln diff.Line, f uint8, merged bool) (lineStyle, string) {
 	kind, sign := theme.RowPlain, " "
+	staged := merged && ln.Stage == diff.Staged
 	switch ln.Kind {
 	case diff.Added:
 		kind, sign = theme.RowAdded, "+"
+		if staged {
+			kind = theme.RowAddedStaged
+		}
 	case diff.Removed:
 		kind, sign = theme.RowRemoved, "-"
+		if staged {
+			kind = theme.RowRemovedStaged
+		}
 	}
 	idle := f&fCursorIdle != 0
 	return lineStyle{kind: kind, cursorBg: f&fCursorBg != 0 || idle, sel: f&fSelected != 0, idleBg: idle}, sign
 }
 
-// writeGutter writes the cursor mark, the line numbers and the sign. A row with no numbers has the same cells, empty.
+// writeGutter writes the cursor mark, the line numbers, the stage mark of a merged file and the sign. A row with no numbers has the same cells, empty.
 func (m *Model) writeGutter(b *strings.Builder, ln diff.Line, f uint8, st lineStyle, sign string, numbers bool) {
 	bg := m.paint(st.key(roleBG))
 	switch {
@@ -298,6 +318,14 @@ func (m *Model) writeGutter(b *strings.Builder, ln diff.Line, f uint8, st lineSt
 	b.WriteString(bg.wrap(" "))
 	b.WriteString(ns.wrap(m.numField(new)))
 	b.WriteString(bg.wrap(" "))
+	if m.file.Merged {
+		if mark := stageMark(ln.Stage); mark != " " && sign != " " {
+			b.WriteString(m.paint(st.key(roleSign)).wrap(mark))
+		} else {
+			b.WriteString(bg.wrap(" "))
+		}
+		b.WriteString(bg.wrap(" "))
+	}
 	if sign == " " {
 		b.WriteString(bg.wrap(" "))
 	} else {
@@ -308,7 +336,7 @@ func (m *Model) writeGutter(b *strings.Builder, ln diff.Line, f uint8, st lineSt
 
 func (m *Model) drawLine(i int, f uint8) string {
 	ln := m.file.Lines[i]
-	st, sign := newLineStyle(ln, f)
+	st, sign := newLineStyle(ln, f, m.file.Merged)
 	key := st.key
 	bg := m.paint(key(roleBG))
 	var b strings.Builder
@@ -623,7 +651,7 @@ func (m *Model) View() string {
 }
 
 func (m *Model) wrapRow(i, k int, f uint8) string {
-	return m.cached(rowKey{line: i, flags: f, row: k}, func() string { return m.drawWrapRow(i, k, f) })
+	return m.cached(rowKey{line: i, flags: f, row: k, stage: m.file.Lines[i].Stage}, func() string { return m.drawWrapRow(i, k, f) })
 }
 
 // clusterEdges returns the end offsets of the clusters of d[a:b], relative to a.
@@ -640,7 +668,7 @@ func clusterEdges(d string, a, b int) []int {
 // drawWrapRow draws row k of line i with wrap on.
 func (m *Model) drawWrapRow(i, k int, f uint8) string {
 	ln := m.file.Lines[i]
-	st, sign := newLineStyle(ln, f)
+	st, sign := newLineStyle(ln, f, m.file.Merged)
 	bg := m.paint(st.key(roleBG))
 	var b strings.Builder
 	m.writeGutter(&b, ln, f, st, sign, k == 0)

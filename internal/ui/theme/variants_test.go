@@ -36,7 +36,7 @@ func TestVariant16(t *testing.T) {
 						t.Errorf("%s: row state %d/%d sets a background", name, st, row)
 					}
 					fg := hueGroup(s.GetForeground())
-					if (row == int(RowAdded) && fg != int(lipgloss.Green)) || (row == int(RowRemoved) && fg != int(lipgloss.Red)) {
+					if ((row == int(RowAdded) || row == int(RowAddedStaged)) && fg != int(lipgloss.Green)) || ((row == int(RowRemoved) || row == int(RowRemovedStaged)) && fg != int(lipgloss.Red)) {
 						t.Errorf("%s: row state %d/%d has the wrong foreground", name, st, row)
 					}
 				}
@@ -70,7 +70,7 @@ func TestVariant16(t *testing.T) {
 				}
 			}
 			for c := highlight.Plain; c <= highlight.Error; c++ {
-				for row := RowPlain; row <= RowRemoved; row++ {
+				for row := RowPlain; row <= RowRemovedStaged; row++ {
 					for _, sx := range []bool{false, true} {
 						st := th.Code(c, row, sx, false)
 						fg, bg := hueGroup(st.GetForeground()), hueGroup(st.GetBackground())
@@ -110,7 +110,7 @@ func TestMatchHasAttributeInEveryVariant(t *testing.T) {
 			if !th.Match.GetUnderline() || !th.MatchCurrent.GetUnderline() || !th.MatchCurrent.GetBold() {
 				t.Errorf("%v dark=%v: matches need underline, the current match bold", profile, dark)
 			}
-			for row := RowPlain; row <= RowRemoved; row++ {
+			for row := RowPlain; row <= RowRemovedStaged; row++ {
 				for _, cursor := range []bool{false, true} {
 					base := th.Code(highlight.Plain, row, cursor, false)
 					match, current := th.Match.Inherit(base), th.MatchCurrent.Inherit(base)

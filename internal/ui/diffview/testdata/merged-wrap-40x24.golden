@@ -1,0 +1,24 @@
+  12  12     func Log(ctx context.Contex 
+             t) {                        
+> 13     ● -     old line                
+      13 ● +     new line that is long e 
+                 nough to wrap on a narr 
+                 ow screen of forty cell 
+                 s                       
+  14  14         x := 1                  
+      15 ○ +     y := 2                  
+  15     ○ -     z := 3                  
+  16  16         return x                
+         ◐ -     foo(a, b, c, d, e, f, g 
+                 , h, i, j, k, l, m, n,  
+                 o, p, q, r, s, t, u, v, 
+                  w)                     
+      17 ○ +     foo(1)                  
+  17  18     }                           
+                                         
+                                         
+                                         
+                                         
+                                         
+                                         
+                                         

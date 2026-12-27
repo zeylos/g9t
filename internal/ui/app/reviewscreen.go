@@ -408,10 +408,8 @@ func (a *Model) openComment(c review.Comment) tea.Cmd {
 		return a.showDiffAt(pair, baseLabel, label, modePush, &diffWant{path: c.Path, card: c.ID, line: c.StartLine})
 	}
 	switch c.Source.Kind {
-	case review.SourceWorktree:
-		pair = git.Pair{Kind: git.PairSides, Base: git.Ref("HEAD"), Compare: git.Worktree()}
-	case review.SourceIndex:
-		pair = git.Pair{Kind: git.PairSides, Base: git.Ref("HEAD"), Compare: git.Index()}
+	case review.SourceWorktree, review.SourceIndex:
+		pair = changesPair()
 	case review.SourceCommit:
 		ref := c.Source.Hash
 		if c.Source.Ref != "" {
@@ -422,5 +420,5 @@ func (a *Model) openComment(c review.Comment) tea.Cmd {
 	default:
 		return a.warn("Unknown source of the comment")
 	}
-	return a.showDiffAt(pair, "", label, modePush, &diffWant{path: c.Path, card: c.ID, line: c.StartLine})
+	return a.showDiffAt(pair, "", label, modePush, &diffWant{path: c.Path, card: c.ID, line: c.StartLine, index: c.Source.Kind == review.SourceIndex})
 }

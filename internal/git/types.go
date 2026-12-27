@@ -37,12 +37,13 @@ func (s Side) String() string {
 type PairKind int
 
 const (
-	PairSides  PairKind = iota // free pair with the merge base rule
-	PairCommit                 // one commit against its first parent
-	PairStash                  // one stash entry
+	PairSides   PairKind = iota // free pair with the merge base rule
+	PairCommit                  // one commit against its first parent
+	PairStash                   // one stash entry
+	PairChanges                 // HEAD against the working tree, with the staged and the unstaged changes joined
 )
 
-// Pair is a base and a compare side; PairCommit diffs Compare against its first parent, or Base^1 when Base is a ref; PairStash sets only Compare.
+// Pair is a base and a compare side; PairCommit diffs Compare against its first parent, or Base^1 when Base is a ref; PairStash sets only Compare; PairChanges resolves as the PairSides of the same sides.
 type Pair struct {
 	Kind          PairKind
 	Base, Compare Side

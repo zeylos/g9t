@@ -3,6 +3,8 @@ package app
 import (
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/zeylos/g9t/internal/testutil"
 )
 
@@ -19,7 +21,7 @@ func stateOf(h *harness) viewState {
 	return viewState{i, d.dv.Wrap(), d.dv.FullFile()}
 }
 
-// switchRepo has a staged and an unstaged change in f.txt, so that the key 2 opens a view with many long lines.
+// switchRepo has a staged and an unstaged change in f.txt, so that :diff HEAD INDEX opens a view with many long lines.
 func switchRepo(t *testing.T) *testutil.Repo {
 	t.Helper()
 	r := altRepo(t)
@@ -28,12 +30,20 @@ func switchRepo(t *testing.T) *testutil.Repo {
 	return r
 }
 
-// switchTyped presses 2 and then the keys. With fast, the keys come before the files of the new view load.
+// openStaged starts :diff HEAD INDEX from the open file of the changes view and returns the command of the load.
+func openStaged(h *harness) tea.Cmd {
+	h.t.Helper()
+	h.keys(":")
+	h.typeText("diff HEAD INDEX")
+	return h.hold(keyMsg("<CR>"))
+}
+
+// switchTyped opens the staged pair and then presses the keys. With fast, the keys come before the files of the new view load.
 func switchTyped(t *testing.T, fast bool, ks ...string) viewState {
 	t.Helper()
 	h := newWrapHarness(t, switchRepo(t), 100, 30)
 	h.openBody("f.txt")
-	cmd := h.hold(keyMsg("2"))
+	cmd := openStaged(h)
 	if fast {
 		cmd = h.hold(cmd())
 		h.keys(ks...)
@@ -44,11 +54,12 @@ func switchTyped(t *testing.T, fast bool, ks ...string) viewState {
 	}
 	h.settle()
 	if !h.diff().inStagedView() {
-		t.Fatal("the staged view is not open")
+		t.Fatal("the staged pair is not open")
 	}
 	return stateOf(h)
 }
 
+// The keys that wait while :diff HEAD INDEX opens give the same view as slow keys.
 func TestWrapKeptKeysAfterTheSwitchGiveTheSameViewAsSlowKeys(t *testing.T) {
 	t.Parallel()
 	for _, ks := range [][]string{{"<C-d>", "w"}, {"<C-d>", "z"}, {"j", "j", "w", "<C-d>"}, {"w", "<C-d>", "z", "j"}} {
@@ -59,12 +70,13 @@ func TestWrapKeptKeysAfterTheSwitchGiveTheSameViewAsSlowKeys(t *testing.T) {
 	}
 }
 
+// A w that waits while :diff HEAD INDEX opens toggles the new view one time.
 func TestWrapSwitchWithAKeptWTogglesOneTime(t *testing.T) {
 	t.Parallel()
 	h := newWrapHarness(t, switchRepo(t), 100, 30)
 	h.openBody("f.txt")
 	old := h.diff()
-	cmd := h.hold(keyMsg("2"))
+	cmd := openStaged(h)
 	h.keys("w")
 	if len(h.a.ahead) != 1 {
 		t.Errorf("%d kept keys while the switch is pending, want 1", len(h.a.ahead))
@@ -161,7 +173,7 @@ func TestWrapKeptWIsDroppedByEsc(t *testing.T) {
 	t.Parallel()
 	h := newWrapHarness(t, switchRepo(t), 100, 30)
 	h.openBody("f.txt")
-	cmd := h.hold(keyMsg("2"))
+	cmd := openStaged(h)
 	cmd = h.hold(cmd())
 	h.keys("w", "<Esc>")
 	h.run(cmd)
@@ -175,7 +187,7 @@ func viewsReplace(t *testing.T, fast bool, k string) (viewState, *harness) {
 	t.Helper()
 	h := newWrapHarness(t, switchRepo(t), 100, 30)
 	h.openBody("f.txt")
-	cmd := h.hold(keyMsg("2"))
+	cmd := openStaged(h)
 	if !fast {
 		h.run(cmd)
 		h.settle()
@@ -185,7 +197,8 @@ func viewsReplace(t *testing.T, fast bool, k string) (viewState, *harness) {
 	if !ok {
 		t.Fatalf("top %T", h.a.top())
 	}
-	if r, _ := vs.tb.Cursor(); r.ID != "diff" {
+	// The table is on the row of the view that shows: diff for the staged pair, changes for the changes view.
+	if r, _ := vs.tb.Cursor(); r.ID != "diff" && r.ID != "changes" {
 		t.Fatalf("the views table is on %q", r.ID)
 	}
 	h.keys("<CR>")
@@ -193,8 +206,8 @@ func viewsReplace(t *testing.T, fast bool, k string) (viewState, *harness) {
 		h.run(cmd)
 	}
 	h.settle()
-	if _, ok := h.a.top().(*diffScreen); !ok {
-		t.Fatalf("top %T", h.a.top())
+	if d, ok := h.a.top().(*diffScreen); !ok || !d.inChanges() {
+		t.Fatalf("top %T: the second open must show the changes view", h.a.top())
 	}
 	return stateOf(h), h
 }

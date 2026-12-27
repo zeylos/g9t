@@ -238,7 +238,7 @@ func TestRawVarsInTables(t *testing.T) {
 			t.Errorf("branches: %s has a value", n)
 		}
 	}
-	h.moveTo(idUnstaged)
+	h.moveTo(idChanges)
 	if v := h.a.rawVars(); v["REF"] != "" || v["HASH"] != "" {
 		t.Errorf("pseudo row: %v", v)
 	}
@@ -387,8 +387,8 @@ func TestRawVarsSides(t *testing.T) {
 	}
 	h.command("diff")
 	v = h.a.rawVars()
-	if _, ok := v["BASE"]; ok {
-		t.Errorf("BASE for the index: %v", v)
+	if v["BASE"] != "HEAD" {
+		t.Errorf("BASE for the changes view: %v", v)
 	}
 	if _, ok := v["COMPARE"]; ok {
 		t.Errorf("COMPARE for the working tree: %v", v)

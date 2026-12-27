@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zeylos/g9t/internal/diff"
 	"github.com/zeylos/g9t/internal/testutil"
 )
 
@@ -32,9 +31,9 @@ func sideView(t *testing.T, r *testutil.Repo, key string) *harness {
 	t.Helper()
 	var h *harness
 	if key == "u" {
-		h = stagedView(t, r)
+		h = allStagedChanges(t, r)
 	} else {
-		h = newHarness(t, r, 120, 36)
+		h = changesView(t, r)
 	}
 	h.openBody("f.txt")
 	return h
@@ -51,9 +50,12 @@ func sideCursor(h *harness) string {
 	return fmt.Sprintf("%s %s", kindName(l.Kind), l.Text)
 }
 
+// sideMark is the stage mark of the rows that the key acts on.
+func sideMark(key string) string { return map[string]string{"s": "U", "u": "S"}[key] }
+
 func selectRun(h *harness, first string, count int, key string) {
 	h.t.Helper()
-	h.goLine(diff.Removed, first)
+	h.goTo("-" + sideMark(key) + first)
 	h.keys("V")
 	for i := 1; i < count; i++ {
 		h.keys("j")
@@ -70,19 +72,24 @@ func TestSelectionLandsBeforeInPartialFileWithFarHunkBelow(t *testing.T) {
 			r := sideRepo(t, 21000, drop)
 			h := sideView(t, r, key)
 			selectRun(h, "L00101", 5, key)
-			if got := sideCursor(h); got != "removed L00100" {
-				t.Fatalf("the cursor is on %q, want removed L00100:\n%s", got, h.screen())
+			// D11: a hunk with a row for the key lies below, so the cursor goes there and not back to L00100.
+			if got := sideCursor(h); got != "removed L00300" {
+				t.Fatalf("the cursor is on %q, want removed L00300:\n%s", got, h.screen())
 			}
 			h.doOp(key)
+			// The second key acts on the far hunk. The line L00100 stays on the first side.
 			far, near := r.Git("diff", "-U0"), r.Git("diff", "--cached", "-U0")
 			if key == "u" {
 				far, near = near, far
 			}
-			if !strings.Contains(far, "-L00300") || strings.Contains(far, "-L00100") {
-				t.Errorf("the second key did not act on the hunk at 100:\n%s", far)
+			if !strings.Contains(far, "-L00100") || strings.Contains(far, "-L00101") || strings.Contains(far, "-L00300") {
+				t.Errorf("the second key did not act on the hunk at 300:\n%s", far)
 			}
-			if !strings.Contains(near, "-L00100") || strings.Contains(near, "-L00300") {
-				t.Errorf("the other side holds the wrong lines:\n%s", near)
+			for _, l := range []string{"-L00101", "-L00105", "-L00300"} {
+				if !strings.Contains(near, l) || strings.Contains(near, "-L00100") {
+					t.Errorf("the other side holds the wrong lines:\n%s", near)
+					break
+				}
 			}
 		})
 	}
@@ -103,8 +110,9 @@ func TestSelectionLandsOnFirstRemainingLineInPartialFileAsInFullFile(t *testing.
 			if got[0] != got[1] {
 				t.Errorf("the cursor is on %q in the full file and on %q in the partial file", got[0], got[1])
 			}
-			if got[0] != "removed L00098" {
-				t.Errorf("the cursor is on %q in the full file, want removed L00098", got[0])
+			// Nothing remains after the selection and no hunk follows, so the cursor goes to the last useful row before it.
+			if got[0] != "removed L00100" {
+				t.Errorf("the cursor is on %q in the full file, want removed L00100", got[0])
 			}
 		})
 	}
@@ -123,11 +131,12 @@ func TestSelectionOfLastHunkOfLastFileStaysAsPlainKeyDoes(t *testing.T) {
 				r.Commit("first")
 				r.Write("f.txt", stageLines(12, edit))
 				h := sideView(t, r, key)
+				mark := sideMark(key)
 				if sel {
-					h.goLine(diff.Added, "A12")
+					h.goTo("+" + mark + "A12")
 					h.keys("V", "k", "k", "k")
 				} else {
-					h.goLine(diff.Removed, "l11")
+					h.goTo("-" + mark + "l11")
 				}
 				h.doOp(key)
 				got[i] = sideCursor(h)
@@ -137,7 +146,8 @@ func TestSelectionOfLastHunkOfLastFileStaysAsPlainKeyDoes(t *testing.T) {
 			if got[0] != got[1] {
 				t.Errorf("the cursor is on %q after the plain key and on %q after the selection", got[0], got[1])
 			}
-			if msg[0] != msg[1] || msg[1] != "No hunk under the cursor" {
+			want := "Nothing to " + map[string]string{"s": "stage", "u": "unstage"}[key] + " in this hunk"
+			if msg[0] != msg[1] || msg[1] != want {
 				t.Errorf("the second key shows %q after the plain key and %q after the selection", msg[0], msg[1])
 			}
 		})

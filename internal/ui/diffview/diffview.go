@@ -74,6 +74,7 @@ type rowKey struct {
 	line  int
 	flags uint8
 	row   int
+	stage diff.Stage
 }
 
 const (
@@ -505,14 +506,17 @@ func (m *Model) GoToNewLine(n int) bool {
 	if n <= 0 {
 		return false
 	}
-	idx := -1
 	for i, l := range m.file.Lines {
 		if l.New == n && l.Kind != diff.Gap {
-			idx = i
-			break
+			return m.GoToIndex(i)
 		}
 	}
-	if idx < 0 {
+	return false
+}
+
+// GoToIndex moves the cursor to the line idx of the file. It switches to the full file when the view hides the line.
+func (m *Model) GoToIndex(idx int) bool {
+	if idx < 0 || idx >= len(m.file.Lines) {
 		return false
 	}
 	m.showLine(idx)
@@ -949,6 +953,9 @@ func (m *Model) computeNumbers() {
 	}
 	m.nw = max(3, len(itoa(mx)))
 	m.gutter = 2*m.nw + 5
+	if m.file.Merged {
+		m.gutter += 2
+	}
 }
 
 func remapLine(old diff.File, cur int, f diff.File) int {

@@ -9,8 +9,7 @@ import (
 	"github.com/zeylos/g9t/internal/diff"
 )
 
-const switchCancelledText = "Switch was cancelled: " + textInputOpen
-
+// The result of a command that opens a view is dropped when a box is open. No warning shows and no key waits.
 func TestSwitchResultUnderABoxIsDroppedWithAWarningAndNoTypedAhead(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"switch", "reset"} {
@@ -18,14 +17,13 @@ func TestSwitchResultUnderABoxIsDroppedWithAWarningAndNoTypedAhead(t *testing.T)
 			t.Parallel()
 			h := newHarness(t, changesRepo(t), 140, 36)
 			h.openBody("f.txt")
-			var cmd tea.Cmd
-			if name == "switch" {
-				cmd = h.hold(keyMsg("2"))
-			} else {
-				h.keys(":")
-				h.typeText("diff HEAD INDEX")
-				cmd = h.hold(keyMsg("<CR>"))
+			command := "diff INDEX WORKTREE"
+			if name == "reset" {
+				command = "diff HEAD INDEX"
 			}
+			h.keys(":")
+			h.typeText(command)
+			cmd := h.hold(keyMsg("<CR>"))
 			h.keys("J")
 			h.keys("c")
 			if h.boxOpen() == nil {
@@ -35,9 +33,11 @@ func TestSwitchResultUnderABoxIsDroppedWithAWarningAndNoTypedAhead(t *testing.T)
 			if len(h.a.ahead) != 0 || h.a.aheadFor != nil || h.a.opening != nil {
 				t.Errorf("ahead %d for %v, opening %v", len(h.a.ahead), h.a.aheadFor, h.a.opening)
 			}
-			if name == "switch" {
-				h.wantExactMessage(switchCancelledText)
+			if h.boxOpen() == nil || !h.diff().inChanges() {
+				t.Errorf("box %v, changes view %v", h.boxOpen() != nil, h.diff().inChanges())
 			}
+			// A command that opens a view has no flow name to show: the open is dropped with no warning.
+			h.wantNoWarning()
 			h.keys("<Esc>")
 			if h.boxOpen() != nil {
 				h.keys("n")
@@ -50,21 +50,21 @@ func TestSwitchResultUnderABoxIsDroppedWithAWarningAndNoTypedAhead(t *testing.T)
 	}
 }
 
+// A command result that comes after the commit box opened is dropped: the box and the changes view stay.
 func TestCommitBoxOpenedBeforeTheSwitchResultCancelsTheSwitch(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, changesRepo(t), 140, 36)
 	h.openBody("f.txt")
 	commit := h.hold(keyMsg("C"))
-	sw := h.hold(keyMsg("2"))
+	sw := h.holdCommand("diff HEAD INDEX")
 	h.run(commit)
 	if h.boxOpen() == nil {
 		t.Fatal("no commit box")
 	}
 	h.run(sw)
-	if h.boxOpen() == nil || !h.diff().inUnstagedView() {
-		t.Errorf("box %v, unstaged view %v", h.boxOpen() != nil, h.diff().inUnstagedView())
+	if h.boxOpen() == nil || !h.diff().inChanges() {
+		t.Errorf("box %v, changes view %v", h.boxOpen() != nil, h.diff().inChanges())
 	}
-	h.wantExactMessage(switchCancelledText)
 	if h.a.opening != nil || len(h.a.ahead) != 0 {
 		t.Error("an open or kept keys stay")
 	}
@@ -72,38 +72,46 @@ func TestCommitBoxOpenedBeforeTheSwitchResultCancelsTheSwitch(t *testing.T) {
 	if h.boxOpen() != nil {
 		h.keys("n")
 	}
-	h.keys("2")
+	h.command("diff HEAD INDEX")
 	h.wantView(true)
 }
 
+// holdCommand types the command in the prompt and holds the result of the open.
+func (h *harness) holdCommand(line string) tea.Cmd {
+	h.t.Helper()
+	h.keys(":")
+	h.typeText(line)
+	return h.hold(keyMsg("<CR>"))
+}
+
+// C is refused while a command that opens a view loads.
 func TestCommitKeyIsRefusedWhileTheSwitchOrTheFirstLoadWaits(t *testing.T) {
 	t.Parallel()
-	t.Run("switch pending", func(t *testing.T) {
-		t.Parallel()
-		h := newHarness(t, changesRepo(t), 140, 36)
-		h.openBody("f.txt")
-		sw := h.hold(keyMsg("2"))
-		h.keys("C")
-		h.wantExactMessage(viewLoadingText)
-		if h.boxOpen() != nil {
-			t.Error("the commit box opened")
-		}
-		h.run(sw)
-		h.wantView(true)
-	})
-	t.Run("first load", func(t *testing.T) {
-		t.Parallel()
-		h := newHarness(t, changesRepo(t), 140, 36)
-		h.keys(":")
-		h.typeText("diff")
-		cmd := h.hold(keyMsg("<CR>"))
-		h.keys("C")
-		h.wantExactMessage(viewLoadingText)
-		h.run(cmd)
-		if h.boxOpen() != nil {
-			t.Error("the commit box opened")
-		}
-	})
+	cases := []struct {
+		command string
+		shown   func(d *diffScreen) bool
+	}{
+		{"diff", func(d *diffScreen) bool { return d.inChanges() }},
+		{"diff HEAD INDEX", func(d *diffScreen) bool { return d.inStagedView() }},
+		{"diff INDEX WORKTREE", func(d *diffScreen) bool { return !d.inChanges() && !d.inStagedView() }},
+	}
+	for _, c := range cases {
+		t.Run(c.command, func(t *testing.T) {
+			t.Parallel()
+			h := newHarness(t, changesRepo(t), 140, 36)
+			h.openBody("f.txt")
+			cmd := h.holdCommand(c.command)
+			h.keys("C")
+			h.wantExactMessage(viewLoadingText)
+			if h.boxOpen() != nil {
+				t.Error("the commit box opened")
+			}
+			h.run(cmd)
+			if !c.shown(h.diff()) {
+				t.Errorf("the view after the open is %s", h.diff().name())
+			}
+		})
+	}
 	t.Run("other view first", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t, changesRepo(t), 140, 36)
@@ -113,31 +121,36 @@ func TestCommitKeyIsRefusedWhileTheSwitchOrTheFirstLoadWaits(t *testing.T) {
 	})
 }
 
+// The unbound keys 1 and 2 do not replay, and they do nothing.
 func TestSwitchKeysAreNeverReplayedInAnyTypedState(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, changesRepo(t), 140, 36)
-	for _, why := range []typedWhy{typedSaving, typedWait, typedReady} {
-		for _, k := range []string{"1", "2"} {
-			if ok, _ := h.a.replayOK(why, keyMsg(k), nil, nil); ok {
-				t.Errorf("state %d: the key %s can replay", why, k)
-			}
+	// The keys 1 and 2 are unbound: a kept key is no action, and the key does nothing in the view.
+	for _, k := range []string{"1", "2"} {
+		if ok, _ := h.a.replayOK(typedSaving, keyMsg(k), nil, nil); ok {
+			t.Errorf("the key %s can replay while a save runs", k)
 		}
+		h.wantKeyDoesNothing(k)
 	}
 }
 
+// Motion keys that wait while a command opens a view move the new view.
 func TestMotionKeysHeldDuringTheSwitchMoveTheNewView(t *testing.T) {
 	t.Parallel()
 	t.Run("G", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t, sixHunks(t), 140, 36)
-		h.openBody("f.txt")
-		sw := h.hold(keyMsg("2"))
+		h.command("branches")
+		sw := h.holdCommand("diff")
 		h.keys("G")
 		h.run(sw)
 		h.settle()
 		d := h.diff()
-		if !d.inStagedView() || len(h.a.ahead) != 0 {
-			t.Errorf("staged %v, ahead %d", d.inStagedView(), len(h.a.ahead))
+		if !d.inChanges() || len(h.a.ahead) != 0 {
+			t.Errorf("changes view %v, ahead %d", d.inChanges(), len(h.a.ahead))
+		}
+		if idx, ok := d.dv.CursorLine(); !ok || idx != len(d.dv.File().Lines)-1 {
+			t.Errorf("the cursor is on row %d, want the last row", idx)
 		}
 	})
 	t.Run("J J", func(t *testing.T) {
@@ -147,7 +160,7 @@ func TestMotionKeysHeldDuringTheSwitchMoveTheNewView(t *testing.T) {
 			r.Git("add", "-A")
 			r.Write("f.txt", "first\n"+r.Git("show", ":f.txt"))
 			h := newHarness(t, r, 140, 36)
-			h.openBody("f.txt")
+			h.command("branches")
 			return h
 		}
 		cursor := func(h *harness) int {
@@ -158,7 +171,7 @@ func TestMotionKeysHeldDuringTheSwitchMoveTheNewView(t *testing.T) {
 			return idx
 		}
 		plain := repo(t)
-		plain.keys("2")
+		plain.command("diff")
 		start := cursor(plain)
 		plain.keys("J", "J")
 		want := cursor(plain)
@@ -166,12 +179,12 @@ func TestMotionKeysHeldDuringTheSwitchMoveTheNewView(t *testing.T) {
 			t.Fatalf("the baseline does not move: %d %d", start, want)
 		}
 		h := repo(t)
-		sw := h.hold(keyMsg("2"))
+		sw := h.holdCommand("diff")
 		h.keys("J", "J")
 		h.run(sw)
 		d := h.diff()
-		if !d.inStagedView() || len(h.a.ahead) != 0 || d.fileBusy {
-			t.Fatalf("staged %v, ahead %d, busy %v", d.inStagedView(), len(h.a.ahead), d.fileBusy)
+		if !d.inChanges() || len(h.a.ahead) != 0 || d.fileBusy {
+			t.Fatalf("changes view %v, ahead %d, busy %v", d.inChanges(), len(h.a.ahead), d.fileBusy)
 		}
 		if got := cursor(h); got != want {
 			t.Errorf("the cursor is on line %d, want %d", got, want)
@@ -181,8 +194,8 @@ func TestMotionKeysHeldDuringTheSwitchMoveTheNewView(t *testing.T) {
 		t.Parallel()
 		r := sixHunks(t)
 		h := newHarness(t, r, 140, 36)
-		h.openBody("f.txt")
-		sw := h.hold(keyMsg("2"))
+		h.command("branches")
+		sw := h.holdCommand("diff")
 		h.keys("z")
 		h.run(sw)
 		if len(h.a.ahead) != 0 || len(h.ops) != 0 {
@@ -191,14 +204,15 @@ func TestMotionKeysHeldDuringTheSwitchMoveTheNewView(t *testing.T) {
 	})
 }
 
+// The digits 1 and 2 type text in each input state and change no view.
 func TestDigitsInInputStatesDoNotSwitch(t *testing.T) {
 	t.Parallel()
 	check := func(t *testing.T, h *harness, want string) {
 		t.Helper()
-		if h.a.opening != nil || !h.diff().inUnstagedView() {
-			t.Errorf("%s: the switch started", want)
+		if h.a.opening != nil || !h.diff().inChanges() {
+			t.Errorf("%s: the view changed", want)
 		}
-		if m := h.message(); m == showChangesText || m == viewLoadingText {
+		if m := h.message(); m == viewLoadingText {
 			t.Errorf("%s: message %q", want, m)
 		}
 	}
@@ -288,24 +302,24 @@ func TestLegendWidthsWithTheCursorOnACard(t *testing.T) {
 		t.Fatal("not on the card")
 	}
 	if got := least(h); got != legendCardWidth {
-		t.Errorf("unstaged view on a card: %d, want %d", got, legendCardWidth)
+		t.Errorf("changes view on a card: %d, want %d", got, legendCardWidth)
 	}
 	r2 := stageRepo(t)
 	r2.Git("add", "g.txt")
 	h2 := newHarness(t, r2, 140, 36)
-	h2.keys("2")
+	h2.command("diff HEAD INDEX")
 	h2.openBody("g.txt")
 	h2.comment(diff.Added, "G3", "check")
 	h2.keys("]")
 	if !h2.diff().inStagedView() || !h2.diff().onCard() {
-		t.Fatal("not on the card of the staged view")
+		t.Fatal("not on the card of the pair of HEAD and the index")
 	}
 	if got := least(h2); got != legendStagedCardWidth {
-		t.Errorf("staged view on a card: %d, want %d", got, legendStagedCardWidth)
+		t.Errorf("pair of HEAD and the index on a card: %d, want %d", got, legendStagedCardWidth)
 	}
 }
 
 const (
 	legendCardWidth       = 96
-	legendStagedCardWidth = 98
+	legendStagedCardWidth = 96
 )

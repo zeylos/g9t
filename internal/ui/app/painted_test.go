@@ -69,6 +69,13 @@ func longRepo(t *testing.T) *testutil.Repo {
 	return r
 }
 
+func stagedLongRepo(t *testing.T) *testutil.Repo {
+	t.Helper()
+	r := longRepo(t)
+	r.Git("add", "-A")
+	return r
+}
+
 func shortRepo(t *testing.T) *testutil.Repo {
 	t.Helper()
 	r := cleanRepo(t)
@@ -119,8 +126,8 @@ func paintCases() []paintCase {
 		diffCase("diff long with tree", longRepo, none),
 		diffCase("diff long tree closed", longRepo, func(h *harness) { h.keys("t") }),
 		diffCase("diff long tree focused", longRepo, func(h *harness) { h.keys("<Tab>") }),
-		diffCase("staged view with tabs", longRepo, func(h *harness) { h.keys("2") }),
-		diffCase("staged view tree focused", longRepo, func(h *harness) { h.keys("<Tab>", "2") }),
+		diffCase("staged pair view", stagedLongRepo, func(h *harness) { h.command("diff HEAD INDEX") }),
+		diffCase("staged pair view tree focused", stagedLongRepo, func(h *harness) { h.command("diff HEAD INDEX"); h.keys("<Tab>") }),
 		diffCase("diff selection", longRepo, func(h *harness) { h.keys("V", "jjj") }),
 		diffCase("diff search matches", longRepo, func(h *harness) { h.keys("/"); h.typeText("func"); h.keys("<CR>") }),
 		diffCase("search bar open", longRepo, func(h *harness) { h.keys("/"); h.typeText("fu") }),

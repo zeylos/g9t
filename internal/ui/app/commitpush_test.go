@@ -587,9 +587,14 @@ func TestLegendShowsTheActionHintsWhereThereIsRoom(t *testing.T) {
 	h.keys("<Esc>")
 	h.command("diff")
 	legend = h.legend()
-	for _, want := range []string{`<\?>\s+keys`, `<C>\s+commit`, `<P>\s+push`, `<2>\s+staged`} {
+	for _, want := range []string{`<\?>\s+keys`, `<C>\s+commit`, `<P>\s+push`, `<s>\s+stage`, `<u>\s+unstage`} {
 		if !regexp.MustCompile(want).MatchString(legend) {
-			t.Errorf("legend of the unstaged view lacks %q:\n%s", want, legend)
+			t.Errorf("legend of the changes view lacks %q:\n%s", want, legend)
+		}
+	}
+	for _, gone := range []string{`<1>`, `<2>`} {
+		if strings.Contains(legend, gone) {
+			t.Errorf("the legend of the changes view has the removed key %s:\n%s", gone, legend)
 		}
 	}
 }

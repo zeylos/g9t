@@ -17,21 +17,23 @@ The keys view is a table of all keys, all TUI commands and the variables of the 
 
 The values of `WHERE`:
 
-- The command of a view with the colon: `:diff`, `:branches`, `:tags`, `:commits`, `:stash`, `:pr`, `:mr`, `:review`, `:remotes`, `:views`, `:keys`. A diff that you open from a table row is a `:diff` view. The yank menu and the submit menu of a view also use the command of the view. Their `ACTION` starts with `yank menu:` or `submit menu:`. A menu row of the second part and of the later parts of the view ends with the name of the part, for example `(file tree)`.
+- The command of a view with the colon: `:diff`, `:changes`, `:branches`, `:tags`, `:commits`, `:stash`, `:pr`, `:mr`, `:review`, `:remotes`, `:views`, `:keys`. A diff that you open from a table row is a `:diff` view. The changes view has its own place, `:changes`. The yank menu and the submit menu of a view also use the command of the view. Their `ACTION` starts with `yank menu:` or `submit menu:`. A menu row of the second part and of the later parts of the view ends with the name of the part, for example `(file tree)`.
 - `global` and `motion`: the keys that work in each view.
 - `text-view`: the message view, the output view and the other text views.
 - `prompt`, `filter input`, `text box`, `confirmation`, `theme picker`, `remote picker`, `directory picker`, `git output`: the keys of the input states.
 - `mouse`, `command` and `git prompt`: the mouse events, the TUI commands, and `!`, `!!` with the variables.
 
-The row order with no filter: global keys, motion keys, each view in the order of the views table (then `:views` and `:keys`), the text view, the input states, the mouse, the commands, the variables. Two rows with the same text in the three columns show as one row. For example, `s`, `stage`, `:diff` is one row for the file tree and the diff body. A row that differs in one column stays, for example `J`, `next hunk`, `:diff` and `J`, `next file`, `:diff`.
+The row order with no filter: global keys, motion keys, each view in the order of the views table (then `:views` and `:keys`), the text view, the input states, the mouse, the commands, the variables. Two rows with the same text in the three columns show as one row. For example, `s`, `stage`, `:changes` is one row for the file tree and the diff body. A row that differs in one column stays, for example `J`, `next hunk`, `:diff` and `J`, `next file`, `:diff`.
 
-`?` opens the keys view with the filter set to the `WHERE` text of the view below: `:diff` over a diff view, `:commits` over the commit table, `text-view` over a message view or an output view. `:keys` opens the view with no filter. Both push the view on the stack. `<Esc>` goes back. If the keys view is on top, `?` and `:keys` do nothing. Over a view of a pull request or a merge request, the keys view shows no `P` and no `<C-p>` row for that place.
+`?` opens the keys view with the filter set to the `WHERE` text of the view below: `:changes` over the changes view, `:diff` over each other diff view, `:commits` over the commit table, `text-view` over a message view or an output view. `:keys` opens the view with no filter. Both push the view on the stack. `<Esc>` goes back. If the keys view is on top, `?` and `:keys` do nothing. Over a view of a pull request or a merge request, the keys view shows no `P` and no `<C-p>` row for that place.
 
 The filter is the normal filter of a table (see "Filter of a table"). It shows in the legend. `/` opens the filter input with the present filter text. The first `<Esc>` removes the filter and shows all rows. The second `<Esc>` closes the view. The cursor starts on the first row that shows.
 
 Keys in the keys view: the motion keys, `/`, `<Esc>`, `:`, `!` and the other global keys. `<CR>` does nothing. `y` shows `Nothing to yank here`, because the view has no yank menu. `?` does nothing. `!` uses the variables of the nearest view below. The legend shows `/` only.
 
 The rows of the variables show the values at the moment the view opens.
+
+The section `:changes` lists the keys of the changes view, with one more line, `Marks`: `● staged  ○ unstaged  ◐ staged, then changed`. The section `:diff` lists the keys of each other diff view. It has no `s`, `u`, `S`, `U` and `<C-x>` row, because these keys work only in the changes view.
 
 ## Filter of a table
 
@@ -47,17 +49,20 @@ The legend shows the keys of the current view in at most 5 columns of 4 rows. Th
 | 2 | Read actions: open, move between hunks or files, fold (`z`, toggle context), show, commits, mark base, yank, and `t` in the review table. |
 | 3 | Search actions: filter or search, next and previous match, `t` (toggle tree). |
 | 4 | The extra actions of the view: comment, next and previous comment, reword, submit, or the actions of a comment card. In the commit table it holds `r` (`reword`), `R` (`reset authors`), `<C-r>` (`rebase -i`) and `<C-x>` (`reset --mixed`) in rows 1 to 4. In the branch table it holds `p` (`pull`), `s` (`switch`), `<C-r>` (`rebase`) and `<C-x>` (`delete`) in rows 1 to 4. In the tag table it holds `a` (`add`) in row 1, `P` (`push`) in row 2 and `<C-x>` (`delete`) in row 4. In the stash table it holds `<C-x>` (`drop`) in row 4. In the remotes table it holds `f` (`fetch`) in row 1, `a` (`add`) in row 2 and `<C-x>` (`remove`) in row 4. |
-| 5 | The git write actions of the view: commit, push, fetch, and stage or unstage where they work. In the unstaged view and in the staged view it also shows the key of the other view (`<2> staged` or `<1> unstaged`), which is not a write action. This is column 5 in the diff view and column 4 in the branch table, the commit table, the tag table, the stash table and the remotes table. |
+| 5 | The git write actions of the view: commit, push, fetch, and stage or unstage where they work. This is column 5 in the diff view and column 4 in the branch table, the commit table, the tag table, the stash table and the remotes table. |
 
 | View | Column 2 | Column 3 | Column 4 | Column 5 |
 |---|---|---|---|---|
-| Diff body, unstaged view or staged view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `<C-s>` | `C` `P`, then `2` `s` (unstaged view) or `1` `u` (staged view) |
+| Diff body, changes view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `<C-s>` | `C` `P` `s` `u` |
+| Diff body, `:diff HEAD INDEX` | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `<C-s>` | `C` `P` `f` |
 | Diff body, a different local diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `<C-s>` | empty, `P`, `f` |
 | Diff body, a diff view of a pull request or a merge request | `J` `K` `z` `y` | `/` `n` `N` `t` | `c` `]` `[` `<C-s>` | empty, empty, `f` |
-| Diff body, cursor on a comment card, unstaged view or staged view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `<C-s>` | `C` `P`, then `2` (unstaged view) or `1` (staged view) |
+| Diff body, cursor on a comment card, changes view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `<C-s>` | `C` `P` |
+| Diff body, cursor on a comment card, `:diff HEAD INDEX` | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `<C-s>` | `C` `P` `f` |
 | Diff body, cursor on a comment card, a different local diff view | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `<C-s>` | empty, `P`, `f` |
 | Diff body, cursor on a comment card, a diff view of a pull request or a merge request | `J` `K` `z` `y` | `/` `n` `N` `t` | `e` `r` `<C-x>` `<C-s>` | empty, empty, `f` |
-| Diff, file tree, unstaged view or staged view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `<C-s>` (row 4) | `C` `P`, then `2` `s` (unstaged view) or `1` `u` (staged view) |
+| Diff, file tree, changes view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `<C-s>` (row 4) | `C` `P` `s` `u` |
+| Diff, file tree, `:diff HEAD INDEX` | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `<C-s>` (row 4) | `C` `P` `f` |
 | Diff, file tree, a different local diff view | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `<C-s>` (row 4) | empty, `P`, `f` |
 | Diff, file tree, a diff view of a pull request or a merge request | `<CR>` `J` `K` `y` | `/` (row 1), `t` (row 4) | `<C-s>` (row 4) | empty, empty, `f` |
 | Branch table | `<CR>` `c` `b` `y` | `/` `t` | `p` `s` `<C-r>` `<C-x>` | none |
@@ -73,9 +78,9 @@ The legend shows the keys of the current view in at most 5 columns of 4 rows. Th
 
 `s` shows as `show` in the commit table, the tag table and the review table. `<C-x>` shows as `reset --mixed` in the commit table, as `delete` in the branch table and the tag table, as `drop` in the stash table, and as `remove` in the remotes table. `a` shows as `add` in the remotes table and in the tag table. `p`, `s`, `<C-r>` and `<C-x>` show only when the table body has the focus. In the tag table, `P` shows only when the table body has the focus. The legend shows no `<C-p>`, as for the branch table. In the commit table, `r`, `R`, `<C-r>` and `<C-x>` show only when the table body has the focus. When the file tree has the focus, these hints go away and the keys do nothing. `f` shows as `fetch` in the remotes table. The remotes table has no `t` hint, because it has no file tree. The legend uses short texts: `pane`, `tree`, `context`, `prev hunk`, `prev file`, `prev match`, `prev comment`, `filter`, `search`. The keys view keeps the full texts. For example, `/` is `filter the file tree` in the file tree of a diff and `search in the diff` in the diff body, and the legend shows `filter` and `search`.
 
-A key keeps its row when the focus moves to the file tree, except `J` and `K` in the diff view: they move one row down, under `<CR>`. The keys `/`, `t`, `<C-s>`, `y`, `C`, `P`, `f`, `1`, `2`, `s` and `u` keep their row. A row stays empty when its key does not work in the tree: with the tree in focus, a table shows `<CR>` on row 1 and `y` on row 4, and the review table shows `<CR>`, an empty row, `y` and `t`. A column with no key does not draw. An empty column takes no width, and the next column draws in its place. No view has an empty column before a column with hints.
+A key keeps its row when the focus moves to the file tree, except `J` and `K` in the diff view: they move one row down, under `<CR>`. The keys `/`, `t`, `<C-s>`, `y`, `C`, `P`, `f`, `s` and `u` keep their row. A row stays empty when its key does not work in the tree: with the tree in focus, a table shows `<CR>` on row 1 and `y` on row 4, and the review table shows `<CR>`, an empty row, `y` and `t`. A column with no key does not draw. An empty column takes no width, and the next column draws in its place. No view has an empty column before a column with hints.
 
-When the width is too small, the value of the context block gives way first, down to 10 cells. Then the legend drops the columns from the right. The diff view with body focus shows its 5 columns from a width of 101 cells in the unstaged view, 103 cells in the staged view, and with the cursor on a comment card 96 cells in the unstaged view and 98 cells in the staged view. A menu replaces the hints while it is open.
+When the width is too small, the value of the context block gives way first, down to 10 cells. Then the legend drops the columns from the right. With the body in focus, the changes view draws its 5 columns from 102 cells. `:diff HEAD INDEX` draws its 5 columns from 101 cells. The changes view needs more width because column 5 holds `<s> stage` and `<u> unstage`. A menu replaces the hints while it is open.
 
 ## Diff view
 
@@ -94,26 +99,26 @@ The body has focus.
 | `]` | `next-comment` | Next comment card or thread card, in the next file with a comment when the file has no more |
 | `[` | `previous-comment` | Previous comment card or thread card, in the previous file with a comment when the file has no more |
 | `<C-s>` | `submit` | Open the submit menu |
-| `s` | `stage` | Stage the hunk under the cursor, or the selected lines. Then the cursor goes to the next hunk, as with `J`. For a `V` selection, see below |
-| `u` | `unstage` | Unstage the hunk under the cursor, or the selected lines. Then the cursor goes to the next hunk, as `s` does. For a `V` selection, see below |
-| `S` | `stage-back` | Stage the hunk under the cursor, or the selected lines, as `s` does. Then the cursor goes to the previous hunk, as with `K`. For a `V` selection, see below |
-| `U` | `unstage-back` | Unstage the hunk under the cursor, or the selected lines, as `u` does. Then the cursor goes to the previous hunk, as with `K`. For a `V` selection, see below |
-| `<C-x>` | `discard` | Discard the hunk under the cursor, or the selected lines, after a confirmation |
+| `s` | `stage` | Changes view only. Stage the `○` and `◐` rows of the hunk under the cursor, or of the selected lines. Then the cursor goes to the next hunk with a `○` or `◐` row. For a `V` selection, see below |
+| `u` | `unstage` | Changes view only. Unstage the `●` and `◐` rows of the hunk under the cursor, or of the selected lines. Then the cursor goes to the next hunk with a `●` or `◐` row. For a `V` selection, see below |
+| `S` | `stage-back` | Changes view only. Stage as `s` does. Then the cursor goes to the previous hunk with a `○` or `◐` row |
+| `U` | `unstage-back` | Changes view only. Unstage as `u` does. Then the cursor goes to the previous hunk with a `●` or `◐` row |
+| `<C-x>` | `discard` | Changes view only. Discard the `○` and `◐` rows of the hunk under the cursor, or of the selected lines, after a confirmation. The `●` rows stay |
 | `<Left>`, `H` | `scroll-left` | Move the body 8 cells to the left (wrap off only) |
 | `<Right>`, `L` | `scroll-right` | Move the body 8 cells to the right (wrap off only) |
 | `0` | `scroll-start` | Move the body back to the start (wrap off only) |
 
-After `s` or `u` acts on a hunk, the cursor goes to the next hunk, as with `J`. At the last hunk of a file, it goes to the first hunk of the next file. If no next file exists, the cursor stays.
+The changes view shows one merged diff for each file: `HEAD` against the working tree. A mark in front of the sign of each changed row shows its state. `●` is staged. `○` is unstaged. `◐` is staged, then changed in the working tree: the line is in the index only. A hunk can hold rows of the three states. The gutter shows the line numbers of `HEAD` on the left and of the working tree on the right.
 
-After `s` or `u` acts on selected lines, the cursor goes to the first changed line that remains in the hunk after the selection, or else before it. If no changed line remains, the cursor goes to the next hunk. If the cursor would land on a line that is not changed, it goes to the changed line nearest to the selection. At equal distance, it takes the line on the side of that rule. If the selection clears the last hunk of the last file, the cursor stays. `s` and `u` in the file tree do not use this rule.
+`s` stages each `○` and `◐` row of the hunk under the cursor. `u` unstages each `●` and `◐` row. `<C-x>` discards each `○` and `◐` row. The `●` rows stay. With a `V` selection, each key acts on the rows of the selection with the same rule. The hunk stays on the screen and its marks change. When the hunk or the selection has no row for the key, a warning shows and nothing changes. The warning is `Nothing to stage in this hunk`, `Nothing to stage in the selection`, or the same text with `unstage` or `discard`. `<C-x>` on `●` rows only shows the same warning.
 
-After `S` or `U` acts on a hunk, the cursor goes to the previous hunk. The previous hunk is the last hunk above the place of the lines that the key acted on, as with `K`. If the file has no hunk above that place, the cursor goes to the last hunk of the previous file. If no previous file exists, the cursor goes to the nearest hunk that remains. If the file leaves the view and no previous file exists, the cursor goes to the first hunk of the next file.
+The messages count the lines that changed: `Staged hunk (5 lines)`, `Staged 2 lines`, `Unstaged hunk (5 lines)`, `Unstaged 2 lines`, `Discarded hunk (5 lines)` and `Discarded 2 lines`.
 
-After `S` or `U` acts on selected lines, the cursor goes to the last changed line that remains in the hunk before the selection. If no such line remains, the cursor goes to the previous hunk, with the same rule. `S` and `U` work only in the diff body. In the file tree they do nothing. They show the same warnings as `s` and `u`, and they move the cursor only when a change happened.
+Cursor after `s`: it goes to the next hunk that has a `○` or `◐` row, in this file and then in the next files. Cursor after `u`: it goes to the next hunk that has a `●` or `◐` row. `S` and `U` do the same backward. The search does not wrap. With a `V` selection, the cursor goes first to the first useful row after the selection in the same hunk. For `S` and `U`, it goes to the last useful row before the selection. Then the rule above applies. When no useful hunk remains in the direction, the cursor goes to the nearest useful row on the other side of the selection in the same hunk. When the hunk has no useful row, the cursor stays. After `<C-x>`, the cursor keeps its place. `J` and `K` go through each hunk, whatever its state. `S` and `U` work only in the diff body. In the file tree they do nothing.
 
-`s` and `<C-x>` work in the view of the unstaged changes (`:diff`). `u` works in the view of the staged changes (`:diff HEAD INDEX`). In each other view, and on a comment card, they show a warning. `1` and `2` are global keys, but they change the view only in these two views. In each other view, they show the warning `<1> and <2> work in the views of the unstaged and the staged changes (:diff)`.
+`s`, `S`, `u`, `U` and `<C-x>` work only in the changes view. In each other diff view, they show a warning: `Stage works in the changes view (:diff)`, `Unstage works in the changes view (:diff)` or `Discard works in the changes view (:diff)`. `S` shows the text of `s`, and `U` shows the text of `u`. On a comment card, `s`, `S`, `u` and `U` show `Not available on a comment card`. `:diff HEAD INDEX` and `:diff INDEX WORKTREE` are ordinary read only pairs: they have no stage key. `:diff HEAD` and `:diff HEAD WORKTREE` open a read only diff. The stage keys work in the changes view only.
 
-A body with no lines (a binary file, a rename, a mode change) acts on the whole file, and so does `s` on a file with a merge conflict. The hunk under the cursor is the hunk whose changed lines or three context lines hold the cursor line, in the full file view and in the hunk view.
+A body with no lines (a binary file, a rename, a mode change) acts on the whole file. `s` stages it and `u` unstages it. Its message ends with `(staged)`, `(unstaged)` or `(partly staged)`. A file with a merge conflict accepts `s` on the complete file only. `u` refuses. An untracked file shows each row as `○ +`. The hunk under the cursor is the hunk whose changed lines or three context lines hold the cursor line. This is true in the full file view and in the hunk view.
 
 When the lines have no patch (a large new file), `g9t` shows `No patch for these lines: <cause>`. When the file changed after you saw it, `g9t` shows `The file changed. Try again.`
 
@@ -145,13 +150,13 @@ File tree of the diff view:
 | `J` | `next-file` | Next file |
 | `K` | `previous-file` | Previous file |
 | `<C-s>` | `submit` | Open the submit menu |
-| `s` | `stage` | Stage the file or the directory |
-| `u` | `unstage` | Unstage the file or the directory |
-| `<C-x>` | `discard` | Discard the changes of the file or the directory, after a confirmation |
+| `s` | `stage` | Changes view only. Stage the complete file or directory |
+| `u` | `unstage` | Changes view only. Unstage the complete file or directory |
+| `<C-x>` | `discard` | Changes view only. Discard the unstaged changes of the file or the directory, after a confirmation |
 
-The keys act on the rows that `V` selects. A directory acts on the files that the view lists under it. A discard of a directory also deletes the untracked files in it. In the file tree of a table, the keys show a warning.
+The keys act on the rows that `V` selects. A directory acts on the files that the view lists under it. A discard of a directory also deletes the untracked files in it. `s` on a file with nothing unstaged shows `Nothing to stage in this file`. `u` on a file with nothing staged shows `Nothing to unstage in this file`. In the file tree of a table, the keys show a warning.
 
-The title row of the file tree shows the two views as tabs in the unstaged view and in the staged view: `Unstaged - 1   Staged - 2`. The active tab has the style of the title and the other tab is dim. With 16 colours or `NO_COLOR`, the active tab has brackets: `[Unstaged - 1]  Staged - 2`, or ` Unstaged - 1  [Staged - 2]` when the staged tab is active. The tabs need 26 cells, or 27 cells with no painted colours when the staged tab is active.
+The title of the file tree in the changes view is `Changes`. Each file shows once, in this order: the name, the status letter and a mark, for example `log.go M ◐`. The status is the status between `HEAD` and the working tree. `●` means that each change of the file is staged, `○` that no change is staged, and `◐` that the change is partly staged. The name, the letter and the mark have the colour of the letter. The top box shows `Base: HEAD` and `Compare: working tree (<branch>)`. A repository with no change shows `Working tree is clean`.
 
 Yank menu (`y`) of each focus:
 
@@ -179,9 +184,9 @@ Submit menu (`<C-s>`): `<C-s>a` copy the draft comments for an agent. In a pull 
 | `<C-r>` | `rebase` | Rebase the current branch onto the branch under the cursor, after a confirmation. When the rebase stops, the output view shows the output of git and the rebase stays in place. g9t warns when the row is the current branch |
 | `<C-x>` | `delete-branch` | Delete the local branch under the cursor or of the `V` selection, after a confirmation. On a remote branch: delete the branch on the remote |
 
-`<CR>` on a branch opens the diff view of the changes in that branch: `base` is the current branch and `compare` is the branch. After `b` on a row, `<CR>` uses the mark as `base`. This works also on the current branch (`compare` is the branch), on `Staged changes` (`compare` is the index) and on `Unstaged changes` (`compare` is the working tree).
+`<CR>` on a branch opens the diff view of the changes in that branch: `base` is the current branch and `compare` is the branch. After `b` on a row, `<CR>` uses the mark as `base`. This works also on the current branch (`compare` is the branch). `<CR>` on the row `Changes` (description `Working tree against HEAD`) opens the changes view, and its preview lists the files of that view. After `b` on a row, `<CR>` on `Changes` opens the diff of the mark against the working tree. This diff is an ordinary read only view.
 
-`<C-x>` works while the table body has the focus. It asks for a confirmation, and the focus starts on `Cancel`. `Unstaged changes` and `Staged changes` are not branches: `<C-x>` shows a warning. `g9t` does not delete the current branch, a branch that a worktree uses, or the default branch of a remote.
+`<C-x>` works while the table body has the focus. It asks for a confirmation, and the focus starts on `Cancel`. `Changes` is not a branch: `<C-x>` shows the warning `Changes is not a branch. g9t does not delete it.` `g9t` does not delete the current branch, a branch that a worktree uses, or the default branch of a remote.
 
 Yank menu of the table: `yy` branch name, `yh` full hash.
 
@@ -370,7 +375,7 @@ The table of `<C-a>` and `:views`. It lists each command that opens a view. It h
 | `<Right>`, `L` | `scroll-right` | Move the table to the right (see "Move to the left and to the right") |
 | `0` | `scroll-start` | Move the table back to the start |
 
-The columns are `VIEW` and `DESCRIPTION`. The rows follow the order of the command table: `diff`, `branches`, `tags`, `commits`, `stash`, `pr`, `mr`, `review`, `remotes`, `keys`. The row `pr` shows only when `gh` is on your `PATH`, and the row `mr` shows only when `glab` is on your `PATH`. The description of `:remotes` is `The remotes of the repository.` The cursor starts on the row of the view that was on top. `<C-a>` and `:views` do nothing on this table. `<Esc>` goes back to the view under it. The legend shows `<CR>` and `/`.
+The columns are `VIEW` and `DESCRIPTION`. The rows follow the order of the command table: `diff`, `branches`, `tags`, `commits`, `changes`, `stash`, `pr`, `mr`, `review`, `remotes`, `keys`. The row `pr` shows only when `gh` is on your `PATH`, and the row `mr` shows only when `glab` is on your `PATH`. The row `changes` opens the changes view, as `diff` does with no argument. The description of `:remotes` is `The remotes of the repository.` The cursor starts on the row of the view that was on top. `<C-a>` and `:views` do nothing on this table. `<Esc>` goes back to the view under it. The legend shows `<CR>` and `/`.
 
 ## File tree in a table view
 
@@ -413,20 +418,18 @@ Yank menu: `yy` path, `yf` file path. `J` and `K` do nothing there.
 | `<C-c>` | `quit` | Quit. While a write action runs, it asks to stop the action instead. While the automatic read of the remote tags runs and no action runs, it stops the read instead. For 1 second after a read that ended by itself, in the tags table, it does not quit and shows `The read of the remote tags already ended.` It does not quit while a confirmation or the theme picker is open |
 | `y` | `yank` | Open the yank menu |
 | `V` | `select` | Select |
-| `1` | `show-unstaged` | Show the unstaged changes, in place of the staged view. In each other view: a warning |
-| `2` | `show-staged` | Show the staged changes, in place of the unstaged view. In each other view: a warning |
-| `C` | `commit` | Commit the staged changes. Opens a text box. It works only in the unstaged view and in the staged view |
+| `C` | `commit` | Commit the staged changes. Opens a text box. It works only in the changes view and in `:diff HEAD INDEX` |
 | `f` | `fetch` | Fetch. In the remotes table: fetch the remote of the row, or of the `V` selection |
 | `a` | `add-remote` | In the remotes table only: add a remote |
 
 Notes on these keys:
 
-- `C` works only in the unstaged view and in the staged view. In each other view, it shows `Commit works in the views of the unstaged and the staged changes (:diff)` and opens nothing. `f` works in each view. In the remotes table, `f` fetches the remotes of the row or of the selection. In the tags table, `f` runs the plain `git fetch`, then reads the tags of each remote again (see "Tags"). In each other view, `f` runs the plain `git fetch`. `g9t` adds no `--prune` to any fetch: your git configuration applies.
+- `C` works only in the changes view and in `:diff HEAD INDEX`. In each other view, it shows `Commit works in the changes view (:diff)` and opens nothing. `f` works in each view. In the remotes table, `f` fetches the remotes of the row or of the selection. In the tags table, `f` runs the plain `git fetch`, then reads the tags of each remote again (see "Tags"). In each other view, `f` runs the plain `git fetch`. `g9t` adds no `--prune` to any fetch: your git configuration applies.
 - `C` shows `Nothing staged` when the index has no change. `g9t` keeps the text of the box as a draft until a commit succeeds. An empty text is refused with `The commit text is empty`, and the box stays open. `<C-s>` checks the index again: with no staged change it shows `Nothing staged` and the box stays open.
 - `<C-a>` in the commit box amends the last commit with the staged changes: `git commit --amend --no-edit --cleanup=verbatim`. It asks for no confirmation. The hooks run. The text in the box is not used: it stays as the draft. g9t does not edit the message. Git removes blank lines at the start of the message, a `prepare-commit-msg` or `commit-msg` hook can change it, and git can encode it again when the encoding settings differ. `g9t` refuses, and the box stays open, when a rebase, merge, cherry-pick, revert or bisect runs (`A rebase or a merge is in progress`), when `HEAD` has no commit (`No commit to amend`), when `HEAD` is a merge commit (`The last commit is a merge commit. g9t does not amend it.`), when nothing is staged (`Nothing staged`), when an action runs (`A git command runs`), and when the terminal is too small (`The terminal is too small for this dialog.`). A detached `HEAD` is allowed. Directly before the amend, `g9t` checks again that no operation runs, that `HEAD` and the current branch are as at the check, and that the index still has changes. A difference amends nothing: `The history changed. Try again.` for `HEAD` or the branch, `Nothing staged` for the index, `A rebase or a merge is in progress` for an operation. The result is `Amended <short hash> <subject>`. When the old commit is on the upstream, the result is a warning: `Amended <short hash> <subject>. The old commit is on the upstream: a normal push will fail.` Only a key that you press in an open commit box starts the amend. `g9t` drops a kept or replayed `<C-a>` with the note `The typed keys were dropped.` A `<C-a>` that you press after `C` and before the box shows is the global key: it opens the views table, then the commit box opens over it, and no amend runs. The key does nothing in the first 0.3 seconds after the box opens, while the box saves, and while a question is open. In the commit box, `<C-a>` does not move the cursor to the start of the line. Use `<Home>`. To undo an amend, run `git reflog` and find the reflog entry before the amend. Then run `git reset --soft HEAD@{1}`. `HEAD@{1}` is correct only directly after the amend. `<C-a>` outside a text box opens the views table. In the other text boxes, `<C-a>` moves to the start of the line.
 - While an action runs, `C` shows `A git command runs`.
 
-`1` and `2` show the other view of the two in place: the stack does not grow and `<Esc>` goes where it went before. The pane focus stays. The new view opens the same file when the other list has it, and else its first file. They show `A git command runs` while an action runs, and `The view is loading.` while the view loads. They give no warning when the view of the key is on the screen and ready. They never go into the queue and they never replay: they drop the kept keys with `The next keys were dropped.` A kept or replayed `1` or `2` ends a replay with `The typed keys were dropped.` `C` gives `The view is loading.` in each of these cases: a switch (`1` or `2`) is pending; the view on top loads for the first time (also the start view directly after the start of the program, and the view of `:diff` until its data shows); kept motion keys wait for a load. A refresh of a view that is already loaded (the poll, `<C-l>`) does not refuse `C`. When the result of a switch arrives while a box or a confirmation is open, the switch does not happen: `Switch was cancelled: another input was open.`
+`C` gives `The view is loading.` while the view on top loads for the first time. This includes the start view directly after the start of the program. It also includes the view of `:diff` until its data shows. `C` gives the same text while kept motion keys wait for a load. A refresh of a view that is already loaded (the poll, `<C-l>`) does not refuse `C`.
 
 Keys that you type while a stage, unstage or discard action runs wait in a queue of 64 keys until the view shows the new state. The queue holds motions, `J`, `K`, `s`, `u`, `S`, `U`, `V`, `z`, `w` and `<Tab>`, and replays them in order. A queued `<Tab>` switches the pane and ends the replay: `g9t` drops the keys after it, with the note `The next keys were dropped.` `<Esc>`, `:`, `!`, `<C-x>`, a view change or a failed action clears it. The move keys `<Left>`, `H`, `<Right>`, `L` and `0` run at once. They do not enter the queue and they do not clear it: the kept keys stay and replay as if you did not type the move key.
 
@@ -434,7 +437,7 @@ Keys that you type while a stage, unstage or discard action runs wait in a queue
 
 `P` and `<C-p>` are not global keys. They work only in these views:
 
-- the diff views: the unstaged view, the staged view and a diff of a pair of refs, also with the focus in the file tree or on a comment card;
+- the diff views: the changes view and each other diff view, such as a diff of a pair of refs, also with the focus in the file tree or on a comment card;
 - the commit table;
 - the branch table, also the branch table of one remote;
 - the tag table, while the table body has the focus. There the keys have a different meaning: they push tags (see "Tags").
@@ -483,7 +486,7 @@ The key `w` (action `toggle-wrap`) wraps the long lines of the view on the scree
 
 With wrap on, a long line continues on the next screen rows. A continuation row starts at the indent of the line, at most half of the text width, and it has no line number and no sign. Each row of the cursor line has the cursor colour. `j` and `k` move by lines of the file. The body scrolls by screen rows: the wheel scrolls 3 rows, `<C-d>` and `<C-u>` half a screen, `<C-f>` and `<C-b>` a screen. A comment card shows below the last row of its last line.
 
-Each view has its own setting. The setting stays while the view lives, and the keys `1` and `2` keep it. A new view starts with the value of the option `diff.wrap`. The default is `true`. The legend shows no hint for `w`. The keys view lists it.
+Each view has its own setting. The setting stays while the view lives. A new view starts with the value of the option `diff.wrap`. The default is `true`. The legend shows no hint for `w`. The keys view lists it.
 
 ## Input states
 
@@ -608,4 +611,4 @@ With `!!`, `<C-c>` and `<C-\>` stop the command, not `g9t`. A signal that ends t
 
 ## TUI commands
 
-`:diff [<base> [<compare>]]`, `:branches`, `:tags`, `:commits [<ref>]`, `:stash`, `:pr`, `:mr`, `:review [clear [all]]`, `:remotes`, `:theme [<name>] [<mode>]` (with no argument, it opens the theme picker), `:cd [<path>]` (with no argument, it opens the directory picker), `:cd -`, `:keys`, `:views`, `:q`. `:help` does not exist. `:pr` always runs `gh` and `:mr` always runs `glab`.
+`:diff [<base> [<compare>]]` (with no argument, it opens the changes view), `:changes` (the same view), `:branches`, `:tags`, `:commits [<ref>]`, `:stash`, `:pr`, `:mr`, `:review [clear [all]]`, `:remotes`, `:theme [<name>] [<mode>]` (with no argument, it opens the theme picker), `:cd [<path>]` (with no argument, it opens the directory picker), `:cd -`, `:keys`, `:views`, `:q`. `:help` does not exist. `:pr` always runs `gh` and `:mr` always runs `glab`.

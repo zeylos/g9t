@@ -525,6 +525,11 @@ func (s *tableScreen) syncPreview(a *Model, force bool) tea.Cmd {
 				return res, &git.RefNotFoundError{Name: h}
 			}
 		}
+		if pair.Kind == git.PairChanges {
+			c, err := a.repo.Changes(ctx)
+			res.files = changeFiles(c)
+			return res, err
+		}
 		rp, err := a.repo.Resolve(ctx, pair)
 		if err != nil {
 			return res, err
@@ -714,7 +719,7 @@ func (s *tableScreen) openDiff(a *Model, t target, path string) tea.Cmd {
 
 func (s *tableScreen) showCommits(a *Model) tea.Cmd {
 	r, ok := s.cursorInfo()
-	if !ok || (r.kind != rowBranch && r.kind != rowTag && r.kind != rowRemoteTag && r.kind != rowUnstaged && r.kind != rowStaged) {
+	if !ok || (r.kind != rowBranch && r.kind != rowTag && r.kind != rowRemoteTag && r.kind != rowChanges) {
 		return nil
 	}
 	row := *r

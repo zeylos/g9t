@@ -10,12 +10,14 @@ import (
 func TestSelectionLandsOnNearestChangeWhenGitMovesRepeatedLines(t *testing.T) {
 	short := "a\nb\nc\nd\ne\nf\ng\nh\nx\ni\n"
 	long := "a\nb\nc\nd\ne\nf\ng\nh\nx\nx\nx\nx\ni\n"
+	short3 := "a\nb\nc\nd\ne\nf\ng\nh\nx\nx\nx\ni\n"
 	cases := []struct {
 		key, base, work string
 		kind            diff.Kind
+		stage           stageKind
 	}{
-		{"s", short, "A" + long[1:], diff.Added},
-		{"u", "A" + long[1:], short, diff.Removed},
+		{"s", short, "A" + long[1:], diff.Added, doStage},
+		{"u", "A" + long[1:], short, diff.Removed, doUnstage},
 	}
 	for _, c := range cases {
 		t.Run(c.key, func(t *testing.T) {
@@ -44,15 +46,21 @@ func TestSelectionLandsOnNearestChangeWhenGitMovesRepeatedLines(t *testing.T) {
 			h.keys("V", "j")
 			before := h.takeSelection()
 			h.doOp(c.key)
-			h.wantRealigned(before)
 			d := h.diff()
 			idx, ok := d.dv.CursorLine()
 			if !ok {
 				t.Fatalf("the cursor is not on a code line:\n%s", h.screen())
 			}
+			// The goal is the changed row above the selection. Git moved the stage onto it, so the cursor goes to the first row that remains after it.
+			if want := before.rng.End - 1; idx != want {
+				t.Errorf("cursor on row %d (%s), want row %d", idx, cursorLine(h), want)
+			}
 			if l := d.dv.File().Lines[idx]; l.Kind != c.kind || l.Text != "x" {
 				t.Errorf("cursor on %s, want the remaining %s x", cursorLine(h), kindName(c.kind))
 			}
+			h.wantUsefulCursor(c.stage)
+			wantState(t, r, "f.txt", trio{index: short3})
+			h.wantRealigned(before)
 		})
 	}
 }

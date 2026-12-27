@@ -203,7 +203,7 @@ func TestReadErrorFileDeletedWhileOpen(t *testing.T) {
 	if !strings.Contains(s, "a.go D") && !strings.Contains(squash(s), "a.go D") {
 		t.Errorf("tree after the delete:\n%s", s)
 	}
-	if strings.Contains(h.message(), "fatal") || h.top().name() != "diff" {
+	if strings.Contains(h.message(), "fatal") || h.top().name() != "changes" {
 		t.Errorf("message %q top %s", h.message(), h.top().name())
 	}
 	if f := h.diff().dv.File(); f.Status != 'D' || len(f.Lines) == 0 || f.Lines[0].Kind != diff.Removed {

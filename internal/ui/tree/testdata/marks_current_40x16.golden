@@ -1,0 +1,16 @@
+ Changes ───────────────────────────────
+ ▾ src                                  
+ │ clash.go                          U ○
+ │ dirty.go                          M ○
+ │ gone.go                           D ●
+ │ half.go                           D ◐
+ │ log.go                            M ◐
+ │ lost.go                           D ○
+▎│ mod.go                            M ●
+ │ moved.go                          R ●
+ │ moved2.go                         R ◐
+ │ new.go                            A ●
+ │ newer.go                          A ◐
+ │ plain.go                             
+ │ scratch.txt                       ? ○
+                                        

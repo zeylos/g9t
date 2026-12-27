@@ -46,8 +46,7 @@ func TestBranchTable(t *testing.T) {
 		t.Errorf("header is %q", head)
 	}
 	rows := []string{
-		"Unstaged changes Working tree against the index",
-		"Staged changes Index against HEAD",
+		"Changes Working tree against HEAD",
 		"* main origin/main 1h third commit",
 		"feature 1h feature commit",
 		"origin/main 1h third commit",
@@ -59,8 +58,8 @@ func TestBranchTable(t *testing.T) {
 			t.Errorf("row %d is %q, want %q", i, got, want)
 		}
 	}
-	h.legendHas("View: branches(6)", "Base: index", "Compare: working tree (main)")
-	if id := h.cursorID(); id != idUnstaged {
+	h.legendHas("View: branches(5)", "Base: HEAD", "Compare: working tree (main)")
+	if id := h.cursorID(); id != idChanges {
 		t.Errorf("cursor is on %q", id)
 	}
 }
@@ -80,15 +79,15 @@ func TestBranchPreviewFollowsCursor(t *testing.T) {
 		}
 		return squash(strings.Join(out, " "))
 	}
-	if got := pane(); !strings.Contains(got, "a.txt M") || strings.Contains(got, "s.txt") {
-		t.Errorf("preview of Unstaged changes: %q", got)
+	if got := pane(); !strings.Contains(got, "a.txt M") || !strings.Contains(got, "s.txt A") || strings.Contains(got, "f.txt") {
+		t.Errorf("preview of Changes: %q", got)
 	}
-	h.keys("j")
-	if got := pane(); !strings.Contains(got, "s.txt A") || strings.Contains(got, "a.txt") {
-		t.Errorf("preview of Staged changes: %q", got)
+	h.moveTo("refs/heads/feature")
+	if got := pane(); !strings.Contains(got, "f.txt A") || strings.Contains(got, "a.txt") || strings.Contains(got, "s.txt") {
+		t.Errorf("preview of feature: %q", got)
 	}
-	h.keys("k")
-	if got := pane(); !strings.Contains(got, "a.txt M") {
+	h.moveTo(idChanges)
+	if got := pane(); !strings.Contains(got, "a.txt M") || !strings.Contains(got, "s.txt A") {
 		t.Errorf("preview after going back: %q", got)
 	}
 	if n := len(h.table().pvCache); n != 2 {
@@ -128,7 +127,7 @@ func TestBranchOpenDiff(t *testing.T) {
 	h.moveTo("refs/heads/feature")
 	h.legendHas("Base: main", "Compare: feature")
 	h.keys("<CR>")
-	h.legendHas("Base: main", "Compare: feature", "View: branches(4) > diff(")
+	h.legendHas("Base: main", "Compare: feature", "View: branches(3) > diff(")
 	if p := h.diffPaths(); len(p) != 1 || p[0] != "f.txt" {
 		t.Errorf("diff files %v, want only the files of the branch", p)
 	}
@@ -142,7 +141,7 @@ func TestBranchOpenDiff(t *testing.T) {
 	if h.cursorID() != "refs/heads/feature" {
 		t.Errorf("cursor is on %q after <Esc>", h.cursorID())
 	}
-	h.legendHas("View: branches(4)")
+	h.legendHas("View: branches(3)")
 }
 
 func TestCurrentBranchUsesHead(t *testing.T) {
@@ -164,12 +163,13 @@ func TestPseudoRowsOpen(t *testing.T) {
 	h := newTableHarness(t, branchRepo(t), 120, 24)
 	h.command("branches")
 	h.keys("<CR>")
-	h.legendHas("Base: index", "Compare: working tree (main)", "View: branches(4) > diff(1)")
-	if p := h.diffPaths(); len(p) != 1 || p[0] != "a.txt" {
-		t.Errorf("unstaged files %v", p)
+	h.legendHas("Base: HEAD", "Compare: working tree (main)", "View: branches(3) > changes(2)")
+	if p := h.diffPaths(); len(p) != 2 || !has(p, "a.txt") || !has(p, "s.txt") {
+		t.Errorf("changed files %v", p)
 	}
-	h.keys("<Esc>", "j", "<CR>")
-	h.legendHas("Base: main", "Compare: index (main)", "View: branches(4) > diff(1)")
+	h.keys("<Esc>")
+	h.command("diff HEAD INDEX")
+	h.legendHas("Base: HEAD", "Compare: index (main)", "View: diff(1)")
 	if p := h.diffPaths(); len(p) != 1 || p[0] != "s.txt" {
 		t.Errorf("staged files %v", p)
 	}
@@ -216,7 +216,7 @@ func TestMarkTagThenBranch(t *testing.T) {
 	h.moveTo("refs/heads/feature")
 	h.legendHas("Base: v1 (marked)", "Compare: feature")
 	h.keys("<CR>")
-	h.legendHas("Base: v1", "Compare: feature", "View: branches(4) > diff(")
+	h.legendHas("Base: v1", "Compare: feature", "View: branches(3) > diff(")
 	h.hasNot("(marked)")
 	if h.a.tables.mark.set() {
 		t.Error("the mark stays after <CR>")
@@ -225,7 +225,7 @@ func TestMarkTagThenBranch(t *testing.T) {
 		t.Errorf("v1 against feature lists %v", p)
 	}
 	h.keys("<Esc>", "<Esc>")
-	h.legendHas("View: branches(4)", "Base: main", "Compare: feature")
+	h.legendHas("View: branches(3)", "Base: main", "Compare: feature")
 	h.hasNot("(marked)")
 }
 
@@ -279,24 +279,17 @@ func TestMarkOnPseudoRows(t *testing.T) {
 	}
 	h.moveTo("refs/heads/feature")
 	h.keys("b")
-	h.moveTo(idUnstaged)
+	h.moveTo(idChanges)
 	h.keys("<CR>")
 	h.legendHas("Base: feature", "Compare: working tree (main)")
 	if h.a.tables.mark.set() {
-		t.Error("the mark stays after <CR> on Unstaged changes")
+		t.Error("the mark stays after <CR> on Changes")
 	}
 	if p := h.diffPaths(); !has(p, "a.txt") || !has(p, "s.txt") || has(p, "f.txt") {
 		t.Errorf("feature against the working tree lists %v", p)
 	}
-	h.command("branches")
-	h.moveTo("refs/heads/feature")
-	h.keys("b")
-	h.moveTo(idStaged)
-	h.keys("<CR>")
+	h.command("diff feature INDEX")
 	h.legendHas("Base: feature", "Compare: index (main)")
-	if h.a.tables.mark.set() {
-		t.Error("the mark stays after <CR> on Staged changes")
-	}
 	if p := h.diffPaths(); !has(p, "a.txt") || !has(p, "s.txt") || has(p, "f.txt") {
 		t.Errorf("feature against the index lists %v", p)
 	}

@@ -30,6 +30,10 @@ var knownGaps = map[string]bool{
 	"opencode/TrueColor/light/match/idle on removed": true,
 	"opencode/TrueColor/light/match/removed":         true,
 	"opencode/TrueColor/light/match/selection":       true,
+
+	"opencode/TrueColor/light/match/cursor on staged added":   true,
+	"opencode/TrueColor/light/match/cursor on staged removed": true,
+	"opencode/TrueColor/light/match/idle on staged removed":   true,
 }
 
 func knownGap(t *testing.T, key, format string, args ...any) {
@@ -70,6 +74,12 @@ func backgroundsOf(th *Theme) (plain, tinted []namedColor) {
 	tinted = []namedColor{
 		{"added", th.Background(RowAdded, false, false).GetBackground()},
 		{"removed", th.Background(RowRemoved, false, false).GetBackground()},
+		{"staged added", th.Background(RowAddedStaged, false, false).GetBackground()},
+		{"staged removed", th.Background(RowRemovedStaged, false, false).GetBackground()},
+		{"cursor on staged added", th.Background(RowAddedStaged, true, false).GetBackground()},
+		{"cursor on staged removed", th.Background(RowRemovedStaged, true, false).GetBackground()},
+		{"idle on staged added", th.IdleBackground(RowAddedStaged).GetBackground()},
+		{"idle on staged removed", th.IdleBackground(RowRemovedStaged).GetBackground()},
 		{"cursor", th.Background(RowPlain, true, false).GetBackground()},
 		{"cursor on added", th.Background(RowAdded, true, false).GetBackground()},
 		{"cursor on removed", th.Background(RowRemoved, true, false).GetBackground()},
@@ -96,7 +106,7 @@ var gutterRoles = []struct {
 
 // gutterLowest records the contrast of every gutter role on every row state, and of the card lines on the body and the cursor rows.
 func gutterLowest(th *Theme, l *lowest, view func(color.Color) color.Color) {
-	for _, row := range []Row{RowPlain, RowAdded, RowRemoved} {
+	for _, row := range allRows {
 		for _, state := range gutterStates {
 			for _, role := range gutterRoles {
 				st := th.Gutter(role.role, row, state.cursor, state.sel, state.idle)
@@ -151,7 +161,7 @@ func rowCases() []rowCase {
 	for _, row := range []struct {
 		name string
 		row  Row
-	}{{"plain", RowPlain}, {"added", RowAdded}, {"removed", RowRemoved}} {
+	}{{"plain", RowPlain}, {"added", RowAdded}, {"removed", RowRemoved}, {"staged added", RowAddedStaged}, {"staged removed", RowRemovedStaged}} {
 		for _, st := range []struct {
 			name string
 			look func(th *Theme, class highlight.Class, row Row) lipgloss.Style
@@ -337,7 +347,7 @@ func TestIdleTintsDifferFromRowTints(t *testing.T) {
 		const minDistance = 16
 		for _, v := range variants {
 			th := rich(name, v.dark)
-			for _, row := range []Row{RowAdded, RowRemoved} {
+			for _, row := range allRows[1:] {
 				plain, idle := th.Background(row, false, false).GetBackground(), th.IdleBackground(row).GetBackground()
 				if d := distance(plain, idle); d < minDistance {
 					t.Errorf("%s row=%d: the idle tint is %d from the row tint, want at least %d", v.name, row, d, minDistance)
@@ -615,7 +625,7 @@ func TestGutterShowsPaletteValueInTrueColour(t *testing.T) {
 		for _, v := range variants {
 			th := rich(name, v.dark)
 			raised := 0
-			for _, row := range []Row{RowPlain, RowAdded, RowRemoved} {
+			for _, row := range allRows {
 				for _, state := range gutterStates {
 					for _, role := range gutterRoles {
 						want := th.LineNumber
@@ -626,9 +636,9 @@ func TestGutterShowsPaletteValueInTrueColour(t *testing.T) {
 							want = th.TableDim
 						case role.role == GutterMarker:
 							want = lipgloss.NewStyle().Foreground(th.plainFg)
-						case row == RowAdded:
+						case row == RowAdded || row == RowAddedStaged:
 							want = th.SignAdded
-						case row == RowRemoved:
+						case row == RowRemoved || row == RowRemovedStaged:
 							want = th.SignRemoved
 						case role.role == GutterNumber && state.cursor:
 							want = lipgloss.NewStyle().Foreground(th.plainFg)
@@ -659,7 +669,7 @@ func TestCursorRowIsVisible(t *testing.T) {
 	eachTheme(t, func(t *testing.T, name string) {
 		for _, v := range variants {
 			th := rich(name, v.dark)
-			for _, row := range []Row{RowPlain, RowAdded, RowRemoved} {
+			for _, row := range allRows {
 				base := th.Background(row, false, false).GetBackground()
 				cursor := contrast(th.Background(row, true, false).GetBackground(), base)
 				idle := contrast(th.IdleBackground(row).GetBackground(), base)
@@ -687,7 +697,7 @@ func TestCursorRowIsVisibleIn256Colours(t *testing.T) {
 		for _, v := range variants {
 			th := New(name, v.dark, colorprofile.ANSI256)
 			view := func(c color.Color) color.Color { return colorprofile.ANSI256.Convert(c) }
-			for _, row := range []Row{RowPlain, RowAdded, RowRemoved} {
+			for _, row := range allRows {
 				base := view(th.Background(row, false, false).GetBackground())
 				cursor := view(th.Background(row, true, false).GetBackground())
 				idle := view(th.IdleBackground(row).GetBackground())
@@ -731,7 +741,7 @@ func TestRowBackgroundsKeepTheirHueIn256Colours(t *testing.T) {
 			if sel[2] <= sel[0] || sel[2] <= sel[1] {
 				t.Errorf("%s selection %v: blue must be the largest channel", v.name, sel)
 			}
-			for _, row := range []Row{RowPlain, RowAdded, RowRemoved} {
+			for _, row := range allRows {
 				base := luminanceOf(hexOf(view(th.Background(row, false, false).GetBackground())))
 				idle := luminanceOf(hexOf(view(th.IdleBackground(row).GetBackground())))
 				cursor := luminanceOf(hexOf(view(th.Background(row, true, false).GetBackground())))

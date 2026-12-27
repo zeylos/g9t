@@ -507,3 +507,42 @@ func TestYankPatchOfUntrackedFile(t *testing.T) {
 		yankApplyCheck(t, clean, p, "--cached")
 	}
 }
+
+func TestYankFilePatchOfAddedFilesAppliesToHead(t *testing.T) {
+	t.Parallel()
+	r := testutil.NewRepo(t)
+	r.Write("seed.txt", "seed\n")
+	r.Commit("seed")
+	r.Write("a.txt", "one\ntwo\n")
+	r.Git("add", "a.txt")
+	r.Write("a.txt", "one\nTWO\nthree\n")
+	r.Write("u.txt", "x\ny\n")
+	h := newHarness(t, r, 120, 30)
+	h.keys("<Tab>", "gg")
+	var patches []string
+	for _, p := range []string{"a.txt", "u.txt"} {
+		if cur, _, _ := h.diff().tr.CursorPath(); cur != p {
+			t.Fatalf("the tree cursor is on %q, want %q", cur, p)
+		}
+		h.keys("yp")
+		patches = append(patches, h.copied()[len(h.copied())-1])
+		h.keys("j")
+	}
+	for i, p := range []string{"a.txt", "u.txt"} {
+		if !strings.HasPrefix(patches[i], "--- /dev/null\n+++ b/"+p+"\n") {
+			t.Errorf("%s patch header:\n%s", p, patches[i])
+		}
+		clean := testutil.NewRepo(t)
+		clean.Write("seed.txt", "seed\n")
+		clean.Commit("seed")
+		yankApplyCheck(t, clean, patches[i])
+		file := filepath.Join(clean.Dir, "p.patch")
+		if err := os.WriteFile(file, []byte(patches[i]), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		clean.Git("apply", file)
+		if got, want := workOf(t, clean, p), workOf(t, r, p); got != want {
+			t.Errorf("%s after the patch %q, want %q", p, got, want)
+		}
+	}
+}

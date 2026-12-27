@@ -71,7 +71,7 @@ func TestKeyQueueDropsKeysForAnotherFile(t *testing.T) {
 	if h.diff().path != "b.txt" {
 		t.Fatalf("the view shows %q", h.diff().path)
 	}
-	wantNote(t, h, "Staged the hunk at line 2 of a.txt.")
+	wantNote(t, h, "Staged hunk (2 lines).")
 	if got := cachedText(r); strings.Contains(got, "b.txt") {
 		t.Errorf("b.txt is staged:\n%s", got)
 	}
@@ -84,7 +84,7 @@ func TestKeyQueueStopsWhenMotionChangesFile(t *testing.T) {
 	h.openBody("a.txt")
 	h.keys("s", "J", "J", "s")
 	h.finishAllOps()
-	wantNote(t, h, "Staged the hunk at line 10 of a.txt.")
+	wantNote(t, h, "Staged hunk (2 lines).")
 	got := cachedText(r)
 	if !strings.Contains(got, "+X10") || strings.Contains(got, "X40") || strings.Contains(got, "Y") {
 		t.Errorf("wrong index:\n%s", got)
@@ -94,26 +94,38 @@ func TestKeyQueueStopsWhenMotionChangesFile(t *testing.T) {
 func TestKeyQueueTreeKeysReplay(t *testing.T) {
 	t.Parallel()
 	r := twoTwo(t)
-	h := newHarness(t, r, 120, 36)
+	h := changesView(t, r)
 	h.treeAt("a.txt")
-	h.keys("s", "s")
+	h.keys("s", "j", "s")
 	h.finishAllOps()
 	got := cachedText(r)
 	if !strings.Contains(got, "a.txt") || !strings.Contains(got, "b.txt") {
 		t.Errorf("both files must be staged:\n%s", got)
+	}
+	wantState(t, r, "a.txt", trio{index: workOf(t, r, "a.txt")})
+	wantState(t, r, "b.txt", trio{index: workOf(t, r, "b.txt")})
+	// The staged file stays in the view and under the tree cursor, so a second s on it warns.
+	r2 := twoTwo(t)
+	h = changesView(t, r2)
+	h.treeAt("a.txt")
+	h.keys("s", "s")
+	h.finishAllOps()
+	h.wantExactMessage("Nothing to stage in this file")
+	if got := cachedText(r2); strings.Contains(got, "b.txt") {
+		t.Errorf("b.txt is staged:\n%s", got)
 	}
 }
 
 func TestKeyQueueDropsKeysOnPaneChange(t *testing.T) {
 	t.Parallel()
 	r := twoTwo(t)
-	h := newHarness(t, r, 120, 36)
+	h := changesView(t, r)
 	h.openBody("a.txt")
 	h.keys("s", "s")
 	h.a.setFocusBody(false)
 	h.finishAllOps()
-	wantNote(t, h, "Staged the hunk at line 10 of a.txt.")
-	if got := cachedText(r); strings.Contains(got, "b.txt") {
+	wantNote(t, h, "Staged hunk (2 lines).")
+	if got := cachedText(r); strings.Contains(got, "b.txt") || strings.Contains(got, "X40") {
 		t.Errorf("b.txt is staged:\n%s", got)
 	}
 }
@@ -185,5 +197,9 @@ func TestKeyQueueMessagesNameTheFile(t *testing.T) {
 	h := newHarness(t, r, 120, 36)
 	h.openBody("b.txt")
 	h.doOp("s")
-	h.wantExactMessage("Staged the hunk at line 10 of b.txt")
+	h.wantExactMessage("Staged hunk (2 lines)")
+	// The message of a hunk does not name the file. The message of a file does.
+	h.treeAt("a.txt")
+	h.doOp("s")
+	h.wantExactMessage("Staged a.txt")
 }

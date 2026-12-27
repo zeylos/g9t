@@ -263,17 +263,13 @@ func (a *Model) replayAction(m, next tea.Msg) (ok, pair bool) {
 	return replayable(act), true
 }
 
-// viewsKey reports whether the key opens the views table or switches the changes view. A replay never does it.
+// viewsKey reports whether the key opens the views table. A replay never does it.
 func (a *Model) viewsKey(m tea.Msg) bool {
 	k, ok := m.(tea.KeyPressMsg)
 	if !ok {
 		return false
 	}
-	switch a.actionOf(keys.Name(k)) {
-	case keys.Views, keys.ShowUnstaged, keys.ShowStaged:
-		return true
-	}
-	return false
+	return a.actionOf(keys.Name(k)) == keys.Views
 }
 
 func submitVerdictKey(m tea.Msg) bool {

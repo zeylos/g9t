@@ -289,6 +289,7 @@ index 1111111..2222222 100644
 			if err != nil {
 				t.Fatal(err)
 			}
+			got.OldBlob, got.NewBlob = "", "" // TestParseBlobIds covers the ids
 			if !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("got  %+v\nwant %+v", got, tc.want)
 			}

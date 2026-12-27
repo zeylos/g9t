@@ -67,11 +67,11 @@ func TestKeysFromDiffView(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, dirtyRepo(t), 120, 40)
 	h.keys("?")
-	if h.top().title() != "keys" || h.a.viewPath() != "diff(4) > keys" {
+	if h.top().title() != "keys" || h.a.viewPath() != "changes(4) > keys" {
 		t.Errorf("view path %q", h.a.viewPath())
 	}
 	s := keysView(t, h)
-	if s.tb.Filter() != ":diff" || h.a.top().(*keysScreen).searchLabel() != ":diff" {
+	if s.tb.Filter() != ":changes" || h.a.top().(*keysScreen).searchLabel() != ":changes" {
 		t.Errorf("filter %q", s.tb.Filter())
 	}
 	rows := visibleKeys(s)
@@ -79,18 +79,21 @@ func TestKeysFromDiffView(t *testing.T) {
 		t.Fatalf("%d rows of %d show", len(rows), s.tb.Total())
 	}
 	for _, r := range rows {
-		if !strings.Contains(strings.Join(r, " "), ":diff") {
-			t.Errorf("row %q has no :diff", r)
+		if !strings.Contains(strings.Join(r, " "), ":changes") {
+			t.Errorf("row %q has no :changes", r)
 		}
 	}
-	if first, _ := s.tb.Cursor(); first.Cells[2] != ":diff" {
+	if first, _ := s.tb.Cursor(); first.Cells[2] != ":changes" {
 		t.Errorf("the cursor is on %q", first.Cells)
 	}
 	if !strings.Contains(h.screen(), "KEY") || !strings.Contains(h.screen(), "WHERE") {
 		t.Errorf("no header:\n%s", h.screen())
 	}
+	if !hasRow(rows, "Marks", "● staged  ○ unstaged  ◐ staged, then changed", ":changes") {
+		t.Errorf("no row of the marks:\n%s", linesOf(rows))
+	}
 	h.keys("<Esc>", "<Esc>", "<Tab>", "?")
-	if keysView(t, h).tb.Filter() != ":diff" {
+	if keysView(t, h).tb.Filter() != ":changes" {
 		t.Error("the filter differs with the focus on the tree")
 	}
 }
@@ -105,7 +108,7 @@ func TestKeysEscapeClearsTheFilterThenCloses(t *testing.T) {
 		t.Fatalf("after the first <Esc>: filter %q, %d of %d rows", s.tb.Filter(), s.tb.Len(), s.tb.Total())
 	}
 	h.keys("<Esc>")
-	if h.top().name() != "diff" || len(h.a.stack) != 1 {
+	if h.top().name() != "changes" || len(h.a.stack) != 1 {
 		t.Errorf("top screen %s", h.top().name())
 	}
 }
@@ -115,7 +118,7 @@ func TestKeysCommandHasNoFilter(t *testing.T) {
 	h := newHarness(t, dirtyRepo(t), 120, 40)
 	h.command("keys")
 	s := keysView(t, h)
-	if s.tb.Filter() != "" || s.tb.Len() != s.tb.Total() || h.a.viewPath() != "diff(4) > keys" {
+	if s.tb.Filter() != "" || s.tb.Len() != s.tb.Total() || h.a.viewPath() != "changes(4) > keys" {
 		t.Errorf("filter %q, %d of %d rows, path %q", s.tb.Filter(), s.tb.Len(), s.tb.Total(), h.a.viewPath())
 	}
 	if r, _ := s.tb.Cursor(); r.ID != "0" {
@@ -137,23 +140,23 @@ func TestKeysSlashEditsThePresentFilter(t *testing.T) {
 	h := newHarness(t, dirtyRepo(t), 120, 40)
 	h.keys("?", "/")
 	st, ok := h.a.input.(*searchState)
-	if !ok || st.in.Value() != ":diff" {
+	if !ok || st.in.Value() != ":changes" {
 		t.Fatalf("input %#v", h.a.input)
 	}
 	h.typeText(" yank")
 	h.keys("<CR>")
 	s := keysView(t, h)
-	if s.tb.Filter() != ":diff yank" {
+	if s.tb.Filter() != ":changes yank" {
 		t.Fatalf("filter %q", s.tb.Filter())
 	}
 	rows := visibleKeys(s)
 	for _, want := range [][2]string{{"y", "yank"}, {"yy", "yank menu: text"}, {"yr", "yank menu: reference"}, {"yp", "yank menu: patch"}, {"yf", "yank menu: file path"}, {"yt", "yank menu: comment as prompt (comment card)"}, {"yy", "yank menu: path (file tree)"}} {
-		if !hasRow(rows, want[0], want[1], ":diff") {
+		if !hasRow(rows, want[0], want[1], ":changes") {
 			t.Errorf("no row %v:\n%s", want, linesOf(rows))
 		}
 	}
 	for _, r := range rows {
-		if r[2] != ":diff" || !strings.Contains(r[1], "yank") {
+		if r[2] != ":changes" || !strings.Contains(r[1], "yank") {
 			t.Errorf("row %q does not match :diff yank", r)
 		}
 	}
@@ -191,11 +194,12 @@ func TestKeysViewsOwnTheirContexts(t *testing.T) {
 	h.command("keys")
 	rows := allKeys(keysView(t, h))
 	for _, want := range []struct{ key, action, where string }{
-		{"J", "next hunk", ":diff"}, {"J", "next file", ":diff"}, {"/", "search in the diff", ":diff"}, {"/", "filter the file tree", ":diff"},
+		{"J", "next hunk", ":changes"}, {"J", "next file", ":changes"}, {"/", "search in the diff", ":changes"}, {"/", "filter the file tree", ":changes"},
+		{"J", "next hunk", ":diff"}, {"/", "search in the diff", ":diff"},
 		{"/", "filter", ":branches"}, {"p", "pull", ":branches"}, {"s", "switch", ":branches"}, {"s", "message", ":tags"}, {"R", "reset authors", ":commits"},
 		{"<C-x>", "drop", ":stash"}, {"c", "commits", ":pr"}, {"c", "commits", ":mr"}, {"<C-s>", "submit", ":review"}, {"f", "fetch", ":remotes"},
 		{"<C-a>", "views", "global"}, {"?", "keys", "global"}, {"j, <Down>", "down", "motion"}, {"/", "filter", ":views"}, {"/", "filter", ":keys"},
-		{"n", "next match", "text-view"}, {"w", "wrap or cut long lines", ":diff"},
+		{"n", "next match", "text-view"}, {"w", "wrap or cut long lines", ":changes"}, {"s", "stage", ":changes"}, {"u", "unstage", ":changes"}, {"Marks", "● staged  ○ unstaged  ◐ staged, then changed", ":changes"},
 	} {
 		if !hasRow(rows, want.key, want.action, want.where) {
 			t.Errorf("no row %v", want)
@@ -204,8 +208,16 @@ func TestKeysViewsOwnTheirContexts(t *testing.T) {
 	if hasRow(rows, "<CR>, l", "open", ":keys") {
 		t.Error("the keys view lists <CR>")
 	}
-	if countRows(rows, "s", "stage", ":diff") != 1 {
-		t.Errorf("rows of s, stage, :diff: %d", countRows(rows, "s", "stage", ":diff"))
+	if countRows(rows, "s", "stage", ":changes") != 1 {
+		t.Errorf("rows of s, stage, :changes: %d", countRows(rows, "s", "stage", ":changes"))
+	}
+	for _, key := range []string{"s", "u", "S", "U", "<C-x>"} {
+		if hasRow(rows, key, "stage", ":diff") || hasRow(rows, key, "discard", ":diff") {
+			t.Errorf("the :diff section has the key %s of the changes view", key)
+		}
+	}
+	if hasRow(rows, "Marks", "", ":diff") {
+		t.Error("the :diff section has the row of the marks")
 	}
 	seen := map[string]bool{}
 	for _, r := range rows {
@@ -320,7 +332,7 @@ func TestKeysTwiceKeepsTheStack(t *testing.T) {
 	if len(h.a.stack) != 2 {
 		t.Errorf("stack %d after :keys", len(h.a.stack))
 	}
-	if keysView(t, h).tb.Filter() != ":diff" {
+	if keysView(t, h).tb.Filter() != ":changes" {
 		t.Error("the second ? changed the filter")
 	}
 }
@@ -457,7 +469,7 @@ func TestOutputView(t *testing.T) {
 		t.Errorf("copied %q, want %q", got, want)
 	}
 	h.keys("<Esc>")
-	if h.top().name() != "diff" || len(h.a.stack) != 1 {
+	if h.top().name() != "changes" || len(h.a.stack) != 1 {
 		t.Errorf("top screen %s", h.top().name())
 	}
 }
@@ -546,11 +558,11 @@ func TestKeysWidthsAt80Columns(t *testing.T) {
 	}
 	n := 0
 	for _, r := range visibleKeys(keysView(t, h)) {
-		if strings.HasPrefix(r[1], "yank menu") || strings.HasPrefix(r[1], "submit menu") || strings.HasPrefix(r[1], "On a thread") || r[2] != ":diff" {
+		if strings.HasPrefix(r[1], "yank menu") || strings.HasPrefix(r[1], "submit menu") || strings.HasPrefix(r[1], "On a thread") || r[2] != ":changes" {
 			continue
 		}
 		n++
-		if !strings.Contains(squash(screen), squash(r[1])+" :diff") {
+		if !strings.Contains(squash(screen), squash(r[1])+" :changes") {
 			t.Errorf("the action %q is cut:\n%s", r[1], screen)
 		}
 	}

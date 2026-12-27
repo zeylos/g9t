@@ -210,11 +210,9 @@ func TestBaseCurrentMarkAndStagedChanges(t *testing.T) {
 	t.Parallel()
 	h := baseHarness(t, baseRepo(t))
 	h.markRow("refs/heads/old")
-	h.moveTo(idStaged)
-	h.legendHas("Base: old (marked)", "Compare: index (main)")
-	h.keys("<CR>")
+	h.legendHas("Base: old (marked)")
+	h.command("diff old INDEX")
 	h.legendHas("Base: old", "Compare: index (main)")
-	h.wantNoMark()
 	h.wantPaths("m.txt", "s.txt")
 	h.hasNot("w.txt", "u.txt")
 }
@@ -224,7 +222,7 @@ func TestBaseCurrentMarkAndUnstagedChanges(t *testing.T) {
 	t.Parallel()
 	h := baseHarness(t, baseRepo(t))
 	h.markRow("refs/heads/old")
-	h.moveTo(idUnstaged)
+	h.moveTo(idChanges)
 	h.legendHas("Base: old (marked)", "Compare: working tree (main)")
 	h.keys("<CR>")
 	h.legendHas("Base: old", "Compare: working tree (main)")
@@ -240,7 +238,7 @@ func TestBaseCurrentMarkOnATagThenUnstagedChanges(t *testing.T) {
 	h.command("tags")
 	h.keys("b")
 	h.command("branches")
-	h.moveTo(idUnstaged)
+	h.moveTo(idChanges)
 	h.legendHas("Base: v0 (marked)", "Compare: working tree (main)")
 	h.keys("<CR>")
 	h.legendHas("Base: v0", "Compare: working tree (main)")
@@ -255,14 +253,14 @@ func TestBaseCurrentDetachedHead(t *testing.T) {
 	r.Git("checkout", "-q", "--detach")
 	short := r.Git("rev-parse", "--short", "HEAD")
 	h := baseHarness(t, r)
-	h.legendHas("Base: index", "Compare: working tree ("+short+")")
-	h.moveTo(idStaged)
-	h.legendHas("Base: "+short, "Compare: index ("+short+")")
+	h.legendHas("Base: HEAD", "Compare: working tree ("+short+")")
 	h.moveTo("refs/heads/feature")
 	h.legendHas("Base: "+short, "Compare: feature")
 	h.keys("<CR>")
 	h.legendHas("Base: "+short, "Compare: feature")
 	h.wantPaths("f1.txt", "f2.txt")
+	h.command("diff HEAD INDEX")
+	h.legendHas("Compare: index (" + short + ")")
 }
 
 func TestBaseCurrentTagsAndCommitsTablesDoNotChange(t *testing.T) {
@@ -286,7 +284,7 @@ func TestBaseCurrentTagsAndCommitsTablesDoNotChange(t *testing.T) {
 func TestBaseCurrentStageKeyGivesItsWarning(t *testing.T) {
 	slow(t)
 	t.Parallel()
-	const warning = "Stage works in the view of the unstaged changes (:diff)"
+	const warning = "Stage works in the changes view (:diff)"
 	r := baseRepo(t)
 	before := r.Git("status", "--porcelain")
 	h := baseHarness(t, r)
@@ -296,7 +294,7 @@ func TestBaseCurrentStageKeyGivesItsWarning(t *testing.T) {
 	h.noOp()
 	h.keys("<Esc>")
 	h.markRow("refs/heads/old")
-	h.moveTo(idUnstaged)
+	h.moveTo(idChanges)
 	h.keys("<CR>", "s")
 	h.wantExactMessage(warning)
 	h.noOp()

@@ -62,6 +62,9 @@ type palette struct {
 	colors
 	lineNumber                                                       string
 	cursor, cursorAdded, cursorRemoved, idle, idleAdded, idleRemoved string
+	stagedAdded, cursorStagedAdded, idleStagedAdded                  string
+	stagedRemoved, cursorStagedRemoved, idleStagedRemoved            string
+	stagedAddedStrong, stagedRemovedStrong                           string
 	selection, match, matchFg, matchHere, matchHereFg                string
 	focus                                                            string
 }
@@ -71,6 +74,13 @@ const (
 	idleLiftShare = 0.5
 	selectionMix  = 0.25
 	matchMix      = 0.4
+	// stagedStrongSteps is the largest share of the body background in the changed part of a staged row, in steps of stagedStrongStep.
+	stagedStrongSteps = 6
+	stagedStrongStep  = 0.05
+	// minStrongRatio is the contrast that the changed part keeps with the states of its row.
+	minStrongRatio = 1.25
+	// stagedMix is the share of the body background in the background of a staged row.
+	stagedMix = 0.5
 
 	// minText is the contrast that a text colour keeps on every surface that it sits on.
 	minText = 4.5
@@ -86,12 +96,33 @@ func derive(c colors) palette {
 	p := palette{colors: c}
 	p.cursor, p.cursorAdded, p.cursorRemoved = onRow(c.background, 1), onRow(c.diffAddedBg, 1), onRow(c.diffRemovedBg, 1)
 	p.idle, p.idleAdded, p.idleRemoved = onRow(c.background, idleLiftShare), onRow(c.diffAddedBg, idleLiftShare), onRow(c.diffRemovedBg, idleLiftShare)
+	p.stagedAdded, p.stagedRemoved = blend(c.diffAddedBg, c.background, stagedMix), blend(c.diffRemovedBg, c.background, stagedMix)
+	p.cursorStagedAdded, p.cursorStagedRemoved = onRow(p.stagedAdded, 1), onRow(p.stagedRemoved, 1)
+	p.idleStagedAdded, p.idleStagedRemoved = onRow(p.stagedAdded, idleLiftShare), onRow(p.stagedRemoved, idleLiftShare)
 	p.selection = blend(c.background, c.primary, selectionMix)
+	p.stagedAddedStrong = weakStrong(c.diffAddedStrongBg, c.background, p.stagedAdded, p.cursorStagedAdded, p.idleStagedAdded, p.selection)
+	p.stagedRemovedStrong = weakStrong(c.diffRemovedStrongBg, c.background, p.stagedRemoved, p.cursorStagedRemoved, p.idleStagedRemoved, p.selection)
 	p.focus = blend(c.backgroundElement, c.primary, selectionMix)
 	p.match, p.matchHere = blend(c.background, c.warning, matchMix), c.warning
 	p.matchFg, p.matchHereFg = textOn(p.match, c.text), textOn(p.matchHere, c.text, c.background)
 	p.lineNumber = p.diffLineNumber
 	return p
+}
+
+// weakStrong blends the changed-part background towards the body background. A larger share of the body is weaker, so the first share that keeps minStrongRatio with each of the others is the weakest one.
+func weakStrong(strong, body string, others ...string) string {
+	for step := stagedStrongSteps; step > 0; step-- {
+		out := blend(strong, body, float64(step)*stagedStrongStep)
+		ok := true
+		for _, o := range others {
+			ok = ok && contrastOf(out, o) >= minStrongRatio
+		}
+		if ok {
+			return out
+		}
+	}
+	// No weaker share passes, so the changed part keeps the full strong colour.
+	return strong
 }
 
 func blend(from, to string, share float64) string {
@@ -202,6 +233,8 @@ type rows256 struct {
 	added, idleAdded, cursorAdded       string
 	removed, idleRemoved, cursorRemoved string
 	addedStrong, removedStrong          string
+	staged, idleStaged, cursorStaged    string
+	stagedStrong                        string
 	selection, match                    string
 }
 
@@ -211,13 +244,14 @@ var (
 		added: "22", idleAdded: "28", cursorAdded: "29",
 		removed: "52", idleRemoved: "88", cursorRemoved: "124",
 		addedStrong: "34", removedStrong: "160",
+		staged: "235", idleStaged: "237", cursorStaged: "239", stagedStrong: "242",
 		selection: "17", match: "94",
 	}
 	light256 = rows256{
 		panel: "255", dialog: "254", idle: "255", cursor: "254",
 		added: "194", idleAdded: "157", cursorAdded: "151",
 		removed: "224", idleRemoved: "217", cursorRemoved: "181",
-		addedStrong: "71", removedStrong: "203",
+		addedStrong: "71", removedStrong: "203", stagedStrong: "250",
 		selection: "153", match: "172",
 	}
 )
@@ -242,13 +276,14 @@ var (
 		added: "22", idleAdded: "28", cursorAdded: "29",
 		removed: "52", idleRemoved: "88", cursorRemoved: "124",
 		addedStrong: "34", removedStrong: "160",
+		staged: "235", idleStaged: "237", cursorStaged: "239", stagedStrong: "242",
 		selection: "17", match: "94",
 	}
 	opencodeLight256 = rows256{
 		panel: "255", dialog: "254", idle: "255", cursor: "254",
 		added: "194", idleAdded: "157", cursorAdded: "151",
 		removed: "224", idleRemoved: "217", cursorRemoved: "181",
-		addedStrong: "71", removedStrong: "203",
+		addedStrong: "71", removedStrong: "203", stagedStrong: "250",
 		selection: "153", match: "130",
 	}
 )
@@ -259,6 +294,17 @@ func (p palette) indexed(r rows256) palette {
 	p.diffAddedBg, p.idleAdded, p.cursorAdded = r.added, r.idleAdded, r.cursorAdded
 	p.diffRemovedBg, p.idleRemoved, p.cursorRemoved = r.removed, r.idleRemoved, r.cursorRemoved
 	p.diffAddedStrongBg, p.diffRemovedStrongBg = r.addedStrong, r.removedStrong
+	// A light set has no staged tint: every grey that is visible on the body is darker than the full tints, so a staged row would weigh more than an unstaged row.
+	if r.staged == "" {
+		p.stagedAdded, p.stagedRemoved = p.background, p.background
+		p.idleStagedAdded, p.idleStagedRemoved = r.idle, r.idle
+		p.cursorStagedAdded, p.cursorStagedRemoved = r.cursor, r.cursor
+	} else {
+		p.stagedAdded, p.stagedRemoved = r.staged, r.staged
+		p.idleStagedAdded, p.idleStagedRemoved = r.idleStaged, r.idleStaged
+		p.cursorStagedAdded, p.cursorStagedRemoved = r.cursorStaged, r.cursorStaged
+	}
+	p.stagedAddedStrong, p.stagedRemovedStrong = r.stagedStrong, r.stagedStrong
 	p.selection, p.match = r.selection, r.match
 	p.focus = r.selection
 	return p

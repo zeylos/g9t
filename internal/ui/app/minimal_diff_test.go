@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"math/rand/v2"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -37,10 +36,10 @@ func TestStageBlankPairsShowsNoDeletedLine(t *testing.T) {
 	h.openBody("p.py")
 	selectAddedBlankPair(t, h)
 	h.doOp("s")
-	h.wantExactMessage("Staged lines 172-173 of p.py")
+	h.wantExactMessage("Staged 2 lines")
 	selectAddedBlankPair(t, h)
 	h.doOp("s")
-	h.wantExactMessage("Staged lines 186-187 of p.py")
+	h.wantExactMessage("Staged 2 lines")
 	wantNoRemoved(t, h)
 	if got := r.Git("diff", "--cached", "--numstat", "--", "p.py"); got != "4\t0\tp.py" {
 		t.Errorf("staged numstat %q", got)
@@ -51,41 +50,32 @@ func TestStageBlankPairsShowsNoDeletedLine(t *testing.T) {
 	}
 }
 
-// selectAddedBlankPair puts the cursor on the first two next rows that the view shows as added blank lines, then selects both.
+// selectAddedBlankPair selects the first two next rows that the view shows as unstaged added blank lines.
 func selectAddedBlankPair(t *testing.T, h *harness) {
 	t.Helper()
-	blank := regexp.MustCompile(`^\s*>?\s+\d+ \+ *(│|$)`)
-	rows := h.lines()
-	cursor := -1
-	for i, l := range rows {
-		if strings.HasPrefix(strings.TrimLeft(l, " "), ">") && strings.Contains(l, "│") {
-			cursor = i
-		}
-	}
-	if cursor < 0 {
-		t.Fatalf("no cursor row:\n%s", h.screen())
-	}
+	rows := h.rows()
 	for i := 0; i+1 < len(rows); i++ {
-		if blank.MatchString(rows[i]) && blank.MatchString(rows[i+1]) {
-			for ; cursor < i; cursor++ {
+		if rows[i] == "+U" && rows[i+1] == "+U" {
+			h.keys("gg")
+			for n := 0; n < len(rows); n++ {
+				if idx, ok := h.diff().dv.CursorLine(); ok && idx == i {
+					break
+				}
 				h.keys("j")
-			}
-			for ; cursor > i; cursor-- {
-				h.keys("k")
 			}
 			h.keys("V", "j")
 			return
 		}
 	}
-	t.Fatalf("no pair of added blank rows:\n%s", h.screen())
+	t.Fatalf("no pair of unstaged added blank rows:\n%s", h.screen())
 }
 
+// wantNoRemoved checks that the merged rows hold no removed line.
 func wantNoRemoved(t *testing.T, h *harness) {
 	t.Helper()
-	removed := regexp.MustCompile(`^\s*\d+\s+-(\s|$)`)
-	for _, l := range h.lines() {
-		if removed.MatchString(l) {
-			t.Errorf("the view shows a removed line: %q", l)
+	for _, row := range h.rows() {
+		if strings.HasPrefix(row, "-") {
+			t.Errorf("the view shows a removed line: %q", row)
 		}
 	}
 }
@@ -104,7 +94,7 @@ func TestStageHunkAboveTheMinimalSizeLimit(t *testing.T) {
 	h := newHarness(t, r, 120, 40)
 	h.openBody("big.txt")
 	h.doOp("s")
-	h.wantExactMessage("Staged the hunk at line 40001 of big.txt")
+	h.wantExactMessage("Staged hunk (1 line)")
 	if got := r.Git("diff", "--cached", "--numstat", "--", "big.txt"); got != "1\t0\tbig.txt" {
 		t.Errorf("staged numstat %q", got)
 	}

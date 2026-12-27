@@ -187,11 +187,9 @@ func TestBranchDeleteRefusesThePseudoRows(t *testing.T) {
 	r := refRepo(t)
 	h := tableAt(t, r, "branches", 120, "")
 	h.keys("<C-x>")
-	h.wantExactMessage("Unstaged changes is not a branch. g9t does not delete it.")
-	h.keys("j", "<C-x>")
-	h.wantExactMessage("Staged changes is not a branch. g9t does not delete it.")
+	h.wantExactMessage("Changes is not a branch. g9t does not delete it.")
 	h.keys("V", "j", "j", "<C-x>")
-	h.wantExactMessage("Staged changes is not a branch. g9t does not delete it.")
+	h.wantExactMessage("Changes is not a branch. g9t does not delete it.")
 	h.wantIdle()
 	if got := branchList(r); got != "fix-load main merged one-off" {
 		t.Errorf("branches: %s", got)

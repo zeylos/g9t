@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/zeylos/g9t/internal/diff"
+	"github.com/zeylos/g9t/internal/review"
 	"github.com/zeylos/g9t/internal/testutil"
 )
 
@@ -39,14 +41,12 @@ func sorted(list []string) string {
 	return strings.Join(out, " ")
 }
 
+// wantView checks the open view: the changes screen, or the pair of HEAD against the index when staged is set.
 func (h *harness) wantView(staged bool) {
 	h.t.Helper()
 	d := h.diff()
-	if d.inStagedView() != staged || d.inUnstagedView() == staged {
-		h.t.Fatalf("the view is staged=%v, want %v", d.inStagedView(), staged)
-	}
-	if got, want := h.activeTab(), map[bool]int{false: 0, true: 1}[staged]; got != want {
-		h.t.Errorf("active tab %d, want %d: %q", got, want, h.treeTitle())
+	if staged && !d.inStagedView() || !staged && !d.inChanges() {
+		h.t.Fatalf("the view is %s, want staged=%v", d.name(), staged)
 	}
 }
 
@@ -56,40 +56,6 @@ func (h *harness) treeTitle() string {
 	g := h.a.geo
 	rows := strings.Split(h.raw(), "\n")
 	return ansi.Strip(ansi.Cut(rows[g.bodyY], g.treeX, g.treeX+g.treeW))
-}
-
-func styleBefore(raw, word string) string {
-	i := strings.Index(raw, word)
-	if i < 0 {
-		return ""
-	}
-	return raw[strings.LastIndex(raw[:i], "\x1b["):i]
-}
-
-// activeTab returns the tab that has the bold style of the title (painted) or the brackets (unpainted). It is -1 when no tab is active.
-func (h *harness) activeTab() int {
-	h.t.Helper()
-	title := h.treeTitle()
-	if !h.a.th.Painted() {
-		switch {
-		case strings.Contains(title, "[Unstaged - 1]"):
-			return 0
-		case strings.Contains(title, "[Staged - 2]"):
-			return 1
-		}
-		return -1
-	}
-	g := h.a.geo
-	raw := ansi.Cut(strings.Split(h.raw(), "\n")[g.bodyY], g.treeX, g.treeX+g.treeW)
-	bold := func(sgr string) bool { return strings.HasPrefix(sgr, "\x1b[1;") || sgr == "\x1b[1m" }
-	one, two := styleBefore(raw, "Unstaged - 1"), styleBefore(raw, "Staged - 2")
-	switch {
-	case bold(one) && !bold(two):
-		return 0
-	case bold(two) && !bold(one):
-		return 1
-	}
-	return -1
 }
 
 func (h *harness) loadTotal() int {
@@ -109,43 +75,43 @@ func (h *harness) wantNoWarning() {
 
 func (h *harness) gitIndex(r *testutil.Repo) string { return r.Git("diff", "--cached", "--name-only") }
 
+// The commands open the staged pair and the unstaged pair as read only views. The keys 1 and 2 do nothing.
 func TestSwitchShowsTheOtherListAndKeepsTheFile(t *testing.T) {
 	t.Parallel()
 	r := changesRepo(t)
 	h := newHarness(t, r, 140, 36)
 	h.wantView(false)
 	h.openBody("f.txt")
-	h.legendHas("Base: index", "Compare: working tree (main)")
-	h.has("W25")
-	h.hasNot("S3")
+	h.legendHas("Base: HEAD", "Compare: working tree (main)")
+	h.has("W25", "S3")
+	if got := sorted(h.diffPaths()); got != "f.txt s.txt w.txt" {
+		t.Errorf("changed files %q", got)
+	}
 	d := h.diff()
-	h.keys("2")
+	h.wantKeyDoesNothing("1")
+	h.wantKeyDoesNothing("2")
+	if h.diff() != d || !d.bodyFocused || d.path != "f.txt" {
+		t.Errorf("file %q, body %v", d.path, d.bodyFocused)
+	}
+	// The staged content shows read-only in the pair of HEAD against the index.
+	h.command("diff HEAD INDEX")
 	h.wantNoWarning()
 	h.wantView(true)
-	if h.diff() == d || len(h.a.stack) != 1 {
-		t.Errorf("the screen is the old one or the stack has %d views", len(h.a.stack))
-	}
-	h.legendHas("Base: main", "Compare: index (main)")
+	h.legendHas("Base: HEAD", "Compare: index (main)")
 	if got := sorted(h.diffPaths()); got != "f.txt s.txt" {
 		t.Errorf("staged files %q", got)
 	}
-	if d := h.diff(); d.path != "f.txt" || !d.bodyFocused {
-		t.Errorf("file %q, body %v", d.path, d.bodyFocused)
-	}
 	h.has("S3")
 	h.hasNot("W25")
-	d = h.diff()
-	if idx, ok := d.dv.CursorLine(); !ok || d.dv.File().Lines[idx].Kind == diff.Context {
-		t.Errorf("the cursor is not on a change: %d %v", idx, ok)
-	}
-	h.keys("1")
+	// The unstaged content shows read-only in the pair of the index against the working tree.
+	h.command("diff INDEX WORKTREE")
 	h.wantNoWarning()
-	h.wantView(false)
+	if d := h.diff(); d.inChanges() || d.inStagedView() {
+		t.Errorf("the view %s is not an ordinary pair", d.name())
+	}
+	h.legendHas("Base: index", "Compare: working tree (main)")
 	if got := sorted(h.diffPaths()); got != "f.txt w.txt" {
 		t.Errorf("unstaged files %q", got)
-	}
-	if h.diff().path != "f.txt" {
-		t.Errorf("file %q", h.diff().path)
 	}
 	h.has("W25")
 	h.hasNot("S3")
@@ -154,50 +120,46 @@ func TestSwitchShowsTheOtherListAndKeepsTheFile(t *testing.T) {
 	}
 }
 
+// The unbound keys 1 and 2 do nothing in the changes view and in the staged pair.
 func TestSwitchKeyOfTheShownViewDoesNothing(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, changesRepo(t), 140, 36)
 	h.openBody("f.txt")
-	d, loads := h.diff(), h.loadTotal()
-	h.keys("1")
-	h.wantNoWarning()
-	if h.diff() != d || h.loadTotal() != loads || h.a.opening != nil {
-		t.Errorf("1 in the unstaged view changed the view or started a load")
-	}
-	h.keys("2")
-	d, loads = h.diff(), h.loadTotal()
-	h.keys("2")
-	h.wantNoWarning()
-	if h.diff() != d || h.loadTotal() != loads || h.a.opening != nil {
-		t.Errorf("2 in the staged view changed the view or started a load")
-	}
+	h.wantKeyDoesNothing("1")
+	h.wantKeyDoesNothing("2")
+	h.wantView(false)
+	h.command("diff HEAD INDEX")
+	h.wantKeyDoesNothing("2")
+	h.wantKeyDoesNothing("1")
 	h.wantView(true)
 }
 
+// A command that opens a pair shows the first file when the open file is not in that pair.
 func TestSwitchOpensTheFirstFileWhenTheFileIsInOnlyOneList(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, changesRepo(t), 140, 36)
 	h.openBody("w.txt")
-	h.keys("2")
+	h.command("diff HEAD INDEX")
 	if h.diff().path != "f.txt" {
-		t.Errorf("staged view opens %q, want f.txt", h.diff().path)
+		t.Errorf("staged pair opens %q, want f.txt", h.diff().path)
 	}
 	h.keys("<Tab>")
 	h.treeAt("s.txt")
 	h.keys("<CR>")
-	h.keys("1")
+	h.command("diff INDEX WORKTREE")
 	if h.diff().path != "f.txt" {
-		t.Errorf("unstaged view opens %q, want f.txt", h.diff().path)
+		t.Errorf("unstaged pair opens %q, want f.txt", h.diff().path)
 	}
 }
 
+// The commands open the staged pair and the unstaged pair, also when the pair has no file.
 func TestSwitchToAListWithNoFile(t *testing.T) {
 	t.Parallel()
 	r := cleanRepo(t)
 	r.Write("a.txt", "one\ntwo\n")
 	h := newHarness(t, r, 140, 36)
 	h.has("a.txt")
-	h.keys("2")
+	h.command("diff HEAD INDEX")
 	h.wantView(true)
 	h.has("No changes")
 	if len(h.diffPaths()) != 0 || h.diff().hasFile {
@@ -205,20 +167,26 @@ func TestSwitchToAListWithNoFile(t *testing.T) {
 	}
 	h.keys("C")
 	h.wantExactMessage("Nothing staged")
-	h.keys("1")
+	h.command("diff")
 	h.wantView(false)
 	h.has("a.txt")
 	r.Git("add", "a.txt")
 	h.keys("<C-l>")
-	h.has("No changes")
-	h.keys("2")
 	h.has("a.txt")
-	h.keys("1")
-	h.wantView(false)
+	h.hasNot("No changes")
+	if got := h.changeTree(); len(got) != 1 || got[0] != "a.txt M ●" {
+		t.Errorf("tree %q", got)
+	}
+	h.command("diff HEAD INDEX")
+	h.has("a.txt")
+	h.command("diff INDEX WORKTREE")
 	h.has("No changes")
-	h.wantExactMessage("Working tree is clean")
+	if len(h.diffPaths()) != 0 {
+		t.Errorf("unstaged files %v", h.diffPaths())
+	}
 }
 
+// The commands and the unbound keys 1 and 2 keep one view on the stack.
 func TestSwitchKeepsTheStack(t *testing.T) {
 	t.Parallel()
 	t.Run("start view", func(t *testing.T) {
@@ -233,14 +201,14 @@ func TestSwitchKeepsTheStack(t *testing.T) {
 			t.Errorf("stack %d", len(h.a.stack))
 		}
 	})
-	t.Run("row Staged changes", func(t *testing.T) {
+	t.Run("row Changes", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t, changesRepo(t), 140, 36)
 		h.command("branches")
-		h.moveTo(idStaged)
+		h.moveTo(idChanges)
 		h.keys("<CR>")
-		h.wantView(true)
-		h.legendHas("Base: main")
+		h.wantView(false)
+		h.legendHas("Base: HEAD")
 		if len(h.a.stack) != 2 {
 			t.Fatalf("stack %d", len(h.a.stack))
 		}
@@ -250,7 +218,7 @@ func TestSwitchKeepsTheStack(t *testing.T) {
 			t.Errorf("stack %d", len(h.a.stack))
 		}
 		h.keys("<Esc>")
-		if _, ok := h.top().(*tableScreen); !ok || h.cursorID() != idStaged {
+		if _, ok := h.top().(*tableScreen); !ok || h.cursorID() != idChanges {
 			t.Errorf("top %s, cursor %q", h.top().name(), h.cursorID())
 		}
 	})
@@ -262,23 +230,24 @@ func TestSwitchKeepsTheStack(t *testing.T) {
 		h.keys("2")
 		h.wantNoWarning()
 		h.keys("1")
-		h.wantView(false)
+		h.wantView(true)
 		h.keys("2")
 		h.wantView(true)
-		h.legendHas("Base: main", "Compare: index (main)")
+		h.legendHas("Base: HEAD", "Compare: index (main)")
 		if len(h.a.stack) != 1 {
 			t.Errorf("stack %d", len(h.a.stack))
 		}
 	})
 }
 
+// The unbound key 2 leaves the focus on the tree. Then u unstages the file of the tree.
 func TestSwitchKeepsTheTreeFocus(t *testing.T) {
 	t.Parallel()
 	r := changesRepo(t)
 	h := newHarness(t, r, 140, 36)
 	h.treeAt("f.txt")
 	h.keys("2")
-	h.wantView(true)
+	h.wantView(false)
 	if h.diff().bodyFocused || h.a.bodyFocus() {
 		t.Fatal("the tree lost the focus")
 	}
@@ -288,8 +257,12 @@ func TestSwitchKeepsTheTreeFocus(t *testing.T) {
 	if got := h.gitIndex(r); got != "f.txt" {
 		t.Errorf("the index lists %q, want only f.txt", got)
 	}
+	if h.diff().bodyFocused {
+		t.Error("the tree lost the focus after u")
+	}
 }
 
+// The changes view stages, unstages, stages again and commits in the same view.
 func TestSwitchLoopStagesUnstagesAndCommits(t *testing.T) {
 	t.Parallel()
 	r := sixHunks(t)
@@ -301,21 +274,18 @@ func TestSwitchLoopStagesUnstagesAndCommits(t *testing.T) {
 	if got := cachedText(r); !strings.Contains(got, "+X10") {
 		t.Fatalf("the hunk is not staged:\n%s", got)
 	}
-	h.keys("2")
-	h.wantView(true)
-	h.has("X10")
+	h.wantRow("+SX10")
+	h.goTo("+SX10")
 	h.keys("u")
 	h.finishAllOps()
 	if got := cachedText(r); got != "" {
 		t.Errorf("the index is not empty:\n%s", got)
 	}
-	h.keys("1")
-	h.wantView(false)
-	h.has("X10")
+	h.wantRow("+UX10")
+	h.goTo("+UX10")
 	h.keys("s")
 	h.finishAllOps()
-	h.keys("2")
-	h.has("X10")
+	h.wantRow("+SX10")
 	h.keys("C")
 	if h.boxOpen() == nil {
 		t.Fatalf("no commit box:\n%s", h.screen())
@@ -331,6 +301,7 @@ func TestSwitchLoopStagesUnstagesAndCommits(t *testing.T) {
 	}
 }
 
+// The unbound keys 1 and 2 do nothing in each other view: no message and no view change.
 func TestSwitchKeysInOtherViewsGiveTheWarning(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -345,15 +316,14 @@ func TestSwitchKeysInOtherViewsGiveTheWarning(t *testing.T) {
 		{"mark and the working tree", func(t *testing.T) *harness {
 			h := baseHarness(t, baseRepo(t))
 			h.markRow("refs/heads/feature")
-			h.moveTo(idUnstaged)
+			h.moveTo(idChanges)
 			h.keys("<CR>")
 			return h
 		}},
 		{"mark and the index", func(t *testing.T) *harness {
 			h := baseHarness(t, baseRepo(t))
 			h.markRow("refs/heads/feature")
-			h.moveTo(idStaged)
-			h.keys("<CR>")
+			h.command("diff feature INDEX")
 			return h
 		}},
 		{"branch row", func(t *testing.T) *harness {
@@ -392,11 +362,11 @@ func TestSwitchKeysInOtherViewsGiveTheWarning(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			h := c.open(t)
-			top, depth := h.top(), len(h.a.stack)
+			top, depth, msg := h.top(), len(h.a.stack), h.message()
 			for _, k := range []string{"1", "2"} {
 				h.keys(k)
-				if got := h.message(); got != showChangesText {
-					t.Errorf("key %s: message %q", k, got)
+				if got := h.message(); got != msg {
+					t.Errorf("key %s: message %q, want %q", k, got, msg)
 				}
 				if h.top() != top || len(h.a.stack) != depth || h.a.opening != nil {
 					t.Errorf("key %s changed the view", k)
@@ -408,11 +378,11 @@ func TestSwitchKeysInOtherViewsGiveTheWarning(t *testing.T) {
 		t.Parallel()
 		h, e := legendPRHarness(t)
 		openedPR(t, e, h)
-		top, depth := h.top(), len(h.a.stack)
+		top, depth, msg := h.top(), len(h.a.stack), h.message()
 		h.keys("1")
-		h.wantExactMessage(showChangesText)
+		h.wantExactMessage(msg)
 		h.keys("2")
-		h.wantExactMessage(showChangesText)
+		h.wantExactMessage(msg)
 		if h.top() != top || len(h.a.stack) != depth {
 			t.Error("the keys changed the view")
 		}
@@ -422,6 +392,7 @@ func TestSwitchKeysInOtherViewsGiveTheWarning(t *testing.T) {
 	})
 }
 
+// The product does not refuse the command while a stage runs. The new view opens at once and the stage ends in the index.
 func TestSwitchRefusedWhileTheStageRuns(t *testing.T) {
 	t.Parallel()
 	r := sixHunks(t)
@@ -432,19 +403,23 @@ func TestSwitchRefusedWhileTheStageRuns(t *testing.T) {
 	if !h.opBusy() {
 		t.Fatal("the stage action does not run")
 	}
-	h.keys("2")
-	h.wantExactMessage(opBusyText)
-	if h.diff() != d || h.a.opening != nil {
-		t.Error("the view changed")
+	h.keys(":")
+	h.typeText("diff HEAD INDEX")
+	h.keys("<CR>")
+	if h.diff() == d || !h.diff().inStagedView() {
+		t.Errorf("the view is %s, want the new staged pair", h.diff().name())
 	}
 	h.finishAllOps()
+	h.wantExactMessage("Staged hunk (2 lines)")
 	if got := cachedText(r); !strings.Contains(got, "+X10") || strings.Contains(got, "X25") {
 		t.Errorf("the index:\n%s", got)
 	}
-	h.wantView(false)
-	h.has("X25")
+	h.wantView(true)
+	h.has("X10")
+	h.hasNot("X25")
 }
 
+// A command typed while keys wait drops the keys, and only the first stage runs.
 func TestSwitchDropsTheKeptKeysAndStagesNothingElse(t *testing.T) {
 	t.Parallel()
 	r := sixHunks(t)
@@ -455,39 +430,48 @@ func TestSwitchDropsTheKeptKeysAndStagesNothingElse(t *testing.T) {
 	if len(h.a.kq) != 2 {
 		t.Fatalf("%d keys wait, want 2", len(h.a.kq))
 	}
-	h.keys("2")
+	h.keys(":")
+	h.typeText("diff HEAD INDEX")
+	h.keys("<CR>")
 	if len(h.a.kq) != 0 || h.a.kqFull {
 		t.Errorf("the queue holds %d keys", len(h.a.kq))
 	}
+	if h.diff() == d || !h.diff().inStagedView() {
+		t.Errorf("the view is %s, want the new staged pair", h.diff().name())
+	}
+	h.finishAllOps()
 	if m := h.message(); !strings.Contains(m, keysDroppedText) {
 		t.Errorf("message %q", m)
 	}
-	if h.diff() != d || h.a.opening != nil {
-		t.Error("the view changed")
-	}
-	h.finishAllOps()
 	got := cachedText(r)
-	if !strings.Contains(got, "+X10") || strings.Contains(got, "X25") {
+	if !strings.Contains(got, "+X10") || strings.Contains(got, "X25") || strings.Contains(got, "X40") {
 		t.Errorf("the index:\n%s", got)
 	}
 	if staged := r.Git("diff", "--cached", "--name-only"); staged != "f.txt" {
 		t.Errorf("staged files %q", staged)
 	}
-	if h.diff().inStagedView() {
-		t.Error("the view is the staged view")
-	}
 }
 
+// While the first load runs, the unbound keys 1 and 2 do nothing and s gives `The view is loading.`
 func TestSwitchRefusedWhileTheViewLoadsTheFirstTime(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, changesRepo(t), 140, 36)
 	h.keys(":")
 	h.typeText("diff")
 	cmd := h.hold(keyMsg("<CR>"))
-	h.keys("2")
+	msg := h.message()
+	for _, k := range []string{"2", "1"} {
+		h.keys(k)
+		if len(h.ops) != 0 || h.opBusy() {
+			t.Errorf("the key %s started an action", k)
+		}
+		h.wantExactMessage(msg)
+	}
+	h.keys("s")
 	h.wantExactMessage(viewLoadingText)
-	h.keys("1")
-	h.wantExactMessage(viewLoadingText)
+	if len(h.ops) != 0 || h.opBusy() {
+		t.Error("the stage key started an action")
+	}
 	h.run(cmd)
 	h.wantView(false)
 	if h.a.opening != nil {
@@ -495,6 +479,7 @@ func TestSwitchRefusedWhileTheViewLoadsTheFirstTime(t *testing.T) {
 	}
 }
 
+// While a command opens a pair, the stage keys give `The view is loading.` and start no action.
 func TestSwitchHoldsTheKeysUntilTheNewViewShows(t *testing.T) {
 	t.Parallel()
 	r := changesRepo(t)
@@ -502,11 +487,13 @@ func TestSwitchHoldsTheKeysUntilTheNewViewShows(t *testing.T) {
 	h.openBody("f.txt")
 	old := h.diff()
 	before := r.Git("status", "--porcelain")
-	cmd := h.hold(keyMsg("2"))
-	if h.diff() != old || !h.diff().inUnstagedView() {
+	h.keys(":")
+	h.typeText("diff HEAD INDEX")
+	cmd := h.hold(keyMsg("<CR>"))
+	if h.diff() != old || !h.diff().inChanges() {
 		t.Fatal("the old view must stay until the new view is ready")
 	}
-	for _, k := range []string{"s", "u", "1", "2", "<C-x>"} {
+	for _, k := range []string{"s", "u", "<C-x>"} {
 		h.keys(k)
 		h.wantExactMessage(viewLoadingText)
 	}
@@ -518,10 +505,10 @@ func TestSwitchHoldsTheKeysUntilTheNewViewShows(t *testing.T) {
 	if h.diff() == old || !h.diff().inStagedView() || !h.diff().firstLoading {
 		t.Fatal("the new view must be on the screen and load")
 	}
-	if title := h.treeTitle(); !strings.HasSuffix(strings.TrimSpace(title), "(loading)") || !strings.Contains(title, "Unstaged - 1   Staged - 2") {
+	if title := h.treeTitle(); !strings.HasSuffix(strings.TrimSpace(title), "(loading)") {
 		t.Errorf("title %q", title)
 	}
-	for _, k := range []string{"u", "s", "1", "2"} {
+	for _, k := range []string{"u", "s"} {
 		h.keys(k)
 		h.wantExactMessage(viewLoadingText)
 	}
@@ -531,7 +518,7 @@ func TestSwitchHoldsTheKeysUntilTheNewViewShows(t *testing.T) {
 	h.run(cmd)
 	h.wantView(true)
 	h.keys("s")
-	if m := h.message(); m != stageWarning(doStage) {
+	if m := h.message(); m != stageRefusal(doStage) {
 		t.Errorf("message %q", m)
 	}
 	if got := r.Git("status", "--porcelain"); got != before {
@@ -539,6 +526,7 @@ func TestSwitchHoldsTheKeysUntilTheNewViewShows(t *testing.T) {
 	}
 }
 
+// The unbound keys 1 and 2 pressed during a commit save are dropped or do nothing, and no key waits.
 func TestSwitchKeyIsNeverKeptOrReplayed(t *testing.T) {
 	t.Parallel()
 	for _, act := range []string{"1", "2"} {
@@ -561,13 +549,16 @@ func TestSwitchKeyIsNeverKeptOrReplayed(t *testing.T) {
 	}
 }
 
+// A command that opens a pair closes the search, the menu and the selection.
 func TestSwitchClosesTheSearchTheMenuAndTheSelection(t *testing.T) {
 	t.Parallel()
 	t.Run("open search", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t, changesRepo(t), 140, 36)
 		h.openBody("f.txt")
-		cmd := h.hold(keyMsg("2"))
+		h.keys(":")
+		h.typeText("diff HEAD INDEX")
+		cmd := h.hold(keyMsg("<CR>"))
 		h.keys("/")
 		if _, ok := h.a.input.(*searchState); !ok {
 			t.Fatalf("no search: %T", h.a.input)
@@ -582,7 +573,9 @@ func TestSwitchClosesTheSearchTheMenuAndTheSelection(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t, changesRepo(t), 140, 36)
 		h.openBody("f.txt")
-		cmd := h.hold(keyMsg("2"))
+		h.keys(":")
+		h.typeText("diff HEAD INDEX")
+		cmd := h.hold(keyMsg("<CR>"))
 		h.keys("y")
 		if _, ok := h.a.input.(*menuState); !ok {
 			t.Fatalf("no menu: %T", h.a.input)
@@ -605,7 +598,7 @@ func TestSwitchClosesTheSearchTheMenuAndTheSelection(t *testing.T) {
 		if d.dv.Search() == "" || !d.dv.HasSelection() {
 			t.Fatalf("search %q, selection %v", d.dv.Search(), d.dv.HasSelection())
 		}
-		h.keys("2")
+		h.command("diff HEAD INDEX")
 		d = h.diff()
 		if d.dv.Search() != "" || d.dv.HasSelection() {
 			t.Errorf("search %q, selection %v", d.dv.Search(), d.dv.HasSelection())
@@ -613,6 +606,7 @@ func TestSwitchClosesTheSearchTheMenuAndTheSelection(t *testing.T) {
 	})
 }
 
+// After a command opens the staged pair, the late results of the old view do not change the new view.
 func TestSwitchIgnoresTheLateResultsOfTheOldView(t *testing.T) {
 	t.Parallel()
 	r := changesRepo(t)
@@ -621,7 +615,7 @@ func TestSwitchIgnoresTheLateResultsOfTheOldView(t *testing.T) {
 	h.keys("j")
 	file := h.hold(keyMsg("<CR>"))
 	refresh := h.hold(statusTick{gen: h.a.pollGen})
-	h.keys("2")
+	h.command("diff HEAD INDEX")
 	h.wantView(true)
 	want := h.diff().path
 	h.run(file)
@@ -636,27 +630,36 @@ func TestSwitchIgnoresTheLateResultsOfTheOldView(t *testing.T) {
 	h.hasNot("w.txt")
 }
 
+// The changes view and the pairs show the changes that another process makes.
 func TestSwitchShowsTheRefreshAndTheStageOfAnotherProcess(t *testing.T) {
 	t.Parallel()
 	r := changesRepo(t)
 	h := newHarness(t, r, 140, 36)
 	h.keys("2")
+	want := func(rows ...string) {
+		t.Helper()
+		if got := h.changeTree(); strings.Join(got, "|") != strings.Join(rows, "|") {
+			t.Errorf("tree rows %q, want %q", got, rows)
+		}
+	}
+	want("f.txt M ◐", "s.txt A ●", "w.txt M ○")
 	r.Git("add", "w.txt")
 	h.poll()
-	if got := sorted(h.diffPaths()); got != "f.txt s.txt w.txt" {
-		t.Errorf("staged files %q", got)
-	}
+	want("f.txt M ◐", "s.txt A ●", "w.txt M ●")
 	r.Git("reset", "-q", "s.txt")
 	h.poll()
+	want("f.txt M ◐", "s.txt ? ○", "w.txt M ●")
+	h.command("diff HEAD INDEX")
 	if got := sorted(h.diffPaths()); got != "f.txt w.txt" {
 		t.Errorf("staged files %q", got)
 	}
-	h.keys("1")
+	h.command("diff INDEX WORKTREE")
 	if got := sorted(h.diffPaths()); got != "f.txt s.txt" {
 		t.Errorf("unstaged files %q", got)
 	}
 }
 
+// The commands that open the pairs work when HEAD has no commit.
 func TestSwitchWorksWithAnUnbornHead(t *testing.T) {
 	t.Parallel()
 	r := testutil.NewRepo(t)
@@ -665,20 +668,23 @@ func TestSwitchWorksWithAnUnbornHead(t *testing.T) {
 	r.Write("b.txt", "two\n")
 	h := newHarness(t, r, 140, 36)
 	h.wantView(false)
-	if got := sorted(h.diffPaths()); got != "b.txt" {
-		t.Errorf("unstaged files %q", got)
+	if got := h.changeTree(); strings.Join(got, "|") != "a.txt A ●|b.txt ? ○" {
+		t.Errorf("tree rows %q", got)
 	}
-	h.keys("2")
+	h.command("diff HEAD INDEX")
 	h.wantView(true)
 	if got := sorted(h.diffPaths()); got != "a.txt" {
 		t.Errorf("staged files %q", got)
 	}
 	h.has("one")
-	h.keys("1")
-	h.wantView(false)
+	h.command("diff INDEX WORKTREE")
+	if got := sorted(h.diffPaths()); got != "b.txt" {
+		t.Errorf("unstaged files %q", got)
+	}
 	h.has("two")
 }
 
+// The commands that open the pairs show a detached HEAD as the base.
 func TestSwitchShowsTheDetachedHeadAsBase(t *testing.T) {
 	t.Parallel()
 	r := changesRepo(t)
@@ -686,47 +692,54 @@ func TestSwitchShowsTheDetachedHeadAsBase(t *testing.T) {
 	r.Git("checkout", "-q", "--detach")
 	r.Git("stash", "pop", "-q")
 	h := newHarness(t, r, 140, 36)
-	h.keys("2")
+	h.legendHas("Base: HEAD")
+	h.command("diff HEAD INDEX")
 	h.wantView(true)
 	short := h.diff().head.Short
 	if short == "" || !strings.HasPrefix(rev(r, "HEAD"), short) {
 		t.Fatalf("short hash %q", short)
 	}
-	h.legendHas("Base: " + short)
+	h.legendHas("Base: HEAD")
 }
 
+// Each pair shows the comments of its own sides.
 func TestSwitchShowsTheCommentsOfEachSide(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, changesRepo(t), 140, 36)
 	h.openBody("f.txt")
 	h.comment(diff.Added, "W25", "work comment")
+	h.seed(review.Comment{Path: "f.txt", Source: review.Source{Kind: review.SourceIndex}, StartLine: 3, EndLine: 3, LineText: []string{"S3"}, Body: "index comment"})
+	h.goTo("+UW25")
+	h.keys("j", "j", "j")
 	h.has("work comment")
-	h.keys("2")
-	h.hasNot("work comment")
-	h.comment(diff.Added, "S3", "index comment")
+	h.goTo("+SS3")
 	h.has("index comment")
-	h.keys("1")
+	h.command("diff HEAD INDEX")
+	h.hasNot("work comment")
+	h.has("index comment")
+	h.command("diff INDEX WORKTREE")
+	h.goTo("+W25")
+	h.keys("j", "j", "j")
 	h.has("work comment")
 	h.hasNot("index comment")
-	h.keys("2")
-	h.has("index comment")
-	h.hasNot("work comment")
 }
 
+// The title of the tree is `Changes`, with no tabs. The key 2 does not change it.
 func TestTabsInTheTitleOfTheTree(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, changesRepo(t), 140, 36)
-	if title := h.treeTitle(); !strings.HasPrefix(title, " Unstaged - 1   Staged - 2 ─") {
-		t.Errorf("unstaged title %q", title)
+	if title := h.treeTitle(); !strings.HasPrefix(title, " Changes ─") || strings.Contains(title, "Staged") {
+		t.Errorf("title %q", title)
 	}
 	h.wantView(false)
 	h.keys("2")
-	if title := h.treeTitle(); !strings.HasPrefix(title, " Unstaged - 1   Staged - 2 ─") {
-		t.Errorf("staged title %q", title)
+	if title := h.treeTitle(); !strings.HasPrefix(title, " Changes ─") || strings.Contains(title, "Staged") {
+		t.Errorf("title after 2 %q", title)
 	}
-	h.wantView(true)
+	h.wantView(false)
 }
 
+// With no painted colours the title has no brackets. The key 2 does not change it.
 func TestTabsHaveBracketsWithoutPaintedColours(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, changesRepo(t), 140, 36)
@@ -734,16 +747,17 @@ func TestTabsHaveBracketsWithoutPaintedColours(t *testing.T) {
 	if h.a.th.Painted() {
 		t.Fatal("the theme is painted")
 	}
-	if title := h.treeTitle(); !strings.HasPrefix(title, "[Unstaged - 1]  Staged - 2 ─") {
-		t.Errorf("unstaged title %q", title)
+	if title := h.treeTitle(); !strings.HasPrefix(title, " Changes ─") || strings.ContainsAny(title, "[]") {
+		t.Errorf("title %q", title)
 	}
 	h.keys("2")
-	if title := h.treeTitle(); !strings.HasPrefix(title, " Unstaged - 1  [Staged - 2] ─") {
-		t.Errorf("staged title %q", title)
+	if title := h.treeTitle(); !strings.HasPrefix(title, " Changes ─") || strings.ContainsAny(title, "[]") {
+		t.Errorf("title after 2 %q", title)
 	}
-	h.wantView(true)
+	h.wantView(false)
 }
 
+// A narrow tree shows the title `Changes` with no cut. The key 2 does nothing.
 func TestTabsAreCutInANarrowTree(t *testing.T) {
 	t.Parallel()
 	cfg := testConfig()
@@ -752,14 +766,12 @@ func TestTabsAreCutInANarrowTree(t *testing.T) {
 	if h.a.geo.treeW != 20 {
 		t.Fatalf("tree width %d", h.a.geo.treeW)
 	}
-	if title := h.treeTitle(); !strings.HasPrefix(title, " Unstaged - 1   Sta") || !strings.HasSuffix(title, "…") {
+	if title := h.treeTitle(); !strings.HasPrefix(title, " Changes ─") || strings.Contains(title, "…") || ansi.StringWidth(title) != 20 {
 		t.Errorf("title %q", title)
 	}
 	h.keys("2")
 	h.raw()
-	if !h.diff().inStagedView() {
-		t.Error("the view is not the staged view")
-	}
+	h.wantView(false)
 }
 
 func TestOtherDiffViewsKeepTheirTreeTitle(t *testing.T) {
@@ -784,16 +796,17 @@ func TestCommitKeyInTheTwoChangeViews(t *testing.T) {
 	h := newHarness(t, r, 140, 36)
 	h.keys("C")
 	if h.boxOpen() == nil {
-		t.Fatalf("no commit box in the unstaged view:\n%s", h.screen())
+		t.Fatalf("no commit box in the changes view:\n%s", h.screen())
 	}
 	h.keys("<Esc>")
 	h.a.commitDraft = ""
 	if h.a.input != nil {
 		h.keys("n")
 	}
-	h.keys("2", "C")
+	h.command("diff HEAD INDEX")
+	h.keys("C")
 	if h.boxOpen() == nil {
-		t.Fatalf("no commit box in the staged view:\n%s", h.screen())
+		t.Fatalf("no commit box in the pair of HEAD and the index:\n%s", h.screen())
 	}
 	h.keys("<Esc>")
 	if h.a.input != nil {
@@ -803,7 +816,8 @@ func TestCommitKeyInTheTwoChangeViews(t *testing.T) {
 	h.keys("<C-l>")
 	h.keys("C")
 	h.wantExactMessage("Nothing staged")
-	h.keys("1", "C")
+	h.command("diff")
+	h.keys("C")
 	h.wantExactMessage("Nothing staged")
 }
 
@@ -858,8 +872,7 @@ func TestCommitKeyGivesTheWarningOutsideTheTwoChangeViews(t *testing.T) {
 		{"mark and the index", func(t *testing.T) *harness {
 			h := baseHarness(t, baseRepo(t))
 			h.markRow("refs/heads/feature")
-			h.moveTo(idStaged)
-			h.keys("<CR>")
+			h.command("diff feature INDEX")
 			return h
 		}},
 	}
@@ -931,35 +944,59 @@ func TestLegendHintsOfTheTwoChangeViews(t *testing.T) {
 	h := newHarness(t, changesRepo(t), 140, 36)
 	h.openBody("f.txt")
 	last := func() string { cols := strings.Split(h.legendTexts(), " | "); return cols[len(cols)-1] }
-	if got := last(); got != "C commit, P push, 2 staged, s stage" {
-		t.Errorf("unstaged view: %q", got)
-	}
-	h.keys("2")
-	if got := last(); got != "C commit, P push, 1 unstaged, u unstage" {
-		t.Errorf("staged view: %q", got)
+	if got := last(); got != "C commit, P push, s stage, u unstage" {
+		t.Errorf("changes view: %q", got)
 	}
 	h.keys("<Tab>")
-	if got := last(); got != "C commit, P push, 1 unstaged, u unstage" {
-		t.Errorf("staged view, tree: %q", got)
+	if got := last(); got != "C commit, P push, s stage, u unstage" {
+		t.Errorf("changes view, tree: %q", got)
 	}
-	h.keys("<Tab>", "1")
+	h.keys("<Tab>")
 	h.comment(diff.Added, "W25", "work comment")
 	h.keys("]")
 	if !h.diff().onCard() {
 		t.Fatal("the cursor is not on the card")
 	}
-	if got := last(); got != "C commit, P push, 2 staged" {
+	if got := last(); got != "C commit, P push" {
 		t.Errorf("card: %q", got)
+	}
+	h.command("diff HEAD INDEX")
+	if got := last(); !strings.HasPrefix(got, "C commit, P push") || strings.Contains(got, "stage") {
+		t.Errorf("pair of HEAD and the index: %q", got)
 	}
 }
 
+// The keys view lists no key 1 or 2, and it lists the marks.
 func TestKeysListTheSwitchKeys(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, changesRepo(t), 140, 36)
 	help := squash(keysText(h))
-	for _, want := range []string{"1 show the unstaged changes global", "2 show the staged changes global"} {
-		if !strings.Contains(help, want) {
-			t.Errorf("the keys view lacks %q:\n%s", want, keysText(h))
+	for _, bad := range []string{"1 show the unstaged changes", "2 show the staged changes"} {
+		if strings.Contains(help, bad) {
+			t.Errorf("the keys view lists %q:\n%s", bad, keysText(h))
 		}
+	}
+	if want := squash("● staged  ○ unstaged  ◐ staged, then changed"); !strings.Contains(help, want) {
+		t.Errorf("the keys view lacks the marks %q:\n%s", want, keysText(h))
+	}
+}
+
+func (h *harness) wantRow(row string) {
+	h.t.Helper()
+	if !slices.Contains(h.rows(), row) {
+		h.t.Errorf("no row %q in %q", row, h.rows())
+	}
+}
+
+// wantKeyDoesNothing presses the key and checks that the view, the stack, the loads and the message do not change.
+func (h *harness) wantKeyDoesNothing(key string) {
+	h.t.Helper()
+	d, depth, loads, msg := h.diff(), len(h.a.stack), h.loadTotal(), h.message()
+	h.keys(key)
+	if h.diff() != d || len(h.a.stack) != depth || h.loadTotal() != loads || h.a.opening != nil || len(h.ops) != 0 || h.opBusy() {
+		h.t.Errorf("the key %s changed the view or started a load or an action", key)
+	}
+	if got := h.message(); got != msg {
+		h.t.Errorf("the key %s changed the message %q to %q", key, msg, got)
 	}
 }

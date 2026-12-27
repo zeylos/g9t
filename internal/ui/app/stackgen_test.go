@@ -99,7 +99,7 @@ func TestLateTableOpenUnderTextBoxIsDropped(t *testing.T) {
 	cmd := h.a.runCommand("commits main")
 	startComment(t, h, "keep me")
 	h.run(cmd)
-	if _, ok := h.a.input.(*textBoxState); !ok || len(h.a.stack) != 1 || h.top().name() != "diff" {
+	if _, ok := h.a.input.(*textBoxState); !ok || len(h.a.stack) != 1 || h.top().name() != "changes" {
 		t.Errorf("input %T, view %q", h.a.input, h.a.viewPath())
 	}
 }

@@ -23,22 +23,27 @@ func (h *harness) wantCommitsStart() {
 	}
 }
 
+// The start view is the changes view, also when only staged changes exist.
 func TestStartShowsStagedViewWhenOnlyStagedChanges(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, stagedOnlyRepo(t), 120, 36)
-	h.wantView(true)
+	h.wantView(false)
 	if h.message() != "" {
 		t.Errorf("message %q", h.message())
 	}
 	h.has("a.txt")
 	h.keys("1")
 	h.wantView(false)
+	if h.message() != "" {
+		t.Errorf("message after 1: %q", h.message())
+	}
 }
 
+// The start view is the changes view when the repository has no commit.
 func TestStartShowsStagedViewWithoutCommit(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, newEmptyRepo(t), 120, 36)
-	h.wantView(true)
+	h.wantView(false)
 	h.has("staged.txt")
 }
 
@@ -62,6 +67,7 @@ func TestStartShowsNoCommitsWhenClean(t *testing.T) {
 	}
 }
 
+// The start view is the changes view for an untracked file.
 func TestStartShowsUnstagedViewForUntrackedFile(t *testing.T) {
 	t.Parallel()
 	r := cleanRepo(t)
@@ -71,6 +77,7 @@ func TestStartShowsUnstagedViewForUntrackedFile(t *testing.T) {
 	h.has("new.txt")
 }
 
+// The start view is the changes view for staged and unstaged changes. The key 2 does nothing.
 func TestStartShowsUnstagedViewForStagedAndUnstagedChanges(t *testing.T) {
 	t.Parallel()
 	r := stagedOnlyRepo(t)
@@ -78,10 +85,13 @@ func TestStartShowsUnstagedViewForStagedAndUnstagedChanges(t *testing.T) {
 	r.Write("a.txt", "three\n")
 	h := newHarness(t, r, 120, 36)
 	h.wantView(false)
+	h.has("a.txt", "b.txt")
 	h.keys("2")
-	h.wantView(true)
+	h.wantView(false)
+	h.has("a.txt", "b.txt")
 }
 
+// The start view is the changes view for a merge conflict.
 func TestStartShowsUnstagedViewForConflict(t *testing.T) {
 	t.Parallel()
 	r := cleanRepo(t)
@@ -98,6 +108,7 @@ func TestStartShowsUnstagedViewForConflict(t *testing.T) {
 	h.wantView(false)
 }
 
+// :diff opens the changes view, with `No changes`, in a clean repository.
 func TestDiffCommandShowsEmptyUnstagedViewInCleanRepository(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, cleanRepo(t), 120, 36)
@@ -196,6 +207,7 @@ func draftComment(t *testing.T, r *testutil.Repo, c review.Comment) {
 	}
 }
 
+// The start view is the changes view for a clean tree with a comment.
 func TestStartShowsUnstagedViewForCleanTreeWithComment(t *testing.T) {
 	t.Parallel()
 	r := cleanRepo(t)
@@ -219,14 +231,16 @@ func TestStartShowsCommitsViewForCleanTreeWithHiddenComment(t *testing.T) {
 	}
 }
 
+// The start view is the changes view for a staged change with a comment.
 func TestStartShowsStagedViewForStagedChangeWithComment(t *testing.T) {
 	t.Parallel()
 	r := stagedOnlyRepo(t)
 	draftComment(t, r, wt("other.txt", 1, "A comment."))
 	h := newHarness(t, r, 120, 36)
-	h.wantView(true)
+	h.wantView(false)
 }
 
+// :cd opens the changes view for a clean repository with a comment.
 func TestCdShowsUnstagedViewForCleanRepositoryWithComment(t *testing.T) {
 	t.Parallel()
 	first, second := cleanRepo(t), cleanRepo(t)

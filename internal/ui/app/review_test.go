@@ -555,7 +555,7 @@ func TestAgentLoop(t *testing.T) {
 	if s := h.screen(); !strings.Contains(s, "sent · L6") || !strings.Contains(s, "package main") {
 		t.Errorf("b.go:\n%s", s)
 	}
-	if h.diff().title() != "diff(2)" {
+	if h.diff().title() != "changes(2)" {
 		t.Errorf("title %s", h.diff().title())
 	}
 	// The agent changed a commented line: the sent card is stale.

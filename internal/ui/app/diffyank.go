@@ -67,7 +67,7 @@ func (s *diffScreen) yankBody(a *Model) (overlay.Menu, func(id string) tea.Cmd) 
 	if !s.hasFile {
 		return none, nil
 	}
-	file, path := s.dv.File(), s.path
+	file, path, merged := s.dv.File(), s.path, s.merged
 	fileItem := overlay.MenuItem{Key: "f", Desc: "file path", ID: "file"}
 	fileRef := a.fileRef(path)
 	if id, ok := s.dv.CursorCard(); ok {
@@ -118,6 +118,8 @@ func (s *diffScreen) yankBody(a *Model) (overlay.Menu, func(id string) tea.Cmd) 
 			var p string
 			var err error
 			switch {
+			case merged != nil && (selected || inHunk):
+				p, err = plainPatch(merged, rng, selected, hunk)
 			case selected:
 				p, err = diff.Patch(file, rng, diff.Forward)
 			case inHunk:
@@ -138,6 +140,28 @@ func (s *diffScreen) yankBody(a *Model) (overlay.Menu, func(id string) tea.Cmd) 
 
 func (s *diffScreen) yankTree(a *Model) (overlay.Menu, func(id string) tea.Cmd) {
 	return a.treeYank(s.tr, func(paths []string) tea.Cmd { return s.yankPatches(a, paths) })
+}
+
+// plainPatch returns the patch of HEAD against the working tree for the rows of the selection, or of the hunk.
+// It never builds a patch from a merged file: a row that only the index has is not in the patch.
+func plainPatch(m *diff.Merged, rng diff.Range, selected bool, hunk int) (string, error) {
+	plain, pos := m.Plain()
+	if !selected {
+		h := m.File.Hunks[hunk]
+		rng = diff.Range{Start: h.Start, End: h.End}
+	}
+	var out diff.Range
+	first := true
+	for i := rng.Start; i < rng.End && i < len(pos); i++ {
+		if pos[i] < 0 {
+			continue
+		}
+		if first {
+			out.Start, first = pos[i], false
+		}
+		out.End = pos[i] + 1
+	}
+	return diff.Patch(plain, out, diff.Forward)
 }
 
 // patchText returns the patch of a file, or the reason why it has none.
@@ -165,7 +189,7 @@ func plainError(err error) string {
 
 // yankPatches copies the patches of the files, one after the other. It reads the files that the body does not show.
 func (s *diffScreen) yankPatches(a *Model, paths []string) tea.Cmd {
-	cur, curPath := s.dv.File(), s.path
+	cur, curPath := s.plainFile(), s.path
 	haveCur := s.hasFile && (len(cur.Lines) > 0 || cur.Binary)
 	if len(paths) == 1 && haveCur && paths[0] == curPath {
 		p, reason := patchText(cur, "")
@@ -180,7 +204,7 @@ func (s *diffScreen) yankPatches(a *Model, paths []string) tea.Cmd {
 	if len(changes) == 0 {
 		return a.warn("No changes")
 	}
-	rp, ctxLines := s.rp, a.cfg.Diff.Context
+	read := s.fileReader(a)
 	return load(a, keyYankPatch, func(ctx context.Context) (patchResult, error) {
 		var res patchResult
 		var parts []string
@@ -194,11 +218,11 @@ func (s *diffScreen) yankPatches(a *Model, paths []string) tea.Cmd {
 				}
 				continue
 			}
-			r := a.readFile(ctx, rp, c, ctxLines)
+			r := read(ctx, c)
 			if r.err != nil {
 				return res, r.err
 			}
-			p, reason := patchText(r.file, r.msg)
+			p, reason := patchText(r.plainFile(), r.msg)
 			if p != "" {
 				parts = append(parts, p)
 			} else if res.reason == "" {

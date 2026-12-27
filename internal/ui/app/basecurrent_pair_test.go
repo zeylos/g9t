@@ -99,22 +99,29 @@ func TestBaseCurrentGoodRefreshAfterFailedOneUpdatesTogether(t *testing.T) {
 	h.wantPaths("f1.txt", "f2.txt")
 }
 
+// The changes view and the staged pair (:diff HEAD INDEX) keep HEAD as the base after a checkout.
 func TestBaseCurrentStagedViewFollowsHeadAfterCheckout(t *testing.T) {
 	slow(t)
 	t.Parallel()
 	r := baseRepo(t)
 	h := baseHarness(t, r)
-	h.moveTo(idStaged)
+	h.moveTo(idChanges)
 	h.keys("<CR>")
-	h.legendHas("Base: main", "Compare: index (main)")
+	h.legendHas("Base: HEAD", "Compare: working tree (main)")
 	h.poll()
 	r.Git("checkout", "-q", "topic")
 	h.poll()
 	h.settle()
-	h.legendHas("Base: topic", "Compare: index (topic)")
+	h.legendHas("Base: HEAD", "Compare: working tree (topic)")
 	h.keys("<Esc>")
 	h.settle()
-	h.legendHas("Base: topic", "Compare: index (topic)")
+	h.legendHas("Base: HEAD", "Compare: working tree (topic)")
+	h.command("diff HEAD INDEX")
+	h.legendHas("Base: HEAD", "Compare: index (topic)")
+	r.Git("checkout", "-q", "main")
+	h.poll()
+	h.settle()
+	h.legendHas("Base: HEAD", "Compare: index (main)")
 }
 
 func TestBaseCurrentDiffCommandKeepsTheTypedRef(t *testing.T) {
@@ -186,7 +193,7 @@ func TestBaseCurrentRefusedOpenKeepsTheMark(t *testing.T) {
 	h.keys("b")
 
 	h.markRow("refs/heads/orph")
-	for _, id := range []string{idUnstaged, idStaged} {
+	for _, id := range []string{idChanges} {
 		h.moveTo(id)
 		h.keys("<CR>")
 		h.wantExactMessage("No common ancestor")
@@ -198,7 +205,7 @@ func TestBaseCurrentRefusedOpenKeepsTheMark(t *testing.T) {
 	h.keys("b")
 	h.markRow("refs/heads/topic")
 	r.Git("branch", "-q", "-D", "topic")
-	h.moveTo(idUnstaged)
+	h.moveTo(idChanges)
 	h.keys("<CR>")
 	if got := h.message(); !strings.HasPrefix(got, "Not found: ") {
 		t.Errorf("message %q", got)

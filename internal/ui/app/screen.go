@@ -199,8 +199,6 @@ var legendShort = map[keys.Action]string{
 	keys.PreviousFile:    "prev file",
 	keys.PreviousMatch:   "prev match",
 	keys.PreviousComment: "prev comment",
-	keys.ShowUnstaged:    "unstaged",
-	keys.ShowStaged:      "staged",
 }
 
 func legendDesc(sp hintSpec, b keys.Binding) string {

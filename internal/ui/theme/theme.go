@@ -39,8 +39,8 @@ type Theme struct {
 
 	Syntax map[highlight.Class]lipgloss.Style
 
-	rows    [4][3]lipgloss.Style
-	changed [3]lipgloss.Style
+	rows    [4][5]lipgloss.Style
+	changed [5]lipgloss.Style
 	plainFg color.Color
 	painted bool
 	fills   [3]lipgloss.Style
@@ -116,6 +116,8 @@ const (
 	RowPlain Row = iota
 	RowAdded
 	RowRemoved
+	RowAddedStaged
+	RowRemovedStaged
 )
 
 // Default returns the 24-bit github theme for a dark or a light variant.
@@ -255,13 +257,13 @@ func (t *Theme) setRich(p palette) {
 	t.Match = bg(p.match).Foreground(t.fit(lipgloss.Color(p.matchFg), lipgloss.Color(p.match), minText)).Underline(true)
 	t.MatchCurrent = bg(p.matchHere).Foreground(lipgloss.Color(p.matchHereFg)).Bold(true).Underline(true)
 
-	same := func(col string) [3]lipgloss.Style { return [3]lipgloss.Style{bg(col), bg(col), bg(col)} }
-	t.rows[stateNormal] = [3]lipgloss.Style{bg(p.background), bg(p.diffAddedBg), bg(p.diffRemovedBg)}
-	t.rows[stateCursor] = [3]lipgloss.Style{bg(p.cursor), bg(p.cursorAdded), bg(p.cursorRemoved)}
-	t.rows[stateSelected] = same(p.selection)
-	t.rows[stateIdle] = [3]lipgloss.Style{bg(p.idle), bg(p.idleAdded), bg(p.idleRemoved)}
+	sel := bg(p.selection)
+	t.rows[stateNormal] = [5]lipgloss.Style{bg(p.background), bg(p.diffAddedBg), bg(p.diffRemovedBg), bg(p.stagedAdded), bg(p.stagedRemoved)}
+	t.rows[stateCursor] = [5]lipgloss.Style{bg(p.cursor), bg(p.cursorAdded), bg(p.cursorRemoved), bg(p.cursorStagedAdded), bg(p.cursorStagedRemoved)}
+	t.rows[stateSelected] = [5]lipgloss.Style{sel, sel, sel, sel, sel}
+	t.rows[stateIdle] = [5]lipgloss.Style{bg(p.idle), bg(p.idleAdded), bg(p.idleRemoved), bg(p.idleStagedAdded), bg(p.idleStagedRemoved)}
 
-	t.changed = [3]lipgloss.Style{bg(p.background), bg(p.diffAddedStrongBg), bg(p.diffRemovedStrongBg)}
+	t.changed = [5]lipgloss.Style{bg(p.background), bg(p.diffAddedStrongBg), bg(p.diffRemovedStrongBg), bg(p.stagedAddedStrong), bg(p.stagedRemovedStrong)}
 
 	t.Syntax = map[highlight.Class]lipgloss.Style{
 		highlight.Plain:       c(p.text),
@@ -324,7 +326,7 @@ func (t *Theme) setBasic(dark bool) {
 	t.MatchCurrent = s().Foreground(hit).Reverse(false).Italic(true).Bold(true).Underline(true)
 
 	green, red := s().Foreground(lipgloss.Green), s().Foreground(lipgloss.Red)
-	t.rows[stateNormal] = [3]lipgloss.Style{s(), green, red}
+	t.rows[stateNormal] = [5]lipgloss.Style{s(), green, red, green, red}
 	for i, row := range t.rows[stateNormal] {
 		t.rows[stateCursor][i] = row.Reverse(true).Bold(true)
 		t.rows[stateSelected][i] = row.Underline(true)
@@ -551,9 +553,9 @@ func (t *Theme) Gutter(role GutterRole, row Row, cursor, selected, idle bool) li
 		base = t.RangeSign
 	case role == GutterNoEOL:
 		base = t.TableDim
-	case row == RowAdded:
+	case row == RowAdded || row == RowAddedStaged:
 		base = t.SignAdded
-	case row == RowRemoved:
+	case row == RowRemoved || row == RowRemovedStaged:
 		base = t.SignRemoved
 	case role == GutterNumber && (cursor || idle) && t.painted:
 		base = lipgloss.NewStyle().Foreground(t.plainFg)

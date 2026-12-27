@@ -105,7 +105,7 @@ func TestRemotesTableWithOneRemote(t *testing.T) {
 	fakeRemote(r, "origin", "https://example.invalid/a.git", "main", "topic")
 	h := remotesAt(t, r, 120)
 	h.has("REMOTE", "URL", "BRANCHES", "origin", "https://example.invalid/a.git")
-	h.hasNot("PUSH URL", "No remotes", "Staged changes")
+	h.hasNot("PUSH URL", "No remotes", "Working tree against HEAD")
 	rows := h.bodyLines()
 	if got := squash(rows[1]); got != "origin https://example.invalid/a.git 2" {
 		t.Errorf("row %q", got)
@@ -369,7 +369,7 @@ func TestRemotesViewsRowOrder(t *testing.T) {
 	for _, v := range viewRows(toolsOnPath("gh", "glab")) {
 		names = append(names, v.name)
 	}
-	want := "diff branches tags commits stash pr mr review remotes keys"
+	want := "diff branches tags commits changes stash pr mr review remotes keys"
 	if got := strings.Join(names, " "); got != want {
 		t.Errorf("views %q, want %q", got, want)
 	}

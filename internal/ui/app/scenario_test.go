@@ -220,9 +220,9 @@ func (s *scenario) draft() review.Review {
 func TestScenarioUnstagedChanges(t *testing.T) {
 	t.Parallel()
 	s := startScenario(t, dirtyRepo(t))
-	s.see("package main", "Branch: main", "Base: index", "Compare: working tree (main)", "View: diff(4)")
+	s.see("package main", "Branch: main", "Base: HEAD", "Compare: working tree (main)", "View: changes(4)")
 	screen := s.screen()
-	for _, want := range []string{"Unstaged", "a.go M", "b.go M", "d.txt D", "new.txt ?"} {
+	for _, want := range []string{"Changes", "a.go M ○", "b.go M ○", "d.txt D ○", "new.txt ? ○"} {
 		if !strings.Contains(squash(screen), want) {
 			t.Errorf("no %q:\n%s", want, screen)
 		}
@@ -233,10 +233,10 @@ func TestScenarioUnstagedChanges(t *testing.T) {
 			cursor = append(cursor, squash(l))
 		}
 	}
-	if len(cursor) != 1 || !strings.HasPrefix(cursor[0], "> 10 - return fmt.Sprint(\"old\", 1)") {
+	if len(cursor) != 1 || !strings.HasPrefix(cursor[0], "> 10 ○ - return fmt.Sprint(\"old\", 1)") {
 		t.Errorf("cursor is not on the first hunk: %q", cursor)
 	}
-	if !strings.Contains(squash(screen), "10 + return fmt.Sprint(\"new\", 1)") {
+	if !strings.Contains(squash(screen), "10 ○ + return fmt.Sprint(\"new\", 1)") {
 		t.Errorf("no added line:\n%s", screen)
 	}
 }
@@ -262,16 +262,16 @@ func TestScenarioBranchesAndBack(t *testing.T) {
 	s := startScenario(t, branchRepo(t))
 	s.see("a.txt")
 	s.command("branches")
-	s.see("Unstaged changes", "feature")
-	s.keys("jjj")
-	s.see("Base: main", "Compare: feature", "View: branches(4)")
+	s.see("Changes", "feature")
+	s.keys("jj")
+	s.see("Base: main", "Compare: feature", "View: branches(3)")
 	s.keys("<CR>")
-	s.see("View: branches(4) > diff(1)", "Base: main", "Compare: feature", "+ feature file")
+	s.see("View: branches(3) > diff(1)", "Base: main", "Compare: feature", "+ feature file")
 	s.keys("<Esc>", "<Esc>")
-	s.see("Base: main", "Compare: feature", "View: branches(4)", "Staged changes")
+	s.see("Base: main", "Compare: feature", "View: branches(3)", "Changes")
 	s.gone("> diff")
-	s.keys("k")
-	s.see("Base: main", "s.txt A")
+	s.keys("kk")
+	s.see("Base: HEAD", "Compare: working tree (main)", "s.txt A")
 }
 
 func TestScenarioMarkTagThenBranch(t *testing.T) {
@@ -286,11 +286,11 @@ func TestScenarioMarkTagThenBranch(t *testing.T) {
 	s.keys("b")
 	s.see("Base: v1 (marked)")
 	s.command("branches")
-	s.see("Unstaged changes", "feature", "Compare: working tree (main)")
-	s.keys("jjj")
+	s.see("Changes", "feature", "Compare: working tree (main)")
+	s.keys("jj")
 	s.see("Base: v1 (marked)", "Compare: feature")
 	s.keys("<CR>")
-	s.see("Base: v1", "Compare: feature", "View: branches(4) > diff(", "f.txt")
+	s.see("Base: v1", "Compare: feature", "View: branches(3) > diff(", "f.txt")
 	s.gone("(marked)")
 }
 
@@ -302,13 +302,13 @@ func TestScenarioCommitRange(t *testing.T) {
 	s.see("a.txt")
 	s.command("branches")
 	s.see("feature")
-	s.keys("jjj", "c")
-	s.see("View: branches(4) > commits(3) feature", "feature commit", "second commit", "first commit")
+	s.keys("jj", "c")
+	s.see("View: branches(3) > commits(3) feature", "feature commit", "second commit", "first commit")
 	s.keys("s")
 	s.see("feature commit", "Test User")
 	s.gone("HASH")
 	s.keys("<Esc>")
-	s.see("HASH", "View: branches(4) > commits(3) feature")
+	s.see("HASH", "View: branches(3) > commits(3) feature")
 	s.keys("V", "j")
 	first := r.Git("rev-parse", "--short", "feature~2")
 	newest := r.Git("rev-parse", "--short", "feature")
@@ -338,7 +338,7 @@ func TestScenarioYankInDiffBody(t *testing.T) {
 	t.Parallel()
 	r := dirtyRepo(t)
 	s := startScenario(t, r)
-	removed, added := `> 10 - return fmt.Sprint("old", 1)`, `> 10 + return fmt.Sprint("new", 1)`
+	removed, added := a1Removed, a1Added
 	s.see(removed)
 	selectBoth := func() {
 		s.keys("V", "j")
@@ -377,10 +377,10 @@ func TestScenarioYankInDiffBody(t *testing.T) {
 }
 
 const (
-	a1Removed = `> 10 - return fmt.Sprint("old", 1)`
-	a1Added   = `> 10 + return fmt.Sprint("new", 1)`
-	b0Removed = `> 6 - return fmt.Sprint("old", 0)`
-	b0Added   = `> 6 + return fmt.Sprint("new", 0)`
+	a1Removed = `> 10 ○ - return fmt.Sprint("old", 1)`
+	a1Added   = `> 10 ○ + return fmt.Sprint("new", 1)`
+	b0Removed = `> 6 ○ - return fmt.Sprint("old", 0)`
+	b0Added   = `> 6 ○ + return fmt.Sprint("new", 0)`
 )
 
 func TestScenarioCommentCard(t *testing.T) {
@@ -496,15 +496,15 @@ func TestScenarioFilterAndSearch(t *testing.T) {
 	s := startScenario(t, branchRepo(t))
 	s.see("a.txt")
 	s.command("branches")
-	s.see("Unstaged changes", "feature")
+	s.see("Changes", "feature")
 	s.keys("/")
 	s.typeText("feat")
 	s.see("/feat", "feature commit")
-	s.gone("Unstaged changes", "third commit")
+	s.gone("Changes", "third commit")
 	s.keys("<CR>")
 	s.see("Base: main", "Compare: feature")
 	s.keys("<Esc>")
-	s.see("Unstaged changes", "third commit")
+	s.see("Changes", "third commit")
 }
 
 func TestScenarioSearchInBody(t *testing.T) {
@@ -549,11 +549,11 @@ func TestScenarioAgentLoop(t *testing.T) {
 	s.command("review")
 	s.see("sent a.go:10", "sent stale b.go:6", "View: review(2)")
 	s.keys("<CR>")
-	s.see("View: review(2) > diff(2)", "package main", "sent · L10", "Return the error.")
+	s.see("View: review(2) > changes(2)", "package main", "sent · L10", "Return the error.")
 	s.keys("<Esc>", "<Esc>")
 	s.see("STATE", "sent a.go:10")
 	s.keys("j", "<CR>")
-	s.see("View: review(2) > diff(2)", "package main", "sent · L6 · ", "stale", "This is wrong.")
+	s.see("View: review(2) > changes(2)", "package main", "sent · L6 · ", "stale", "This is wrong.")
 	s.keys("<Esc>", "<Esc>")
 	s.see("STATE", "sent a.go:10")
 	s.keys("k", "r")
@@ -588,7 +588,7 @@ func TestScenarioCleanRepository(t *testing.T) {
 	s := startScenario(t, cleanRepo(t))
 	s.see("first", "Working tree is clean", "View: commits(1)")
 	s.command("diff")
-	s.see("No changes", "View: diff(0)")
+	s.see("No changes", "View: changes(0)")
 }
 
 func TestScenarioNoCommit(t *testing.T) {
@@ -596,11 +596,12 @@ func TestScenarioNoCommit(t *testing.T) {
 	r := testutil.NewRepo(t)
 	r.Write("x.txt", "hello\n")
 	s := startScenario(t, r)
-	s.see("x.txt ?", "1 + hello", "Compare: working tree (main)")
+	s.see("x.txt ? ○", "1 ○ + hello", "Compare: working tree (main)")
 	s.command("commits")
 	s.see("No commits")
 	s.command("branches")
-	s.see("Unstaged changes", "Staged changes")
+	s.see("Changes", "Working tree against HEAD")
+	s.gone("Unstaged changes", "Staged changes")
 }
 
 func TestScenarioDetachedHead(t *testing.T) {
@@ -612,7 +613,7 @@ func TestScenarioDetachedHead(t *testing.T) {
 	s := startScenario(t, r)
 	s.see("Compare: working tree ("+short+")", "a.txt M", "+ two")
 	s.command("branches")
-	s.see("Unstaged changes", "Compare: working tree ("+short+")", "main")
+	s.see("Changes", "Compare: working tree ("+short+")", "main")
 }
 
 // deleteConflictRepo has a merge conflict where one side changed a.txt and the other side deleted it.
@@ -675,15 +676,17 @@ func TestScenarioStageAndUnstageHunk(t *testing.T) {
 	s := startScenario(t, r)
 	s.see(a1Removed)
 	s.keys("s")
-	s.see("Staged the hunk at line 10")
-	s.gone(a1Removed)
+	s.see("Staged hunk (2 lines)", "a.go M ◐", "b.go M ○", `> 30 ○ - return fmt.Sprint("old", 6)`)
 	if got := r.Git("diff", "--cached", "--name-only"); got != "a.go" {
 		t.Errorf("staged files %q", got)
 	}
 	s.command("diff HEAD INDEX")
-	s.see("Base: HEAD", "Compare: index (main)", a1Removed)
+	s.see("Base: HEAD", "Compare: index (main)", `- return fmt.Sprint("old", 1)`)
+	s.command("diff")
+	s.see("Base: HEAD", "Compare: working tree (main)", "View: changes(4)")
+	s.see(`> 10 ● - return fmt.Sprint("old", 1)`, `10 ● + return fmt.Sprint("new", 1)`)
 	s.keys("u")
-	s.see("Unstaged the hunk at line 10", "No changes")
+	s.see("Unstaged hunk (2 lines)", a1Removed, "a.go M ○")
 	if got := r.Git("diff", "--cached", "--name-only"); got != "" {
 		t.Errorf("staged files %q", got)
 	}

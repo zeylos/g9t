@@ -67,13 +67,13 @@ func TestFilterIsLiveAndFollowsPreview(t *testing.T) {
 	h := newTableHarness(t, branchRepo(t), 120, 24)
 	h.command("branches")
 	h.keys("/")
-	h.typeText("Staged")
+	h.typeText("Changes")
 	h.settle()
-	if h.cursorID() != idStaged {
+	if h.cursorID() != idChanges {
 		t.Errorf("cursor is on %q", h.cursorID())
 	}
-	h.has("s.txt A")
-	h.hasNot("a.txt M")
+	h.has("s.txt A", "a.txt M")
+	h.hasNot("f.txt")
 }
 
 func TestFilterOfPreviewTree(t *testing.T) {

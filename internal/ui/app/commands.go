@@ -32,10 +32,11 @@ type command struct {
 
 func commandTable() []command {
 	return []command{
-		{name: "diff", usage: "diff [<base> [<compare>]]", desc: "The changes of the working tree. It can compare two refs.", maxArgs: 2, run: cmdDiff, complete: completeDiff},
+		{name: "diff", usage: "diff [<base> [<compare>]]", desc: "Compare two sides, such as two refs. With no side, it opens the changes view.", maxArgs: 2, run: cmdDiff, complete: completeDiff},
 		{name: "branches", usage: "branches", desc: "The branches of the repository.", run: cmdTable("branches")},
 		{name: "tags", usage: "tags", desc: "The tags of the repository.", run: cmdTable("tags")},
 		{name: "commits", usage: "commits [<ref>]", desc: "The commits of the current branch, or of a ref.", maxArgs: 1, run: cmdTable("commits"), complete: completeRefs},
+		{name: "changes", usage: "changes", desc: "The staged and the unstaged changes of the working tree.", run: cmdChanges},
 		{name: "stash", usage: "stash", desc: "The stash entries of the repository.", run: cmdTable("stash")},
 		{name: "pr", usage: "pr", desc: "The open pull requests of the GitHub repository (gh).", tool: "gh", run: cmdPR(forge.GitHub)},
 		{name: "mr", usage: "mr", desc: "The open merge requests of the GitLab project (glab).", tool: "glab", run: cmdPR(forge.GitLab)},
@@ -124,12 +125,15 @@ func (a *Model) applyTheme(name, mode string) tea.Cmd {
 	return ask
 }
 
+func cmdChanges(a *Model, _ []string) tea.Cmd {
+	return a.showDiff(changesPair(), "", "", modeReset)
+}
+
 func cmdDiff(a *Model, args []string) tea.Cmd {
-	pair := git.Pair{Kind: git.PairSides, Base: git.Index(), Compare: git.Worktree()}
-	if len(args) >= 1 {
-		pair.Base = parseSide(args[0])
-		pair.Compare = git.Worktree()
+	if len(args) == 0 {
+		return cmdChanges(a, nil)
 	}
+	pair := git.Pair{Kind: git.PairSides, Base: parseSide(args[0]), Compare: git.Worktree()}
 	if len(args) == 2 {
 		pair.Compare = parseSide(args[1])
 	}

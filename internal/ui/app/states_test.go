@@ -37,7 +37,7 @@ func TestMenu(t *testing.T) {
 	if h.a.input != nil || len(picked) != 1 {
 		t.Error("an unknown key did not close the menu with no action")
 	}
-	if h.top().name() != "diff" || h.a.bodyFocus() != true {
+	if h.top().name() != "changes" || h.a.bodyFocus() != true {
 		t.Error("the screen changed")
 	}
 }

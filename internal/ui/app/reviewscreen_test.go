@@ -121,7 +121,7 @@ func TestReviewOpenInOtherPairs(t *testing.T) {
 	h.seed(c, idx)
 	h.command("review")
 	h.keys("<CR>")
-	if d := h.diff(); d.path != "a.go" || d.pair.Compare.Kind != git.SideIndex {
+	if d := h.diff(); d.path != "a.go" || !d.inChanges() {
 		t.Errorf("index comment: %s %+v", d.path, d.pair)
 	}
 	id, ok := h.diff().dv.CursorCard()
@@ -419,7 +419,7 @@ func TestReviewWheelAndClick(t *testing.T) {
 	}
 	h.keys("<Esc>", "<Esc>")
 	h.run(h.top().(*reviewScreen).click(h.a, "tree", 2, true))
-	if h.top().name() != "diff" {
+	if h.top().name() != "changes" {
 		t.Errorf("double click in the tree: %s", h.top().name())
 	}
 }

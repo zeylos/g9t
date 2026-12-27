@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -132,11 +133,13 @@ func TestStageFileInTree(t *testing.T) {
 	h.doOp("s")
 	wantGit(t, r, "g.txt", "diff", "--cached", "--name-only")
 	h.wantExactMessage("Staged g.txt")
-	if h.diff().path != "f.txt" {
-		t.Errorf("the body shows %q, want the previous file", h.diff().path)
+	if !slices.Contains(h.changeTree(), "g.txt M ●") {
+		t.Errorf("tree %q", h.changeTree())
 	}
+	h.wantCursor("tree g.txt")
 }
 
+// The staged file stays in the tree and the cursor stays on it.
 func TestStageFileLeavesToNextFile(t *testing.T) {
 	t.Parallel()
 	r := stageRepo(t)
@@ -144,13 +147,11 @@ func TestStageFileLeavesToNextFile(t *testing.T) {
 	h.openTree("f.txt")
 	h.doOp("s")
 	h.wantExactMessage("Staged f.txt")
-	if h.diff().path != "g.txt" || h.cursorPath() != "g.txt" {
-		t.Errorf("body %q, tree cursor %q, want g.txt", h.diff().path, h.cursorPath())
-	}
+	h.wantCursor("tree f.txt")
+	h.keys("j")
 	h.doOp("s")
-	if h.diff().path != "sub/x.txt" {
-		t.Errorf("at the end: body %q, want the previous file", h.diff().path)
-	}
+	h.wantExactMessage("Staged g.txt")
+	wantGit(t, r, "f.txt\ng.txt", "diff", "--cached", "--name-only")
 }
 
 func TestStageEverythingShowsNoChanges(t *testing.T) {
@@ -160,14 +161,18 @@ func TestStageEverythingShowsNoChanges(t *testing.T) {
 	h.keys("<Tab>", "gg", "V", "G")
 	h.doOp("s")
 	h.wantExactMessage("Staged 6 files")
-	if !strings.Contains(h.screen(), "No changes") {
-		t.Errorf("no empty text:\n%s", h.screen())
+	for _, row := range h.changeTree() {
+		if strings.Contains(row, ".txt") && !strings.HasSuffix(row, " ●") {
+			t.Errorf("tree row %q is not staged", row)
+		}
 	}
 	if h.diff().tr.HasSelection() {
 		t.Error("the selection stays")
 	}
 	wantGit(t, r, "", "diff", "--name-only")
-	h.keys("s", "u", "<C-x>", "j", "k")
+	h.keys("s")
+	h.wantExactMessage("Nothing to stage in this file")
+	h.keys("<C-x>", "j", "k")
 	h.noOp()
 }
 
@@ -202,7 +207,7 @@ func TestStageHunk(t *testing.T) {
 	h := newHarness(t, r, 120, 36)
 	h.openBody("f.txt")
 	h.doOp("s")
-	h.wantExactMessage("Staged the hunk at line 2 of f.txt")
+	h.wantExactMessage("Staged hunk (6 lines)")
 	wantGit(t, r, stageLines(20, map[int]string{2: "A2\nA3\nA3b", 3: "", 4: ""}), "show", ":f.txt")
 	rest := r.Git("diff", "--", "f.txt")
 	if !strings.Contains(rest, "-l15\n+B15") || strings.Contains(rest, "A2") {
@@ -215,10 +220,13 @@ func TestStageThreeSelectedLines(t *testing.T) {
 	r := stageRepo(t)
 	h := newHarness(t, r, 120, 36)
 	h.openBody("f.txt")
-	h.keys("j", "j", "V", "j", "j")
+	h.selectRows("-Ul04", "+UA3")
 	h.doOp("s")
-	h.wantExactMessage("Staged lines 2-3 of f.txt")
+	h.wantExactMessage("Staged 3 lines")
 	wantGit(t, r, stageLines(20, map[int]string{2: "l02\nl03\nA2\nA3", 3: "", 4: ""}), "show", ":f.txt")
+	if got := h.rows(); !slices.Contains(got, "-Sl04") || !slices.Contains(got, "+SA3") || !slices.Contains(got, "+UA3b") || !slices.Contains(got, "-Ul02") {
+		t.Errorf("rows %q", got)
+	}
 	rest := r.Git("diff", "--", "f.txt")
 	for _, want := range []string{"-l02", "-l03", "+A3b", "-l15", "+B15"} {
 		if !strings.Contains(rest, want) {
@@ -267,8 +275,6 @@ func TestStageAndUnstageDeletedFile(t *testing.T) {
 	h.openBody("g.txt")
 	h.doOp("s")
 	wantGit(t, r, "D\tg.txt", "diff", "--cached", "--name-status")
-	h.command("diff HEAD INDEX")
-	h.openBody("g.txt")
 	h.doOp("u")
 	wantGit(t, r, "", "diff", "--cached", "--name-only", "--", "g.txt")
 	if exists(r, "g.txt") {
@@ -281,15 +287,14 @@ func TestUnstageEach(t *testing.T) {
 	r := stageRepo(t)
 	r.Git("add", "f.txt", "g.txt", "sub")
 	h := newHarness(t, r, 120, 36)
-	h.command("diff HEAD INDEX")
 	h.openBody("g.txt")
 	h.doOp("u")
-	h.wantExactMessage("Unstaged the hunk at line 3 of g.txt")
+	h.wantExactMessage("Unstaged hunk (2 lines)")
 	wantGit(t, r, "", "diff", "--cached", "--name-only", "--", "g.txt")
 	h.openBody("f.txt")
-	h.keys("j", "j", "V", "j", "j")
+	h.selectRows("-Sl04", "+SA3")
 	h.doOp("u")
-	h.wantExactMessage("Unstaged lines 2-3 of f.txt")
+	h.wantExactMessage("Unstaged 3 lines")
 	wantGit(t, r, stageLines(20, map[int]string{2: "", 3: "", 4: "l04\nA3b", 15: "B15"}), "show", ":f.txt")
 	got := r.Git("diff", "--cached", "--", "f.txt")
 	for _, want := range []string{"-l02", "-l03", "+A3b", "-l15", "+B15"} {
@@ -307,7 +312,6 @@ func TestUnstageFilesAndDirectory(t *testing.T) {
 	r := stageRepo(t)
 	r.Git("add", "-A")
 	h := newHarness(t, r, 120, 36)
-	h.command("diff HEAD INDEX")
 	h.treeAt("sub")
 	h.doOp("u")
 	h.wantExactMessage("Unstaged sub/")
@@ -317,8 +321,10 @@ func TestUnstageFilesAndDirectory(t *testing.T) {
 	h.doOp("u")
 	h.wantExactMessage("Unstaged 2 files")
 	wantGit(t, r, "", "diff", "--cached", "--name-only")
-	if !strings.Contains(h.screen(), "No changes") {
-		t.Errorf("no empty text:\n%s", h.screen())
+	for _, row := range h.changeTree() {
+		if strings.Contains(row, ".txt") && !strings.HasSuffix(row, " ○") {
+			t.Errorf("tree row %q is not unstaged", row)
+		}
 	}
 }
 
@@ -331,7 +337,6 @@ func TestStageAndUnstageWithoutCommit(t *testing.T) {
 	h.openTree("a.txt")
 	h.doOp("s")
 	wantGit(t, r, "a.txt", "diff", "--cached", "--name-only")
-	h.command("diff HEAD INDEX")
 	h.treeAt("a.txt")
 	h.doOp("u")
 	wantGit(t, r, "", "diff", "--cached", "--name-only")
@@ -347,7 +352,6 @@ func TestStageRename(t *testing.T) {
 	r.Commit("first")
 	r.Git("mv", "old.txt", "new.txt")
 	h := newHarness(t, r, 120, 36)
-	h.command("diff HEAD INDEX")
 	h.openBody("new.txt")
 	h.doOp("u")
 	if got := r.Git("status", "--porcelain"); got != "D old.txt\n?? new.txt" {
@@ -388,7 +392,7 @@ func TestStageNoHunkUnderCursor(t *testing.T) {
 	h.wantExactMessage("No hunk under the cursor")
 	h.noOp()
 	h.keys("V", "s")
-	h.wantExactMessage("No changed line in the selection")
+	h.wantExactMessage("Nothing to stage in the selection")
 	h.noOp()
 }
 
@@ -435,7 +439,7 @@ func TestDiscardHunk(t *testing.T) {
 	h.noOp()
 	h.keys("y")
 	h.finishOps()
-	h.wantExactMessage("Discarded the hunk at line 2 of f.txt")
+	h.wantExactMessage("Discarded hunk (6 lines)")
 	wantGit(t, r, "", "diff", "--cached", "--name-only")
 	if got := repoFile(t, r, "f.txt"); got != stageLines(20, map[int]string{15: "B15"}) {
 		t.Errorf("file:\n%s", got)
@@ -447,11 +451,12 @@ func TestDiscardSelectedLines(t *testing.T) {
 	r := stageRepo(t)
 	h := newHarness(t, r, 120, 36)
 	h.openBody("f.txt")
-	h.keys("j", "j", "V", "j", "j", "<C-x>")
+	h.selectRows("-Ul04", "+UA3")
+	h.keys("<C-x>")
 	h.wantDialog("Discard?", "f.txt", "lines 2-3", "2 added lines, 1 removed line")
 	h.keys("y")
 	h.finishOps()
-	h.wantExactMessage("Discarded lines 2-3 of f.txt")
+	h.wantExactMessage("Discarded 3 lines")
 	want := stageLines(20, map[int]string{2: "l04\nA3b", 3: "", 4: "", 15: "B15"})
 	if got := repoFile(t, r, "f.txt"); got != want {
 		t.Errorf("file:\n%s\nwant:\n%s", got, want)
@@ -615,11 +620,11 @@ func TestDiscardNotInStagedView(t *testing.T) {
 	h := newHarness(t, r, 120, 36)
 	h.command("diff HEAD INDEX")
 	h.keys("<C-x>")
-	h.wantExactMessage("Discard works in the view of the unstaged changes (:diff)")
+	h.wantExactMessage("Discard works in the changes view (:diff)")
 	h.keys("s")
-	h.wantExactMessage("Stage works in the view of the unstaged changes (:diff)")
+	h.wantExactMessage("Stage works in the changes view (:diff)")
 	h.keys("<Tab>", "<C-x>")
-	h.wantExactMessage("Discard works in the view of the unstaged changes (:diff)")
+	h.wantExactMessage("Discard works in the changes view (:diff)")
 	h.noOp()
 }
 
@@ -627,22 +632,23 @@ func TestStageKeysInOtherPairs(t *testing.T) {
 	t.Parallel()
 	r := stageRepo(t)
 	h := newHarness(t, r, 120, 36)
+	h.command("diff INDEX WORKTREE")
 	h.keys("u")
-	h.wantExactMessage("Unstage works in the view of the staged changes (:diff HEAD INDEX)")
+	h.wantExactMessage("Unstage works in the changes view (:diff)")
 	h.command("diff HEAD")
 	for _, k := range []string{"s", "<C-x>"} {
 		h.keys(k)
-		if !strings.Contains(h.message(), "works in the view of the unstaged changes (:diff)") {
+		if !strings.Contains(h.message(), "works in the changes view (:diff)") {
 			t.Errorf("%s: message %q", k, h.message())
 		}
 	}
 	h.keys("u")
-	if !strings.Contains(h.message(), "Unstage works in the view of the staged changes") {
+	if !strings.Contains(h.message(), "Unstage works in the changes view (:diff)") {
 		t.Errorf("message %q", h.message())
 	}
 	h.command("diff HEAD WORKTREE")
 	h.keys("<Tab>", "s")
-	if !strings.Contains(h.message(), "Stage works in the view of the unstaged changes") {
+	if !strings.Contains(h.message(), "Stage works in the changes view (:diff)") {
 		t.Errorf("message %q", h.message())
 	}
 	h.noOp()
@@ -680,9 +686,7 @@ func TestStageKeysOnCommentCard(t *testing.T) {
 	h.keys("s")
 	h.wantExactMessage("Not available on a comment card")
 	h.keys("u")
-	if !strings.Contains(h.message(), "Unstage works in the view") {
-		t.Errorf("message %q", h.message())
-	}
+	h.wantExactMessage("Not available on a comment card")
 	h.noOp()
 	if _, ok := h.a.input.(*confirmState); ok {
 		t.Error("a confirmation is open")
@@ -697,9 +701,9 @@ func TestStageFileWithOnlyComments(t *testing.T) {
 	h := newHarness(t, r, 120, 36)
 	h.seed(wt("keep.txt", 1, "note", "keep"))
 	h.treeAt("keep.txt")
-	for _, k := range []string{"s", "<C-x>"} {
+	for k, msg := range map[string]string{"s": "Nothing to stage in this file", "<C-x>": "Nothing to discard in this file"} {
 		h.keys(k)
-		h.wantExactMessage("No change to act on")
+		h.wantExactMessage(msg)
 	}
 	h.noOp()
 	h.keys("V", "k", "s")
@@ -773,8 +777,8 @@ func TestStageHints(t *testing.T) {
 			h.keys("<Tab>")
 		}
 		leg := h.legend()
-		if !strings.Contains(leg, "<s> stage") || strings.Contains(leg, "unstage") || strings.Contains(leg, "<C-x>") || strings.Contains(leg, "discard") {
-			t.Errorf("%s, unstaged view:\n%s", focus, leg)
+		if !strings.Contains(leg, "<s> stage") || !strings.Contains(leg, "<u> unstage") || strings.Contains(leg, "<C-x>") || strings.Contains(leg, "discard") {
+			t.Errorf("%s, changes view:\n%s", focus, leg)
 		}
 		hr, hc := legendLine(h, "<?>")
 		if hr != 3 || hc != cellOf(h.lines()[0], "<:>") {
@@ -783,8 +787,8 @@ func TestStageHints(t *testing.T) {
 	}
 	h.command("diff HEAD INDEX")
 	leg := h.legend()
-	if !strings.Contains(leg, "<u> unstage") || strings.Contains(leg, "<s> stage") || strings.Contains(leg, "<C-x>") {
-		t.Errorf("staged view:\n%s", leg)
+	if !strings.Contains(leg, "<C> commit") || strings.Contains(leg, "stage") || strings.Contains(leg, "<C-x>") {
+		t.Errorf("staged pair:\n%s", leg)
 	}
 	h.command("diff HEAD")
 	if leg := h.legend(); strings.Contains(leg, "stage") || strings.Contains(leg, "<C-x>") {
@@ -798,7 +802,7 @@ func TestStageKeysRows(t *testing.T) {
 	h.keys("?")
 	rows := visibleKeys(keysView(t, h))
 	for _, want := range [][2]string{{"<C-x>", "discard"}, {"s", "stage"}, {"u", "unstage"}} {
-		if n := countRows(rows, want[0], want[1], ":diff"); n != 1 {
+		if n := countRows(rows, want[0], want[1], ":changes"); n != 1 {
 			t.Errorf("%d rows of %v, want one row that merges the file tree and the diff body:\n%s", n, want, linesOf(rows))
 		}
 	}
@@ -815,7 +819,7 @@ func TestStageKeepsCardAndSearchAfterReload(t *testing.T) {
 	h.goLine(diff.Removed, "l02")
 	h.keys("V", "j")
 	h.doOp("s")
-	h.wantExactMessage("Staged lines 2-3 of f.txt")
+	h.wantExactMessage("Staged 2 lines")
 	if h.diff().path != "f.txt" || h.diff().dv.HasSelection() || !strings.Contains(h.screen(), "look") {
 		t.Errorf("path %q, selection %v:\n%s", h.diff().path, h.diff().dv.HasSelection(), h.screen())
 	}

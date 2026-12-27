@@ -34,14 +34,38 @@ func (a *Model) commentRef(c review.Comment) string {
 	return text.Clean(review.Reference(a.cfg.Copy, c))
 }
 
+// numberFunc gives the line number of row i in the numbering of one source.
+type numberFunc func(i int, l diff.Line) int
+
+func baseNumber(_ int, l diff.Line) int    { return l.Old }
+func compareNumber(_ int, l diff.Line) int { return l.New }
+
+// indexNumber gives the index line number of a merged row. A file with no origins shows lines that have the same number on each side.
+func indexNumber(org []diff.Origin) numberFunc {
+	return func(i int, l diff.Line) int {
+		if i < len(org) {
+			return org[i].Index
+		}
+		return l.New
+	}
+}
+
+func numberOf(where review.Where) numberFunc {
+	if where == review.OnBase {
+		return baseNumber
+	}
+	return compareNumber
+}
+
 // lineSpan returns the index range in f.Lines of the lines of a comment.
 func lineSpan(f diff.File, c review.Comment, where review.Where) (first, last int, ok bool) {
+	return spanBy(f, c, numberOf(where))
+}
+
+func spanBy(f diff.File, c review.Comment, num numberFunc) (first, last int, ok bool) {
 	first, last = -1, -1
 	for i, l := range f.Lines {
-		n := l.New
-		if where == review.OnBase {
-			n = l.Old
-		}
+		n := num(i, l)
 		if l.Kind == diff.Gap || n == 0 || n < c.StartLine || n > c.EndLine {
 			continue
 		}
@@ -53,12 +77,42 @@ func lineSpan(f diff.File, c review.Comment, where review.Where) (first, last in
 	return first, last, first >= 0
 }
 
+// commentNumbers tells which row numbers the comment uses in a view of the pair. It is false when the comment does not show there.
+// In the changes view a comment shows when its source is the working tree, the index, or the commit of HEAD.
+func (a *Model) commentNumbers(pair git.Resolved, org []diff.Origin, c review.Comment) (numberFunc, bool) {
+	if pair.Pair.Kind == git.PairChanges {
+		head, work := review.SideID{Kind: review.SourceCommit, Hash: pair.BaseRev}, review.SideID{Kind: review.SourceWorktree}
+		index := review.SideID{Kind: review.SourceIndex}
+		switch {
+		case review.Shows(c, head, work) == review.OnCompare:
+			return compareNumber, true
+		case review.Shows(c, head, work) == review.OnBase:
+			return baseNumber, true
+		case review.Shows(c, index, index) != review.Hidden:
+			return indexNumber(org), true
+		}
+		return compareNumber, false
+	}
+	base, compare := a.sideIDs(pair)
+	where := review.Shows(c, base, compare)
+	return numberOf(where), where != review.Hidden
+}
+
+func (a *Model) commentShown(pair git.Resolved, c review.Comment) bool {
+	_, ok := a.commentNumbers(pair, nil, c)
+	return ok
+}
+
 func (a *Model) cardsFor(pair git.Resolved, f diff.File, path string) []diffview.Card {
+	return a.cardsWith(pair, f, nil, path)
+}
+
+// cardsWith is cardsFor for a file that can be merged: org gives the index line number of each row.
+func (a *Model) cardsWith(pair git.Resolved, f diff.File, org []diff.Origin, path string) []diffview.Card {
 	rv := a.rv
 	if rv == nil {
 		return nil
 	}
-	base, compare := a.sideIDs(pair)
 	var mine []review.Comment
 	for _, c := range rv.rev.Comments {
 		if c.Path == path {
@@ -71,11 +125,11 @@ func (a *Model) cardsFor(pair git.Resolved, f diff.File, path string) []diffview
 	now := a.now()
 	cards := a.threadCards(pair, f, path)
 	for _, c := range mine {
-		where := review.Shows(c, base, compare)
-		if where == review.Hidden {
+		num, shown := a.commentNumbers(pair, org, c)
+		if !shown {
 			continue
 		}
-		first, last, ok := lineSpan(f, c, where)
+		first, last, ok := spanBy(f, c, num)
 		if !ok {
 			continue
 		}
@@ -152,6 +206,53 @@ func number(l diff.Line, onBase bool) int {
 	return l.New
 }
 
+// pickedLines is the lines that a new comment covers, their numbers, and the source of the numbers.
+type pickedLines struct {
+	lines []diff.Line
+	nums  []int
+	side  review.SideID
+}
+
+func (a *Model) pickComment(rp git.Resolved, f diff.File, org []diff.Origin, r diff.Range) pickedLines {
+	if rp.Pair.Kind == git.PairChanges {
+		return a.pickChanged(rp, f, org, r)
+	}
+	lines, onBase := pickLines(f, r)
+	baseID, compareID := a.sideIDs(rp)
+	p := pickedLines{lines: lines, side: compareID}
+	if onBase {
+		p.side = baseID
+	}
+	for _, l := range lines {
+		p.nums = append(p.nums, number(l, onBase))
+	}
+	return p
+}
+
+// pickChanged takes the rows that exist in the working tree, else the rows that exist in the index, else the rows of HEAD.
+func (a *Model) pickChanged(rp git.Resolved, f diff.File, org []diff.Origin, r diff.Range) pickedLines {
+	sources := []struct {
+		num  numberFunc
+		side review.SideID
+	}{
+		{compareNumber, review.SideID{Kind: review.SourceWorktree}},
+		{indexNumber(org), review.SideID{Kind: review.SourceIndex}},
+		{baseNumber, review.SideID{Kind: review.SourceCommit, Hash: rp.BaseRev}},
+	}
+	for _, src := range sources {
+		p := pickedLines{side: src.side}
+		for i := r.Start; i < r.End && i < len(f.Lines); i++ {
+			if n := src.num(i, f.Lines[i]); n > 0 && f.Lines[i].Kind != diff.Gap {
+				p.lines, p.nums = append(p.lines, f.Lines[i]), append(p.nums, n)
+			}
+		}
+		if len(p.lines) > 0 {
+			return p
+		}
+	}
+	return pickedLines{}
+}
+
 func (a *Model) commentStart() tea.Cmd {
 	d, ok := a.top().(*diffScreen)
 	if !ok {
@@ -174,27 +275,22 @@ func (a *Model) commentStart() tea.Cmd {
 	if !ok {
 		return a.warn("No line to comment on")
 	}
-	lines, onBase := pickLines(f, r)
-	if len(lines) == 0 {
+	p := a.pickComment(rp, f, d.origins(), r)
+	if len(p.lines) == 0 {
 		return a.warn("No line to comment on")
 	}
-	texts := make([]string, len(lines))
-	for i, l := range lines {
+	texts := make([]string, len(p.lines))
+	for i, l := range p.lines {
 		texts[i] = l.Text
-		if i > 0 && number(l, onBase) != number(lines[i-1], onBase)+1 {
+		if i > 0 && p.nums[i] != p.nums[i-1]+1 {
 			return a.warn("The selection has hidden lines")
 		}
 	}
-	baseID, compareID := a.sideIDs(rp)
-	side := compareID
-	if onBase {
-		side = baseID
-	}
 	c := review.Comment{
 		Path:      d.path,
-		Source:    sourceOf(side),
-		StartLine: number(lines[0], onBase),
-		EndLine:   number(lines[len(lines)-1], onBase),
+		Source:    sourceOf(p.side),
+		StartLine: p.nums[0],
+		EndLine:   p.nums[len(p.nums)-1],
 		LineText:  texts,
 	}
 	if a.input == nil && a.boxFitsBelow() {
@@ -256,8 +352,8 @@ func (a *Model) cardAnchor(c review.Comment) func() (rowSpan, bool) {
 	if !ok {
 		return nil
 	}
-	base, compare := a.sideIDs(rp)
-	first, last, ok := lineSpan(f, c, review.Shows(c, base, compare))
+	num, _ := a.commentNumbers(rp, d.origins(), c)
+	first, last, ok := spanBy(f, c, num)
 	if !ok {
 		first, last = 0, -1
 	}
@@ -547,9 +643,8 @@ func (a *Model) pathHasComment(rp git.Resolved, path string) bool {
 	if rv == nil {
 		return false
 	}
-	base, compare := a.sideIDs(rp)
 	for _, c := range rv.rev.Comments {
-		if c.Path == path && review.Shows(c, base, compare) != review.Hidden {
+		if c.Path == path && a.commentShown(rp, c) {
 			return true
 		}
 	}

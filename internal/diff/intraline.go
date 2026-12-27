@@ -36,25 +36,59 @@ func Changes(f *File, h Hunk) [][]Span {
 	lines := f.Lines[h.Start:h.End]
 	out := make([][]Span, len(lines))
 	d := &differ{budget: maxCells, alignBudget: maxAlignTotalBytes}
-	for i := 0; i < len(lines); {
-		if lines[i].Kind != Removed {
+	if f.Merged {
+		d.pairMerged(lines, out)
+	} else {
+		seq := make([]int, len(lines))
+		for i := range seq {
+			seq[i] = i
+		}
+		d.pairRuns(lines, seq, out)
+	}
+	return out
+}
+
+// pairMerged pairs inside each source diff only: a change that the staged diff shows does not pair with a change that the unstaged diff shows.
+func (d *differ) pairMerged(lines []Line, out [][]Span) {
+	var staged, unstaged []int
+	flush := func() {
+		d.pairRuns(lines, staged, out)
+		d.pairRuns(lines, unstaged, out)
+		staged, unstaged = staged[:0], unstaged[:0]
+	}
+	for i, l := range lines {
+		switch {
+		case l.Kind != Removed && l.Kind != Added:
+			flush()
+		case l.Stage == Staged:
+			staged = append(staged, i)
+		default:
+			unstaged = append(unstaged, i)
+		}
+	}
+	flush()
+}
+
+// pairRuns pairs each run of removed lines in seq with the run of added lines that follows it. seq lists positions in lines.
+func (d *differ) pairRuns(lines []Line, seq []int, out [][]Span) {
+	for i := 0; i < len(seq); {
+		if lines[seq[i]].Kind != Removed {
 			i++
 			continue
 		}
 		j := i
-		for j < len(lines) && lines[j].Kind == Removed {
+		for j < len(seq) && lines[seq[j]].Kind == Removed {
 			j++
 		}
 		k := j
-		for k < len(lines) && lines[k].Kind == Added {
+		for k < len(seq) && lines[seq[k]].Kind == Added {
 			k++
 		}
 		if k > j {
-			d.block(lines, i, j, k, out)
+			d.block(lines, seq[i:j], seq[j:k], out)
 		}
 		i = k
 	}
-	return out
 }
 
 type differ struct {
@@ -103,14 +137,16 @@ func (l *lineInfo) countNonSpace() int {
 // A line is in at most one pair, so nothing reads its tokens after the pair diff.
 func (l *lineInfo) release() { l.offs, l.scanned = nil, false }
 
-func (d *differ) block(lines []Line, i, j, k int, out [][]Span) {
-	infos := make([]lineInfo, k-i)
+// block pairs the removed lines at the positions rem with the added lines at the positions add.
+func (d *differ) block(lines []Line, rem, add []int, out [][]Span) {
+	at := append(slices.Clone(rem), add...)
+	infos := make([]lineInfo, len(at))
 	for x := range infos {
-		infos[x].text = lines[i+x].Text
+		infos[x].text = lines[at[x]].Text
 	}
-	for _, p := range d.align(infos, j-i) {
+	for _, p := range d.align(infos, len(rem)) {
 		la, lb := &infos[p[0]], &infos[p[1]]
-		out[i+p[0]], out[i+p[1]] = d.pair(la, lb)
+		out[at[p[0]]], out[at[p[1]]] = d.pair(la, lb)
 		la.release()
 		lb.release()
 	}

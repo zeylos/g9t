@@ -64,8 +64,16 @@ func (a *Model) onStep(m loaded[step]) tea.Cmd {
 	return m.value(a)
 }
 
+const commitViewText = "Commit works in the changes view (:diff)"
+
+// inCommitView reports whether the view on top is one of the views where C works.
+func (a *Model) inCommitView() bool {
+	s, ok := a.top().(*diffScreen)
+	return ok && (s.inChanges() || s.inStagedView())
+}
+
 func (a *Model) commitStart() tea.Cmd {
-	if !a.inChangesView() {
+	if !a.inCommitView() {
 		return a.warn(commitViewText)
 	}
 	if _, loading := a.waiting(); loading || len(a.ahead) > 0 {

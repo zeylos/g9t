@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,11 +10,12 @@ import (
 	"github.com/zeylos/g9t/internal/testutil"
 )
 
+// stagedView stages every change, then opens the changes view.
 func stagedView(t *testing.T, r *testutil.Repo) *harness {
 	t.Helper()
 	r.Git("add", "-A")
 	h := newHarness(t, r, 120, 36)
-	h.command("diff HEAD INDEX")
+	h.openChanges()
 	return h
 }
 
@@ -23,8 +25,11 @@ func TestStageBackMovesToPreviousHunkInMiddle(t *testing.T) {
 	h.openBody("a.txt")
 	h.goLine(diff.Removed, "l12")
 	h.doOp("S")
-	h.wantExactMessage("Staged the hunk at line 12 of a.txt")
-	h.wantCursorOn("a.txt", diff.Removed, "l03")
+	h.wantExactMessage("Staged hunk (2 lines)")
+	h.wantCursor("a.txt -Ul03")
+	if got := h.rows(); !slices.Contains(got, "-Sl12") || !slices.Contains(got, "+SA12") {
+		t.Errorf("rows %q", got)
+	}
 }
 
 func TestStageBackWalksBackHunkByHunk(t *testing.T) {
@@ -46,8 +51,8 @@ func TestStageBackFirstHunkMovesToLastHunkOfPreviousFile(t *testing.T) {
 	h := newHarness(t, r, 120, 36)
 	h.openBody("c.txt")
 	h.doOp("S")
-	h.wantExactMessage("Staged the hunk at line 3 of c.txt")
-	h.wantCursorOn("b.txt", diff.Removed, "l05")
+	h.wantExactMessage("Staged hunk (2 lines)")
+	h.wantCursor("b.txt -Ul05")
 }
 
 func TestStageBackOnlyHunkOfFileMovesToLastHunkOfPreviousFile(t *testing.T) {
@@ -58,21 +63,23 @@ func TestStageBackOnlyHunkOfFileMovesToLastHunkOfPreviousFile(t *testing.T) {
 	h.wantCursorOn("a.txt", diff.Removed, "l25")
 }
 
+// D11: with no useful hunk before it, the cursor stays on the hunk. The old view went to the nearest hunk.
 func TestStageBackFirstHunkOfFirstFileGoesToTheNearestHunk(t *testing.T) {
 	t.Parallel()
 	r := nextHunkRepo(t)
 	h := newHarness(t, r, 120, 36)
 	h.openBody("a.txt")
 	h.doOp("S")
-	h.wantExactMessage("Staged the hunk at line 3 of a.txt")
+	h.wantExactMessage("Staged hunk (4 lines)")
 	d := h.diff()
 	if d.path != "a.txt" || !d.bodyFocused {
 		t.Errorf("the body shows %q:\n%s", d.path, h.screen())
 	}
-	h.wantCursorOn("a.txt", diff.Removed, "l12")
+	h.wantCursor("a.txt -Sl03")
 	wantGit(t, r, "a.txt", "diff", "--cached", "--name-only")
 }
 
+// D11: S looks backward only. The only hunk of the first file stays under the cursor.
 func TestStageBackOnlyHunkOfFirstFileMovesToNextFile(t *testing.T) {
 	t.Parallel()
 	r := testutil.NewRepo(t)
@@ -84,9 +91,10 @@ func TestStageBackOnlyHunkOfFirstFileMovesToNextFile(t *testing.T) {
 	h := newHarness(t, r, 120, 36)
 	h.openBody("a.txt")
 	h.doOp("S")
-	h.wantCursorOn("b.txt", diff.Removed, "l05")
+	h.wantCursor("a.txt -Sl05")
 }
 
+// The staged file stays on the screen with its rows staged.
 func TestStageBackOnlyHunkOfOnlyFileShowsNoChanges(t *testing.T) {
 	t.Parallel()
 	r := testutil.NewRepo(t)
@@ -96,10 +104,11 @@ func TestStageBackOnlyHunkOfOnlyFileShowsNoChanges(t *testing.T) {
 	h := newHarness(t, r, 120, 36)
 	h.openBody("a.txt")
 	h.doOp("S")
-	if got := h.diff().hasFile; got {
-		t.Errorf("the body still shows a file:\n%s", h.screen())
+	if got := h.rows(); !slices.Contains(got, "-Sl05") || !slices.Contains(got, "+SA5") || len(got) != 11 {
+		t.Errorf("rows %q", got)
 	}
 	wantGit(t, r, "a.txt", "diff", "--cached", "--name-only")
+	wantState(t, r, "a.txt", trio{index: stageLines(10, map[int]string{5: "A5"})})
 }
 
 func TestStageBackSelectionGoesToLastChangedLineBefore(t *testing.T) {
@@ -109,8 +118,8 @@ func TestStageBackSelectionGoesToLastChangedLineBefore(t *testing.T) {
 	h.goLine(diff.Added, "N05")
 	h.keys("V", "j")
 	h.doOp("S")
-	h.wantExactMessage("Staged lines 15-16 of v.txt")
-	h.wantCursorLine("v.txt", diff.Added, "N04")
+	h.wantExactMessage("Staged 2 lines")
+	h.wantCursor("v.txt +UN04")
 }
 
 func TestStageBackSelectionOfRemovedLinesGoesToLastRemovedLineBefore(t *testing.T) {
@@ -120,7 +129,7 @@ func TestStageBackSelectionOfRemovedLinesGoesToLastRemovedLineBefore(t *testing.
 	h.goLine(diff.Removed, "l14")
 	h.keys("V", "j")
 	h.doOp("S")
-	h.wantCursorLine("d.txt", diff.Removed, "l13")
+	h.wantCursor("d.txt -Ul13")
 }
 
 func TestStageBackSelectionAtHunkStartGoesToPreviousHunk(t *testing.T) {
@@ -130,7 +139,7 @@ func TestStageBackSelectionAtHunkStartGoesToPreviousHunk(t *testing.T) {
 	h.goLine(diff.Removed, "l28")
 	h.keys("V", "j")
 	h.doOp("S")
-	h.wantCursorOn("v.txt", diff.Added, "N01")
+	h.wantCursor("v.txt +UN01")
 }
 
 func TestStageBackSelectionAtFirstHunkGoesToPreviousFile(t *testing.T) {
@@ -140,7 +149,7 @@ func TestStageBackSelectionAtFirstHunkGoesToPreviousFile(t *testing.T) {
 	h.goLine(diff.Added, "N01")
 	h.keys("V", "j")
 	h.doOp("S")
-	h.wantCursorOn("d.txt", diff.Removed, "l11")
+	h.wantCursor("d.txt -Ul11")
 }
 
 func TestStageBackSelectionKeepsTheStageOfS(t *testing.T) {
@@ -164,8 +173,11 @@ func TestUnstageBackMovesToPreviousHunkInMiddle(t *testing.T) {
 	h.openBody("a.txt")
 	h.goLine(diff.Removed, "l12")
 	h.doOp("U")
-	h.wantExactMessage("Unstaged the hunk at line 12 of a.txt")
-	h.wantCursorOn("a.txt", diff.Removed, "l03")
+	h.wantExactMessage("Unstaged hunk (2 lines)")
+	h.wantCursor("a.txt -Sl03")
+	if got := h.rows(); !slices.Contains(got, "-Ul12") || !slices.Contains(got, "+UA12") {
+		t.Errorf("rows %q", got)
+	}
 }
 
 func TestUnstageBackFirstHunkMovesToLastHunkOfPreviousFile(t *testing.T) {
@@ -174,7 +186,7 @@ func TestUnstageBackFirstHunkMovesToLastHunkOfPreviousFile(t *testing.T) {
 	h := stagedView(t, r)
 	h.openBody("c.txt")
 	h.doOp("U")
-	h.wantCursorOn("b.txt", diff.Removed, "l05")
+	h.wantCursor("b.txt -Sl05")
 	wantGit(t, r, "c.txt", "diff", "--name-only")
 }
 
@@ -183,9 +195,10 @@ func TestUnstageBackOnlyHunkOfFileMovesToLastHunkOfPreviousFile(t *testing.T) {
 	h := stagedView(t, nextHunkRepo(t))
 	h.openBody("b.txt")
 	h.doOp("U")
-	h.wantCursorOn("a.txt", diff.Removed, "l25")
+	h.wantCursor("a.txt -Sl25")
 }
 
+// D11: with no useful hunk before it, the cursor stays on the hunk. The old view went to the nearest hunk.
 func TestUnstageBackFirstHunkOfFirstFileGoesToTheNearestHunk(t *testing.T) {
 	t.Parallel()
 	h := stagedView(t, nextHunkRepo(t))
@@ -195,7 +208,7 @@ func TestUnstageBackFirstHunkOfFirstFileGoesToTheNearestHunk(t *testing.T) {
 	if d.path != "a.txt" || !d.bodyFocused {
 		t.Errorf("the body shows %q:\n%s", d.path, h.screen())
 	}
-	h.wantCursorOn("a.txt", diff.Removed, "l12")
+	h.wantCursor("a.txt -Ul03")
 }
 
 func TestUnstageBackSelectionGoesToLastChangedLineBefore(t *testing.T) {
@@ -205,7 +218,7 @@ func TestUnstageBackSelectionGoesToLastChangedLineBefore(t *testing.T) {
 	h.goLine(diff.Added, "N05")
 	h.keys("V", "j")
 	h.doOp("U")
-	h.wantCursorLine("v.txt", diff.Added, "N04")
+	h.wantCursor("v.txt +SN04")
 }
 
 func TestUnstageBackSelectionOfRemovedLinesGoesToLastRemovedLineBefore(t *testing.T) {
@@ -215,7 +228,7 @@ func TestUnstageBackSelectionOfRemovedLinesGoesToLastRemovedLineBefore(t *testin
 	h.goLine(diff.Removed, "l14")
 	h.keys("V", "j")
 	h.doOp("U")
-	h.wantCursorLine("d.txt", diff.Removed, "l13")
+	h.wantCursor("d.txt -Sl13")
 }
 
 func TestUnstageBackSelectionAtHunkStartGoesToPreviousHunk(t *testing.T) {
@@ -225,7 +238,7 @@ func TestUnstageBackSelectionAtHunkStartGoesToPreviousHunk(t *testing.T) {
 	h.goLine(diff.Removed, "l28")
 	h.keys("V", "j")
 	h.doOp("U")
-	h.wantCursorOn("v.txt", diff.Added, "N01")
+	h.wantCursor("v.txt +SN01")
 }
 
 func TestUnstageBackSelectionAtFirstHunkGoesToPreviousFile(t *testing.T) {
@@ -235,7 +248,7 @@ func TestUnstageBackSelectionAtFirstHunkGoesToPreviousFile(t *testing.T) {
 	h.goLine(diff.Added, "N01")
 	h.keys("V", "j")
 	h.doOp("U")
-	h.wantCursorOn("d.txt", diff.Removed, "l11")
+	h.wantCursor("d.txt -Sl11")
 }
 
 func TestStageBackKeysDoNothingInFileTree(t *testing.T) {
@@ -271,8 +284,18 @@ func TestStageBackRefusesAsStageDoes(t *testing.T) {
 		setup       func(t *testing.T) *harness
 		stage, back string
 	}{
-		{"s in the staged view", func(t *testing.T) *harness { return stagedView(t, nextHunkRepo(t)) }, "s", "S"},
-		{"u in the unstaged view", func(t *testing.T) *harness { return newHarness(t, nextHunkRepo(t), 120, 36) }, "u", "U"},
+		{"s in the staged pair", func(t *testing.T) *harness {
+			r := nextHunkRepo(t)
+			r.Git("add", "-A")
+			h := newHarness(t, r, 120, 36)
+			h.command("diff HEAD INDEX")
+			return h
+		}, "s", "S"},
+		{"u in the unstaged pair", func(t *testing.T) *harness {
+			h := newHarness(t, nextHunkRepo(t), 120, 36)
+			h.command("diff INDEX WORKTREE")
+			return h
+		}, "u", "U"},
 		{"s in a commit range", func(t *testing.T) *harness {
 			r := nextHunkRepo(t)
 			r.Commit("second")
@@ -334,9 +357,7 @@ func TestStageBackOnCommentCardRefusesAsStageDoes(t *testing.T) {
 	h.keys("S")
 	h.wantExactMessage("Not available on a comment card")
 	h.keys("U")
-	if !strings.Contains(h.message(), "Unstage works in the view") {
-		t.Errorf("message %q", h.message())
-	}
+	h.wantExactMessage("Not available on a comment card")
 	h.noOp()
 
 	sh := stagedView(t, stageRepo(t))
@@ -376,7 +397,7 @@ func TestKeysViewShowsStageBackRows(t *testing.T) {
 	h := newHarness(t, dirtyRepo(t), 120, 40)
 	h.command("keys")
 	rows := allKeys(keysView(t, h))
-	if !hasRow(rows, "S", "stage, previous hunk", ":diff") || !hasRow(rows, "U", "unstage, previous hunk", ":diff") {
+	if !hasRow(rows, "S", "stage, previous hunk", ":changes") || !hasRow(rows, "U", "unstage, previous hunk", ":changes") {
 		t.Errorf("rows lack S or U:\n%s", linesOf(rows))
 	}
 	if hasRow(rows, "S", "", ":branches") || hasRow(rows, "U", "", ":commits") {
@@ -543,6 +564,7 @@ func changedAbove(f diff.File, p float64) string {
 
 // beforeSelection holds the file and the place of the lines that S or U will act on.
 type beforeSelection struct {
+	path  string
 	file  diff.File
 	rng   diff.Range
 	place float64
@@ -556,30 +578,37 @@ func (h *harness) takeSelection() beforeSelection {
 		h.t.Fatal("no selection")
 	}
 	f := d.dv.File()
-	return beforeSelection{file: f, rng: rng, place: placePos(f, rng.Start)}
+	return beforeSelection{path: d.path, file: f, rng: rng, place: placePos(f, rng.Start)}
 }
 
-// wantRealigned fails when git did not realign the changed line that the selection left before it.
+// wantRealigned fails unless git changed the stage of a changed row that the selection does not hold, or did not change one that it holds.
+// The marks show it. The test opens the file again, so it must run after the checks of the cursor. A selection of rows of one stage is the only valid input.
 func (h *harness) wantRealigned(b beforeSelection) {
 	h.t.Helper()
-	pick := -1
-	for _, hk := range b.file.Hunks {
-		if hk.End <= b.rng.Start || hk.Start >= b.rng.End {
-			continue
-		}
-		for i := hk.Start; i < min(hk.End, b.rng.Start); i++ {
-			pick = i
-		}
-	}
-	if pick < 0 {
-		h.t.Fatalf("the test has no changed line before the selection")
-	}
-	pos := placePos(b.file, pick)
+	h.openFile(b.path)
 	nf := h.diff().dv.File()
+	if len(nf.Lines) != len(b.file.Lines) {
+		h.t.Fatalf("the file has %d rows after the action and had %d before", len(nf.Lines), len(b.file.Lines))
+	}
 	for i, l := range nf.Lines {
-		if isChanged(l) && placePos(nf, i) == pos && l.Text == b.file.Lines[pick].Text {
-			h.t.Skipf("git did not realign the lines: %s %q is still at position %v (this git version cannot run the test)", kindName(l.Kind), l.Text, pos)
+		held := i >= b.rng.Start && i < b.rng.End && l.Changed()
+		if (l.Stage != b.file.Lines[i].Stage) != held {
+			return
 		}
+	}
+	h.t.Fatalf("the test setup is wrong: git changed the stage of the selected rows only, so it did not realign the repeated lines")
+}
+
+// wantUsefulCursor checks that the cursor is on a changed row that the key can take.
+func (h *harness) wantUsefulCursor(k stageKind) {
+	h.t.Helper()
+	d := h.diff()
+	idx, ok := d.dv.CursorLine()
+	if !ok {
+		h.t.Fatalf("the cursor is not on a code line:\n%s", h.screen())
+	}
+	if l := d.dv.File().Lines[idx]; !l.Changed() || !takesOf(k)(l.Stage) {
+		h.t.Errorf("the cursor is on row %d (%s) with stage %v, which the key cannot take:\n%s", idx, kindName(l.Kind), l.Stage, h.screen())
 	}
 }
 
@@ -600,6 +629,7 @@ func (h *harness) wantChangedAtOrAbove(path string, p float64) {
 	}
 }
 
+// Git stages another equal row than the selected one. No useful row remains in the hunk, so the cursor goes to the last hunk of the previous file.
 func TestStageBackSelectionRealignedLinesGoToPreviousFile(t *testing.T) {
 	t.Parallel()
 	r := testutil.NewRepo(t)
@@ -614,10 +644,13 @@ func TestStageBackSelectionRealignedLinesGoToPreviousFile(t *testing.T) {
 	h.keys("V", "j")
 	b := h.takeSelection()
 	h.doOp("S")
+	h.wantCursor("a.txt -Ul05")
+	wantState(t, r, "rep.txt", trio{index: repBlocks(13, "")})
+	wantState(t, r, "a.txt", trio{index: stageLines(10, nil)})
 	h.wantRealigned(b)
-	h.wantChangedCursor("a.txt", diff.Removed, "l05")
 }
 
+// Git stages another equal row than the selected one. No useful row remains in the hunk, so the cursor goes to the start of the previous hunk of the file.
 func TestStageBackSelectionRealignedLinesGoToChangeAbove(t *testing.T) {
 	t.Parallel()
 	r := testutil.NewRepo(t)
@@ -630,10 +663,12 @@ func TestStageBackSelectionRealignedLinesGoToChangeAbove(t *testing.T) {
 	h.keys("V", "j")
 	b := h.takeSelection()
 	h.doOp("S")
+	h.wantCursor("rep.txt -Utop")
+	wantState(t, r, "rep.txt", trio{index: "top\n" + stageLines(10, nil) + repBlocks(13, "")})
 	h.wantRealigned(b)
-	h.wantChangedCursor("rep.txt", diff.Removed, "top")
 }
 
+// Git unstages another equal row than the selected one. No useful row remains in the hunk, so the cursor goes to the last hunk of the previous file.
 func TestUnstageBackSelectionRealignedLinesGoToPreviousFile(t *testing.T) {
 	t.Parallel()
 	r := testutil.NewRepo(t)
@@ -648,8 +683,10 @@ func TestUnstageBackSelectionRealignedLinesGoToPreviousFile(t *testing.T) {
 	h.keys("V", "j")
 	b := h.takeSelection()
 	h.doOp("U")
+	h.wantCursor("a.txt -Sl05")
+	wantState(t, r, "rep.txt", trio{index: repBlocks(13, "")})
+	wantState(t, r, "a.txt", trio{index: stageLines(10, map[int]string{5: "A5"})})
 	h.wantRealigned(b)
-	h.wantChangedCursor("a.txt", diff.Removed, "l05")
 }
 
 func TestStageBackMixedHunkSelectionLandsOnChangedLine(t *testing.T) {
@@ -665,6 +702,7 @@ func TestStageBackMixedHunkSelectionLandsOnChangedLine(t *testing.T) {
 	b := h.takeSelection()
 	h.doOp("S")
 	h.wantChangedAtOrAbove("rep.txt", b.place)
+	h.wantUsefulCursor(doStage)
 }
 
 func TestStageSelectionRealignedLinesAfterGoToChangedLine(t *testing.T) {
@@ -677,28 +715,31 @@ func TestStageSelectionRealignedLinesAfterGoToChangedLine(t *testing.T) {
 	h.openBody("rep.txt")
 	h.goNumbered(diff.Added, 3)
 	h.keys("V", "j")
+	b := h.takeSelection()
 	h.doOp("s")
 	d := h.diff()
 	idx, _ := d.dv.CursorLine()
 	if k := d.dv.File().Lines[idx].Kind; k != diff.Added && k != diff.Removed {
 		t.Errorf("the cursor is on a %s line:\n%s", kindName(k), h.screen())
 	}
+	h.wantUsefulCursor(doStage)
+	h.wantRealigned(b)
 }
 
 func TestStageBackFirstFileSelectionWithNothingAboveGoesToNearestHunk(t *testing.T) {
 	t.Parallel()
 	for _, staged := range []bool{false, true} {
 		r := nextHunkRepo(t)
-		key := "S"
+		key, mark := "S", "S"
 		h := newHarness(t, r, 120, 36)
 		if staged {
-			h, key = stagedView(t, r), "U"
+			h, key, mark = stagedView(t, r), "U", "U"
 		}
 		h.openBody("a.txt")
 		h.goLine(diff.Removed, "l03")
 		h.keys("V", "j", "j", "j")
 		h.doOp(key)
-		h.wantCursorOn("a.txt", diff.Removed, "l12")
+		h.wantCursor("a.txt +" + mark + "A4")
 	}
 }
 
@@ -742,7 +783,7 @@ func TestStageBackRealignedHunksLandByPosition(t *testing.T) {
 			d := h.diff()
 			after := d.dv.File()
 			if changedAbove(before, place) == changedAbove(after, place) {
-				t.Skipf("git did not realign the repeated lines (hunks %v before, %v after): this git version cannot run the test", before.Hunks, after.Hunks)
+				t.Fatalf("the test setup is wrong: the repeated lines did not move (hunks %v before, %v after)", before.Hunks, after.Hunks)
 			}
 			want, ok := hunkStartAbove(after, place)
 			if !ok {
@@ -752,6 +793,7 @@ func TestStageBackRealignedHunksLandByPosition(t *testing.T) {
 			if !onLine || idx != want {
 				t.Errorf("the cursor is on line index %d, want the hunk start %d (hunks %v, position %v):\n%s", idx, want, after.Hunks, place, h.screen())
 			}
+			h.wantUsefulCursor(doStage)
 		})
 	}
 }

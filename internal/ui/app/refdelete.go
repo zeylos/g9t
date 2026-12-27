@@ -88,7 +88,7 @@ func (s *tableScreen) startDelete(a *Model, act keys.Action) tea.Cmd {
 	}
 	wants := make([]git.RefAt, len(rows))
 	for i, r := range rows {
-		if r.kind == rowUnstaged || r.kind == rowStaged {
+		if r.kind == rowChanges {
 			return a.warn(r.name + " is not a branch. g9t does not delete it.")
 		}
 		if r.kind == rowRemoteTag {

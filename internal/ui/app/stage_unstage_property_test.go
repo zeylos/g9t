@@ -109,21 +109,6 @@ func changeLines(diffText string) string {
 	return strings.Join(lines, "\n")
 }
 
-// changedAfterRange tells whether a hunk that the range touches keeps a changed line outside the range.
-func changedAfterRange(f diff.File, r diff.Range) bool {
-	for _, h := range f.Hunks {
-		if h.End <= r.Start || h.Start >= r.End {
-			continue
-		}
-		for i := h.Start; i < h.End; i++ {
-			if isChanged(f.Lines[i]) && (i < r.Start || i >= r.End) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func hasChange(f diff.File) bool {
 	return slices.ContainsFunc(f.Lines, isChanged)
 }
@@ -164,9 +149,9 @@ func unstageCase(t *testing.T, seed uint64, unique bool) bool {
 	open := func(r *testutil.Repo, staged bool) *harness {
 		var h *harness
 		if staged {
-			h = stagedView(t, r)
+			h = allStagedChanges(t, r)
 		} else {
-			h = newHarness(t, r, 120, 36)
+			h = changesView(t, r)
 		}
 		h.openBody(target)
 		h.keys("gg")
@@ -210,7 +195,7 @@ func unstageCase(t *testing.T, seed uint64, unique bool) bool {
 	var rng2 diff.Range
 	if selection {
 		var ok bool
-		if rng2, ok = hu.diff().dv.Selection(); !ok || !changedIn(f, rng2) {
+		if rng2, ok = hu.diff().dv.Selection(); !ok || !slices.ContainsFunc(f.Lines[rng2.Start:rng2.End], isChanged) {
 			return false
 		}
 	} else {
@@ -228,6 +213,8 @@ func unstageCase(t *testing.T, seed uint64, unique bool) bool {
 	}
 	desc := fmt.Sprintf("seed %d unique=%v target=%s range=%v selection=%v place=%v", seed, unique, target, rng2, selection, place)
 
+	bs, _ := hs.diff().dv.CursorLine()
+	bu, _ := hu.diff().dv.CursorLine()
 	hs.doOp("s")
 	hu.doOp("u")
 
@@ -259,36 +246,38 @@ func unstageCase(t *testing.T, seed uint64, unique bool) bool {
 	}
 
 	ds, du := hs.diff(), hu.diff()
-	if ds.hasFile != du.hasFile {
-		t.Fatalf("%s: s leaves a file %v, u leaves a file %v", desc, ds.hasFile, du.hasFile)
-	}
-	if !du.hasFile {
-		return true
+	if !ds.hasFile || !du.hasFile {
+		t.Fatalf("%s: s leaves a file %v, u leaves a file %v, the staged rows stay in the view", desc, ds.hasFile, du.hasFile)
 	}
 	is, _ := ds.dv.CursorLine()
 	iu, onLine := du.dv.CursorLine()
 	if unique && (ds.path != du.path || changedBeforeRow(ds.dv.File(), is) != changedBeforeRow(du.dv.File(), iu)) {
-		t.Fatalf("%s: the cursor is on %s after s and on %s after u, in the mirrored views:\n%s", desc, cursorLine(hs), cursorLine(hu), hu.screen())
+		t.Fatalf("%s: the cursor is on %s after s and on %s after u, in the mirrored views:\n%s", desc, hs.cursor(), hu.cursor(), hu.screen())
 	}
 	if !onLine {
 		t.Fatalf("%s: the cursor is not on a code line:\n%s", desc, hu.screen())
 	}
 	nf := du.dv.File()
-	hasNext := target == names[0] && !slices.Equal(base[names[1]], work[names[1]])
-	// The cursor stays when the selection clears the last hunk of the last file.
-	clearsLast := selection && !below && !hasNext && !changedAfterRange(f, rng2)
-	if selection && du.path == target && hasChange(nf) && !clearsLast {
-		if !isChanged(nf.Lines[iu]) {
-			t.Errorf("%s: after u on a selection the cursor is on a %s line:\n%s", desc, kindName(nf.Lines[iu].Kind), hu.screen())
+	var nextS, nextU *diff.File
+	if target == names[0] {
+		if bf, ok := propDiff(t, rs, false, names[1]); ok {
+			nextS = &bf
 		}
-		if sf := ds.dv.File(); ds.path == target && hasChange(sf) && !isChanged(sf.Lines[is]) {
-			t.Errorf("%s: after s on a selection the cursor is on a %s line:\n%s", desc, kindName(sf.Lines[is].Kind), hs.screen())
+		if bf, ok := propDiff(t, ru, true, names[1]); ok {
+			nextU = &bf
 		}
+	}
+	if unique {
+		wantModelLanding(t, hs, desc, f, rng2, false, target, bs, nextS, names[1])
+		wantModelLanding(t, hu, desc, f, rng2, false, target, bu, nextU, names[1])
+	} else {
+		wantUsefulLanding(t, hs, desc, false, takesOf(doStage), nextS != nil && ds.path == target)
+		wantUsefulLanding(t, hu, desc, false, takesOf(doUnstage), nextU != nil && du.path == target)
 	}
 	if _, shown := du.dv.ScreenRow(iu); !shown {
 		t.Errorf("%s: the cursor line is not in view:\n%s", desc, hu.screen())
 	}
-	if below && !(selection && changedBefore(f, rng2)) {
+	if below {
 		if du.path != target {
 			t.Fatalf("%s: a hunk lies below the place and the cursor left %s for %s:\n%s", desc, target, du.path, hu.screen())
 		}

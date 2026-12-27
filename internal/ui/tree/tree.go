@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/zeylos/g9t/internal/ui/keys"
 	"github.com/zeylos/g9t/internal/ui/text"
@@ -16,15 +15,39 @@ import (
 
 const loadingTail = " (loading)"
 
+// Mark is the staging mark that a file row shows after its status letter.
+type Mark uint8
+
+const (
+	MarkNone     Mark = iota // no mark
+	MarkStaged               // each change of the file is staged
+	MarkUnstaged             // no change of the file is staged
+	MarkPartly               // the file is partly staged
+)
+
+func (k Mark) glyph() string {
+	switch k {
+	case MarkStaged:
+		return "●"
+	case MarkUnstaged:
+		return "○"
+	case MarkPartly:
+		return "◐"
+	}
+	return ""
+}
+
 // Item is one changed file.
 type Item struct {
 	Path   string // relative to the repository root, with "/" separators
 	Status byte   // 'A' 'M' 'D' 'R' 'C' 'T' 'U' '?'; 0 means no letter
+	Mark   Mark
 }
 
 type fileNode struct {
 	name, key, path string
 	status          byte
+	mark            Mark
 	parent          *node
 }
 
@@ -59,14 +82,13 @@ type Model struct {
 	th            *theme.Theme
 	width, height int
 	title         string
-	tabs          []string
-	activeTab     int
 	loading       bool
 	focused       bool
 	filter        string
 	current       string
 
 	items  []Item
+	marked bool
 	root   *node
 	rows   []row
 	files  []string
@@ -94,13 +116,7 @@ func (m *Model) SetSize(width, height int) {
 	m.clamp()
 }
 
-// SetTitle sets one title and removes the tabs.
-func (m *Model) SetTitle(s string) { m.title, m.tabs = s, nil }
-
-// SetTabs shows the labels as the title. The active tab has the title style, each other tab is dim.
-func (m *Model) SetTabs(labels []string, active int) {
-	m.title, m.tabs, m.activeTab = "", labels, active
-}
+func (m *Model) SetTitle(s string) { m.title = s }
 
 func (m *Model) SetLoading(on bool) { m.loading = on }
 
@@ -121,13 +137,14 @@ func (m *Model) First() (string, bool) {
 	return m.files[0], true
 }
 
-// SetItems builds the tree from items. It keeps one item for each path: the item with status 'U', else the first one. It does nothing when the items equal the last items.
+// SetItems builds the tree from items. It keeps the item with status 'U' for a duplicate path; for other duplicates it keeps the first item, so the caller must give one item for each path. It does nothing when the items equal the last items.
 func (m *Model) SetItems(items []Item) {
 	items = uniquePaths(items)
 	if slices.Equal(items, m.items) {
 		return
 	}
 	m.items = items
+	m.marked = slices.ContainsFunc(items, func(it Item) bool { return it.Mark.glyph() != "" })
 	full := build(m.items, "")
 	m.pruneClosed(full)
 	m.rebuild(m.cursorKey())
@@ -495,7 +512,7 @@ func uniquePaths(items []Item) []Item {
 			at[it.Path] = len(out)
 			out = append(out, it)
 		case it.Status == 'U':
-			out[i].Status = 'U'
+			out[i] = it
 		}
 	}
 	return out
@@ -535,7 +552,7 @@ func build(items []Item, filter string) *node {
 			}
 			n = child
 		}
-		n.files = append(n.files, &fileNode{name: rest, key: strings.ToLower(rest), path: it.Path, status: it.Status})
+		n.files = append(n.files, &fileNode{name: rest, key: strings.ToLower(rest), path: it.Path, status: it.Status, mark: it.Mark})
 	}
 	finalize(root, true)
 	return root
@@ -601,111 +618,25 @@ func (m *Model) View() string {
 	return strings.Join(lines, "\n")
 }
 
-type titleSegment struct {
-	text string
-	dim  bool
-}
-
-func (m *Model) titleSegments() []titleSegment {
-	if len(m.tabs) == 0 {
-		return []titleSegment{{text: " " + text.Clean(m.title)}}
-	}
-	var segs []titleSegment
-	for i, label := range m.tabs {
-		active := i == m.activeTab
-		open, shut := " ", " "
-		if active && !m.th.Painted() {
-			open, shut = "[", "]"
-		}
-		if i == len(m.tabs)-1 && shut == " " {
-			shut = ""
-		}
-		if i > 0 {
-			segs = append(segs, titleSegment{text: " "})
-		}
-		segs = append(segs, titleSegment{text: open + text.Clean(label) + shut, dim: !active})
-	}
-	return segs
-}
-
 func (m *Model) titleLine() string {
 	if m.width <= 0 {
 		return ""
 	}
 	tail := ""
-	if m.loading && m.width >= text.Width(loadingTail) && (len(m.tabs) == 0 || m.width > text.Width(loadingTail)) {
+	if m.loading && m.width >= text.Width(loadingTail) {
 		tail = loadingTail
 	}
 	w := m.width - text.Width(tail)
-	if len(m.tabs) == 0 {
-		label := " " + text.Clean(m.title)
-		title := m.th.Pane(m.th.TreeTitle)
-		var line string
-		if lw := text.Width(label); lw+2 <= w {
-			line = title.Render(label) + m.th.Pane(m.th.TreeGuide).Render(" "+strings.Repeat("─", w-lw-1))
-		} else {
-			line = title.Render(text.Fit(label, w))
-		}
-		if tail != "" {
-			line += m.th.Pane(m.th.TableDim).Render(tail)
-		}
-		return line
-	}
-	segs := m.titleSegments()
-	total := 0
-	for _, sg := range segs {
-		total += text.Width(sg.text)
-	}
+	label := " " + text.Clean(m.title)
 	title := m.th.Pane(m.th.TreeTitle)
-	style := func(sg titleSegment) lipgloss.Style {
-		if sg.dim {
-			return m.th.Pane(m.th.TableDim)
-		}
-		return title
-	}
 	var line string
-	if total <= w {
-		for _, sg := range segs {
-			line += style(sg).Render(sg.text)
-		}
-		if total+2 <= w {
-			line += m.th.Pane(m.th.TreeGuide).Render(" " + strings.Repeat("─", w-total-1))
-		} else {
-			line += title.Render(strings.Repeat(" ", w-total))
-		}
+	if lw := text.Width(label); lw+2 <= w {
+		line = title.Render(label) + m.th.Pane(m.th.TreeGuide).Render(" "+strings.Repeat("─", w-lw-1))
 	} else {
-		line = m.cutTitle(segs, w)
+		line = title.Render(text.Fit(label, w))
 	}
 	if tail != "" {
 		line += m.th.Pane(m.th.TableDim).Render(tail)
-	}
-	return line
-}
-
-// cutTitle cuts the joined text of the segments one time. The cut shows as an ellipsis in the style of the segment that it cuts.
-func (m *Model) cutTitle(segs []titleSegment, w int) string {
-	var joined strings.Builder
-	for _, sg := range segs {
-		joined.WriteString(sg.text)
-	}
-	keep := text.Width(ansi.Truncate(joined.String(), w-1, ""))
-	var line string
-	for i, sg := range segs {
-		st := m.th.Pane(m.th.TreeTitle)
-		if sg.dim {
-			st = m.th.Pane(m.th.TableDim)
-		}
-		sw := text.Width(sg.text)
-		if sw <= keep && i < len(segs)-1 {
-			line += st.Render(sg.text)
-			keep -= sw
-			continue
-		}
-		line += st.Render(ansi.Truncate(sg.text, keep, "") + "…")
-		break
-	}
-	if pad := w - text.Width(line); pad > 0 {
-		line += m.th.Pane(m.th.TreeTitle).Render(strings.Repeat(" ", pad))
 	}
 	return line
 }
@@ -749,14 +680,15 @@ func (m *Model) renderRow(r row, isCursor, selected bool) string {
 	var name string
 	nameStyle := th.TreeFile
 	var letter byte
+	var mark Mark
 	current := false
 	lead := " "
 	if r.dir != nil {
 		name, nameStyle = r.dir.name, th.TreeDir
 	} else {
-		name, letter = r.file.name, r.file.status
-		if letter == 'D' {
-			nameStyle = th.StatusDeleted
+		name, letter, mark = r.file.name, r.file.status, r.file.mark
+		if letter != 0 {
+			nameStyle = statusStyle(th, letter)
 		}
 		if r.file.path == m.current {
 			current = true
@@ -783,6 +715,9 @@ func (m *Model) renderRow(r row, isCursor, selected bool) string {
 	letterW := 0
 	if letter != 0 && w >= 2 {
 		letterW = 2
+		if m.marked && w >= 6 {
+			letterW = 4
+		}
 	}
 	avail := w - letterW
 	name = text.Clean(name)
@@ -816,6 +751,14 @@ func (m *Model) renderRow(r row, isCursor, selected bool) string {
 	if letterW > 0 {
 		b.WriteString(pad.Render(" "))
 		b.WriteString(style(statusStyle(th, letter)).Render(string(rune(letter))))
+		if letterW == 4 {
+			b.WriteString(pad.Render(" "))
+			if g := mark.glyph(); g != "" {
+				b.WriteString(style(statusStyle(th, letter)).Render(g))
+			} else {
+				b.WriteString(pad.Render(" "))
+			}
+		}
 	}
 	return b.String()
 }

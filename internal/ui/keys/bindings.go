@@ -48,8 +48,6 @@ func bindingsOf(c Context) []Binding {
 			b(Quit, "quit", 1, "<C-c>"),
 			b(Yank, "yank", 1, "y"),
 			b(Select, "select", 1, "V"),
-			b(ShowUnstaged, "show the unstaged changes", 1, "1"),
-			b(ShowStaged, "show the staged changes", 1, "2"),
 			b(Commit, "commit", 1, "C"),
 			b(Fetch, "fetch", 1, "f"),
 		}

@@ -318,9 +318,9 @@ func TestManyStartWarningsPushATextView(t *testing.T) {
 	if h.a.top().name() != "configuration" || len(h.a.stack) != 2 {
 		t.Fatalf("top view %s, %d views", h.a.top().name(), len(h.a.stack))
 	}
-	h.has("first bad", "second bad", "third bad", "View: diff(4) > configuration")
+	h.has("first bad", "second bad", "third bad", "View: changes(4) > configuration")
 	h.keys("<Esc>")
-	if h.a.top().name() != "diff" {
+	if h.a.top().name() != "changes" {
 		t.Errorf("top view %s", h.a.top().name())
 	}
 }
@@ -338,7 +338,7 @@ func TestConfigErrorOpensDetailView(t *testing.T) {
 	}
 	h.has("/x/config.toml", "Line: 3, column 9", "Cause: expected value")
 	h.keys("<Esc>")
-	if h.a.top().name() != "diff" {
+	if h.a.top().name() != "changes" {
 		t.Errorf("top view %s", h.a.top().name())
 	}
 }
@@ -479,7 +479,7 @@ func TestYankFileInTheTreeOfATable(t *testing.T) {
 	cfg.Copy.File = "@{path}"
 	h := newHarnessConfig(t, branchRepo(t), 120, 24, cfg)
 	h.command("branches")
-	h.moveTo(idUnstaged)
+	h.moveTo(idChanges)
 	h.keys("<Tab>", "yy")
 	if got := h.copied(); len(got) != 1 || got[0] != "@a.txt" {
 		t.Errorf("copies %q", got)
@@ -561,9 +561,7 @@ func TestLegendOfPseudoRowWithTheMark(t *testing.T) {
 	h.command("branches")
 	h.moveTo("refs/heads/feature")
 	h.keys("b")
-	h.moveTo(idStaged)
-	h.legendHas("Base: feature (marked)", "Compare: index (main)")
-	h.moveTo(idUnstaged)
+	h.moveTo(idChanges)
 	h.legendHas("Base: feature (marked)", "Compare: working tree (main)")
 }
 

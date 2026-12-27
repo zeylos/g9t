@@ -136,16 +136,18 @@ func Reference(t Templates, path string, start, end int) string {
 	return strings.NewReplacer("{path}", path, "{line}", s, "{start}", s, "{end}", e).Replace(tpl)
 }
 
-// OldText returns the base side of the file as text.
-func OldText(f File) string { return side(f, Added) }
+// OldText returns the base side of the file as text. In a merged file it has no line that only the index has.
+func OldText(f File) string {
+	return side(f, func(l Line) bool { return l.Kind == Added || l.Stage == IndexOnly })
+}
 
 // NewText returns the compare side of the file as text.
-func NewText(f File) string { return side(f, Removed) }
+func NewText(f File) string { return side(f, func(l Line) bool { return l.Kind == Removed }) }
 
-func side(f File, skip Kind) string {
+func side(f File, skip func(Line) bool) string {
 	var parts []string
 	for _, l := range f.Lines {
-		if l.Kind != skip && l.Kind != Gap {
+		if !skip(l) && l.Kind != Gap {
 			parts = append(parts, l.Text)
 		}
 	}

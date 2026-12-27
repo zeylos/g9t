@@ -109,7 +109,10 @@ func TestPushKeysWorkInTheDiffView(t *testing.T) {
 func TestPushKeysWorkInTheStagedDiffAndTheBranchAndCommitTables(t *testing.T) {
 	t.Parallel()
 	h := newTableHarness(t, pushFixture(t), 120, 40)
-	h.keys("2")
+	h.command("diff HEAD INDEX")
+	if !h.diff().inStagedView() {
+		t.Fatalf("the view is %s", h.diff().name())
+	}
 	h.wantPushKeys("staged diff", true)
 	for _, kind := range []string{"branches", "commits"} {
 		h.command(kind)
@@ -372,8 +375,8 @@ func TestKeysViewOverAPullRequestViewShowsNoPushRow(t *testing.T) {
 func TestKeysViewOverALocalViewShowsThePushRows(t *testing.T) {
 	t.Parallel()
 	h := newTableHarness(t, pushFixture(t), 120, 40)
-	for _, where := range []string{"diff", "branches", "commits"} {
-		if where != "diff" {
+	for _, where := range []string{"changes", "branches", "commits"} {
+		if where != "changes" {
 			h.command(where)
 			h.table()
 		}

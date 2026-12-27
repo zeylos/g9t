@@ -21,6 +21,7 @@ func TestParseGitModified(t *testing.T) {
 			want := File{Path: path, Status: 'M',
 				Lines: []Line{ctx(1, 1, "one"), rem(2, "two"), add(2, "2"), ctx(3, 3, "three"), ctx(4, 4, "four"), add(5, "five")},
 				Hunks: []Hunk{{1, 3}, {5, 6}}}
+			f.OldBlob, f.NewBlob = "", ""
 			if !reflect.DeepEqual(f, want) {
 				t.Errorf("got  %+v\nwant %+v", f, want)
 			}

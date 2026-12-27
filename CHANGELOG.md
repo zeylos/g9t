@@ -7,6 +7,30 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The changes view shows one merged diff for each file: `HEAD` against the working tree. A mark in front of the sign of each changed row shows its state: `●` staged, `○` unstaged, `◐` staged, then changed in the working tree. The file tree shows the name, the status letter and a mark of each file, for example `log.go M ◐`. The top box shows `Base: HEAD` and `Compare: working tree (<branch>)`.
+- `:diff` with no argument opens the changes view. The new command `:changes` opens the same view. It has its own row in the views table and its own section in the keys view, with a line that explains the marks.
+- The branches table has one row `Changes` (`Working tree against HEAD`). `<CR>` on it opens the changes view. With a `b` mark, `<CR>` on it opens the diff of the mark against the working tree.
+- `s` and `u` in the changes view act on the rows of a hunk or of a `V` selection: `s` stages each `○` and `◐` row, `u` unstages each `●` and `◐` row, and `<C-x>` discards each `○` and `◐` row. The hunk stays on the screen and its marks change. The cursor goes to the next hunk that has a useful row, in this file and then in the next files. `S` and `U` go backward.
+- New messages: `Staged hunk (5 lines)`, `Staged 2 lines`, `Unstaged hunk (5 lines)`, `Unstaged 2 lines`, `Discarded hunk (5 lines)` and `Discarded 2 lines`. New warnings: `Nothing to stage in this hunk`, `Nothing to unstage in this hunk`, `Nothing to discard in this hunk`, the same three with `the selection`, `Nothing to stage in this file` and `Nothing to unstage in this file`.
+- A binary file, a mode change and a rename show `(staged)`, `(unstaged)` or `(partly staged)` at the end of their message.
+
+### Changed
+
+- `g9t` starts in the changes view when the repository has any change (staged, unstaged, untracked or conflict). Else it starts in the commit table with the message `Working tree is clean`. With no change, it still starts in the changes view when a review comment shows there.
+- `s`, `S`, `u`, `U` and `<C-x>` work only in the changes view. In each other diff view they show `Stage works in the changes view (:diff)`, `Unstage works in the changes view (:diff)` or `Discard works in the changes view (:diff)`.
+- `C` works in the changes view and in `:diff HEAD INDEX`. In each other view it shows `Commit works in the changes view (:diff)`.
+- `:diff HEAD INDEX` and `:diff INDEX WORKTREE` stay as ordinary read only pairs. They have no stage key.
+- A review comment on a line of the working tree or of the index opens the changes view. A new comment in the changes view takes the working tree as its source when the line exists there, else the index, else `HEAD`.
+- The legend of the changes view shows `<C> commit`, `<P> push`, `<s> stage` and `<u> unstage` in column 5. The legend of `:diff HEAD INDEX` shows `<C> commit`, `<P> push` and `<f> fetch`.
+
+### Removed
+
+- The unstaged view and the staged view. The changes view replaces them.
+- The keys `1` and `2` and the tabs `Unstaged - 1   Staged - 2`. The two keys are free and nothing replaces them.
+- The rows `Unstaged changes` and `Staged changes` of the branches table. The row `Changes` replaces them.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added

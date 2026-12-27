@@ -12,7 +12,6 @@ import (
 	"github.com/zeylos/g9t/internal/diff"
 	"github.com/zeylos/g9t/internal/git"
 	"github.com/zeylos/g9t/internal/highlight"
-	"github.com/zeylos/g9t/internal/review"
 )
 
 // extraFiles lists the files that have a comment in the pair of the screen and no change in git.
@@ -20,7 +19,6 @@ func (a *Model) extraFiles(s *diffScreen) []string {
 	if !s.resolved || len(a.rv.rev.Comments) == 0 {
 		return nil
 	}
-	base, compare := a.sideIDs(s.rp)
 	changed := make(map[string]bool, len(s.files))
 	for _, f := range s.files {
 		changed[treePath(f)] = true
@@ -28,7 +26,7 @@ func (a *Model) extraFiles(s *diffScreen) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, c := range a.rv.rev.Comments {
-		if changed[c.Path] || seen[c.Path] || review.Shows(c, base, compare) == review.Hidden {
+		if changed[c.Path] || seen[c.Path] || !a.commentShown(s.rp, c) {
 			continue
 		}
 		seen[c.Path] = true
@@ -46,10 +44,7 @@ func (a *Model) readUnchanged(ctx context.Context, rp git.Resolved, change git.F
 	if !filepath.IsLocal(change.Path) {
 		err = fs.ErrNotExist
 	} else {
-		for _, side := range []struct {
-			side git.Side
-			rev  string
-		}{unchangedSide(rp.Pair.Compare, rp.CompareRev), unchangedSide(rp.Pair.Base, rp.BaseRev)} {
+		for _, side := range unchangedSides(rp) {
 			if data, err = a.repo.Blob(ctx, side.side, side.rev, change.Path); err == nil {
 				break
 			}
@@ -88,17 +83,25 @@ func (a *Model) readUnchanged(ctx context.Context, rp git.Resolved, change git.F
 	return res
 }
 
-func unchangedSide(s git.Side, rev string) struct {
+type blobSide struct {
 	side git.Side
 	rev  string
-} {
+}
+
+func unchangedSide(s git.Side, rev string) blobSide {
 	if rev != "" {
 		s = git.Side{Kind: git.SideRef}
 	}
-	return struct {
-		side git.Side
-		rev  string
-	}{s, rev}
+	return blobSide{s, rev}
+}
+
+// unchangedSides lists the sides to read, the first that has the file wins. The changes view reads the working tree, the index, then HEAD.
+func unchangedSides(rp git.Resolved) []blobSide {
+	compare, base := unchangedSide(rp.Pair.Compare, rp.CompareRev), unchangedSide(rp.Pair.Base, rp.BaseRev)
+	if rp.Pair.Kind == git.PairChanges {
+		return []blobSide{compare, unchangedSide(git.Index(), ""), base}
+	}
+	return []blobSide{compare, base}
 }
 
 func contextLines(data []byte) []diff.Line {

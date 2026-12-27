@@ -447,7 +447,7 @@ func TestSpeedManyBranches(t *testing.T) {
 		h.command("branches")
 		opens = append(opens, time.Since(begin))
 	}
-	if n := h.table().tb.Total(); n != 304 {
+	if n := h.table().tb.Total(); n != 303 {
 		t.Fatalf("%d rows", n)
 	}
 	within(t, "300 branches: :branches", testutil.Median(opens), time.Second)

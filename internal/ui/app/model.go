@@ -691,8 +691,6 @@ func (a *Model) runAct(act keys.Action) tea.Cmd {
 		return nil
 	case keys.Refresh:
 		return tea.Batch(a.refreshAll(refreshManual), a.refreshThreads())
-	case keys.ShowUnstaged, keys.ShowStaged:
-		return a.showChanges(act)
 	case keys.Commit:
 		return a.commitStart()
 	case keys.Push:

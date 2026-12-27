@@ -12,16 +12,12 @@ import (
 	"github.com/zeylos/g9t/internal/ui/theme"
 )
 
-const (
-	idUnstaged = "pseudo:unstaged"
-	idStaged   = "pseudo:staged"
-)
+const idChanges = "pseudo:changes"
 
 type rowKind int
 
 const (
-	rowUnstaged rowKind = iota
-	rowStaged
+	rowChanges rowKind = iota
 	rowBranch
 	rowTag
 	rowCommit
@@ -29,7 +25,7 @@ const (
 	rowRemoteTag
 )
 
-// rowInfo is the data behind one table row. ref is the name that git gets; it is empty for the two first rows.
+// rowInfo is the data behind one table row. ref is the name that git gets; it is empty for the Changes row.
 type rowInfo struct {
 	kind    rowKind
 	id      string
@@ -70,10 +66,8 @@ func buildRows(kind string, d tableData, now time.Time) []rowInfo {
 	case kindBranches:
 		if !d.scoped {
 			out = append(out,
-				rowInfo{kind: rowUnstaged, id: idUnstaged, name: "Unstaged changes", dim: true,
-					cells: []string{"", "Unstaged changes", "", "", "Working tree against the index"}},
-				rowInfo{kind: rowStaged, id: idStaged, name: "Staged changes", dim: true,
-					cells: []string{"", "Staged changes", "", "", "Index against HEAD"}},
+				rowInfo{kind: rowChanges, id: idChanges, name: "Changes", dim: true,
+					cells: []string{"", "Changes", "", "", "Working tree against HEAD"}},
 			)
 		}
 		for _, b := range d.branches {
@@ -207,16 +201,11 @@ func parentLabel(c git.Commit) string {
 
 func rowTarget(r *rowInfo, mark tableMark) target {
 	switch r.kind {
-	case rowUnstaged:
+	case rowChanges:
 		if mark.set() {
 			return target{pair: sidesPair(git.Ref(mark.ref), git.Worktree()), bl: mark.label, usesMark: true}
 		}
-		return target{pair: sidesPair(git.Index(), git.Worktree())}
-	case rowStaged:
-		if mark.set() {
-			return target{pair: sidesPair(git.Ref(mark.ref), git.Index()), bl: mark.label, usesMark: true}
-		}
-		return target{pair: sidesPair(git.Ref("HEAD"), git.Index()), headBase: true}
+		return target{pair: changesPair(), bl: "HEAD"}
 	}
 	if mark.set() {
 		return target{pair: sidesPair(git.Ref(mark.ref), git.Ref(r.ref)), bl: mark.label, cl: r.compareLabel(), usesMark: true}

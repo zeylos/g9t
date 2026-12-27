@@ -55,6 +55,8 @@ type diffWant struct {
 	path string
 	card string
 	line int
+	// index tells that line is a line number of the index. Else it is a line number of the working tree.
+	index bool
 }
 
 type diffResolved struct {
@@ -62,7 +64,6 @@ type diffResolved struct {
 	head    git.Head
 	fullRef string
 	label   string
-	pair    git.Pair
 	clean   bool
 	rev     review.Review
 }
@@ -74,6 +75,9 @@ type fileResult struct {
 	err    error
 	mark   string
 	ctxArg int
+	// merged and stamp are set for a file of the changes screen that has merged lines.
+	merged *diff.Merged
+	stamp  *changeStamp
 }
 
 type hlResult struct {
@@ -102,7 +106,11 @@ type diffScreen struct {
 	head     git.Head
 	resolved bool
 
+	// files has one entry for each path. The changes screen fills it from chg, so that the code that walks files works for both.
 	files   []git.FileChange
+	chg     git.Changes
+	merged  *diff.Merged
+	stamp   *changeStamp
 	listed  bool
 	tr      *tree.Model
 	dv      *diffview.Model
@@ -118,6 +126,7 @@ type diffScreen struct {
 	extra       []string
 	wantPath    string
 	wantLine    int
+	wantIndex   bool
 	wantCard    string
 	haveWant    bool
 	land        landing
@@ -127,16 +136,15 @@ type diffScreen struct {
 	neighbors   []string
 	// neighborsBefore holds the part of neighbors that lies before the acted files, for S and U.
 	neighborsBefore []string
+	// acted holds the files of the last write of the changes screen. A tree cursor leaves its place only when none of them stays listed.
+	acted []string
 	// treeTitle replaces the title of the file tree, for example the number of a pull request.
 	treeTitle string
 
-	mark       string
-	markCtx    int
-	markChange git.FileChange
-	settling   bool
-	pin        diffview.Side
-	after      *nextHunk
-	chain      uint64
+	settling bool
+	pin      diffview.Side
+	after    *changeGoal
+	chain    uint64
 }
 
 func newDiffScreen(a *Model, pair git.Pair, baseLabel, compareLabel string) *diffScreen {
@@ -156,45 +164,37 @@ func newDiffScreen(a *Model, pair git.Pair, baseLabel, compareLabel string) *dif
 	}
 }
 
-var unstagedPair = sidesPair(git.Index(), git.Worktree())
-
-// startPlaceholder is the diff view that shows Loading... until the first open result replaces it.
+// startPlaceholder is the changes view that shows Loading... until the first open result replaces it.
 func (a *Model) startPlaceholder() *diffScreen {
-	s := newDiffScreen(a, unstagedPair, "", "")
+	s := newDiffScreen(a, changesPair(), "", "")
 	s.placeholder = true
 	s.showLoading()
 	return s
 }
 
-// showStart picks the first view from the state of the repository: unstaged changes, else staged changes, else the commits.
+// showStart picks the first view from the state of the repository: the changes view when the repository has a change, else the commits.
 func (a *Model) showStart() tea.Cmd {
-	a.opening = &diffOpen{pair: unstagedPair, mode: modeReset, gen: a.stackGen, start: true}
+	a.opening = &diffOpen{pair: changesPair(), mode: modeReset, gen: a.stackGen, start: true}
 	store := a.rv.store
 	return load(a, keyDiffOpen, func(ctx context.Context) (diffResolved, error) { return a.resolveStart(ctx, store) })
 }
 
 func (a *Model) resolveStart(ctx context.Context, store *review.Store) (diffResolved, error) {
-	pair := unstagedPair
-	if unstaged, staged, err := a.repo.PendingChanges(ctx); err == nil && !unstaged {
-		if !staged {
-			return a.resolveClean(ctx, store)
-		}
-		pair = sidesPair(git.Ref("HEAD"), git.Index())
+	if unstaged, staged, err := a.repo.PendingChanges(ctx); err == nil && !unstaged && !staged {
+		return a.resolveClean(ctx, store)
 	}
-	res, err := a.resolvePair(ctx, pair)
-	res.pair = pair
-	return res, err
+	return a.resolvePair(ctx, changesPair())
 }
 
-// resolveClean also resolves the unstaged pair and loads the draft file, so that onDiffOpen can look for comments of the unstaged view.
+// resolveClean also resolves the changes pair and loads the draft file, so that onDiffOpen can look for comments of the changes view.
 func (a *Model) resolveClean(ctx context.Context, store *review.Store) (diffResolved, error) {
 	var rev review.Review
 	if store != nil {
 		rev, _ = store.Load()
 	}
 	if len(rev.Comments) > 0 {
-		if res, err := a.resolvePair(ctx, unstagedPair); err == nil {
-			res.pair, res.clean, res.rev = unstagedPair, true, rev
+		if res, err := a.resolvePair(ctx, changesPair()); err == nil {
+			res.clean, res.rev = true, rev
 			return res, nil
 		}
 	}
@@ -202,12 +202,9 @@ func (a *Model) resolveClean(ctx context.Context, store *review.Store) (diffReso
 	return diffResolved{clean: true, head: head}, err
 }
 
-// hasStartComments reports whether a comment of the draft file shows in the unstaged view.
+// hasStartComments reports whether a comment of the draft file shows in the changes view.
 func (a *Model) hasStartComments(res diffResolved) bool {
-	base, compare := a.sideIDs(res.rp)
-	return slices.ContainsFunc(res.rev.Comments, func(c review.Comment) bool {
-		return review.Shows(c, base, compare) != review.Hidden
-	})
+	return slices.ContainsFunc(res.rev.Comments, func(c review.Comment) bool { return a.commentShown(res.rp, c) })
 }
 
 // showDiff resolves the pair first. When it fails, the stack stays as it was.
@@ -281,9 +278,6 @@ func (a *Model) onDiffOpen(m loaded[diffResolved]) tea.Cmd {
 	if o.start && m.value.clean && !a.hasStartComments(m.value) {
 		return a.startClean(m.value.head, late)
 	}
-	if o.start {
-		o.pair, o.headBase = m.value.pair, m.value.pair.Base.Kind == git.SideRef
-	}
 	if o.compareLabel == "" {
 		o.compareLabel = m.value.label
 	}
@@ -295,7 +289,7 @@ func (a *Model) onDiffOpen(m loaded[diffResolved]) tea.Cmd {
 	s.rp, s.head, s.resolved = m.value.rp, m.value.head, true
 	a.noteResolved(s.rp, s.head, m.value.fullRef)
 	if w := o.want; w != nil {
-		s.wantPath, s.wantCard, s.wantLine, s.haveWant = w.path, w.card, w.line, true
+		s.wantPath, s.wantCard, s.wantLine, s.wantIndex, s.haveWant = w.path, w.card, w.line, w.index, true
 	}
 	if o.mode == modeReplace {
 		s.dv.SetWrap(o.from.dv.Wrap())
@@ -416,13 +410,22 @@ func (s *diffScreen) keyPrefix() string { return "diff." + strconv.Itoa(s.id) + 
 
 func (s *diffScreen) key(stage string) string { return s.keyPrefix() + stage }
 
-func (s *diffScreen) name() string { return "diff" }
+func (s *diffScreen) name() string {
+	if s.inChanges() {
+		return changesName
+	}
+	return "diff"
+}
 
 func (s *diffScreen) title() string {
-	if !s.listed {
-		return "diff"
+	name := "diff"
+	if s.inChanges() {
+		name = "changes"
 	}
-	return "diff(" + strconv.Itoa(len(s.files)+len(s.extra)) + ")"
+	if !s.listed {
+		return name
+	}
+	return name + "(" + strconv.Itoa(len(s.files)+len(s.extra)) + ")"
 }
 
 func (s *diffScreen) firstPending() bool { return s.firstLoading }
@@ -461,6 +464,9 @@ func (s *diffScreen) loadResolve(a *Model) tea.Cmd {
 }
 
 func (s *diffScreen) loadFiles(a *Model) tea.Cmd {
+	if s.inChanges() {
+		return load(a, s.key("files"), func(ctx context.Context) (git.Changes, error) { return a.repo.Changes(ctx) })
+	}
 	rp := s.rp
 	return load(a, s.key("files"), func(ctx context.Context) ([]git.FileChange, error) {
 		return a.readFiles(ctx, rp)
@@ -476,6 +482,10 @@ func (s *diffScreen) update(a *Model, msg tea.Msg) tea.Cmd {
 	case loaded[[]git.FileChange]:
 		if m.key == s.key("files") && a.current(m.key, m.seq) {
 			return s.onFiles(a, m)
+		}
+	case loaded[git.Changes]:
+		if m.key == s.key("files") && a.current(m.key, m.seq) {
+			return s.onChanges(a, m)
 		}
 	case loaded[fileResult]:
 		if m.key == s.key("file") && a.current(m.key, m.seq) {
@@ -550,8 +560,26 @@ func (s *diffScreen) onFiles(a *Model, m loaded[[]git.FileChange]) tea.Cmd {
 	if m.err != nil {
 		return s.loadFailed(a, "Files", m.err)
 	}
+	return s.showFiles(a, m.value)
+}
+
+func (s *diffScreen) onChanges(a *Model, m loaded[git.Changes]) tea.Cmd {
+	if m.err != nil {
+		return s.loadFailed(a, "Files", m.err)
+	}
+	s.chg = m.value
+	s.setHead(m.value.Head())
+	return s.showFiles(a, changeFiles(m.value))
+}
+
+// setHead makes the HEAD commit of the screen the commit that the list resolved, so that the rows and the comments use one HEAD.
+func (s *diffScreen) setHead(head string) {
+	s.rp.BaseRev, s.rp.Args = head, []string{head}
+}
+
+func (s *diffScreen) showFiles(a *Model, files []git.FileChange) tea.Cmd {
 	wasEmpty := !s.listed || len(s.files) == 0
-	s.files, s.listed = m.value, true
+	s.files, s.listed = files, true
 	if pc := a.prOfDiff(s.pair); pc != nil {
 		pc.th.files = make(map[string]bool, len(s.files))
 		for _, f := range s.files {
@@ -566,11 +594,14 @@ func (s *diffScreen) onFiles(a *Model, m loaded[[]git.FileChange]) tea.Cmd {
 	if len(s.files)+len(s.extra) == 0 {
 		s.path, s.hasFile, s.after = "", false, nil
 		s.firstLoading = false
+		s.merged, s.stamp = nil, nil
+		s.fileBusy = false
+		a.invalidate(s.key("file"))
 		s.dv.SetFile(diff.File{}, false)
-		s.dv.SetMessage("No changes")
+		s.dv.SetMessage(noChanges)
 		s.tr.SetCurrent("")
 		var cmds []tea.Cmd
-		if wasEmpty && a.msg.text == "" && s.pair.Kind == git.PairSides && s.pair.Base.Kind == git.SideIndex && s.pair.Compare.Kind == git.SideWorktree {
+		if wasEmpty && a.msg.text == "" && s.inChanges() {
 			cmds = append(cmds, a.info("Working tree is clean"))
 		}
 		cmds = append(cmds, s.endRefresh(a))
@@ -583,15 +614,14 @@ func (s *diffScreen) onFiles(a *Model, m loaded[[]git.FileChange]) tea.Cmd {
 		path = s.wantPath
 	case s.hasFile && s.hasChange(s.path):
 		path = s.path
-		if n := s.anchor(); n != nil && n.path == path {
-			switch {
-			case n.lastInFile:
-				if p, ok := s.tr.Step(1); ok {
-					path, s.land = p, landFirst
-				}
-			}
+		if g := s.goalFile(); g != "" {
+			path = g
 		}
 	default:
+		if g := s.goalFile(); g != "" {
+			path = g
+			break
+		}
 		path = s.firstListed(next)
 		if len(next) > 0 && slices.Contains(s.neighborsBefore, path) {
 			s.land = landLast
@@ -602,6 +632,14 @@ func (s *diffScreen) onFiles(a *Model, m loaded[[]git.FileChange]) tea.Cmd {
 	}
 	s.firstLoading, s.fileBusy, s.after = false, false, nil
 	return s.endRefresh(a)
+}
+
+// goalFile returns the file of the goal of the last action when the goal is valid and the list holds the file.
+func (s *diffScreen) goalFile() string {
+	if g := s.anchor(); g != nil && s.hasChange(g.path) {
+		return g.path
+	}
+	return ""
 }
 
 // firstChanged returns the first file of the tree that has a change. A file with only comments comes last.
@@ -630,9 +668,14 @@ func (s *diffScreen) endRefresh(a *Model) tea.Cmd {
 }
 
 func (s *diffScreen) items() []tree.Item {
-	items := make([]tree.Item, 0, len(s.files)+len(s.extra))
-	for _, f := range s.files {
-		items = append(items, tree.Item{Path: treePath(f), Status: f.Status})
+	var items []tree.Item
+	if s.inChanges() {
+		items = s.changeItems()
+	} else {
+		items = make([]tree.Item, 0, len(s.files)+len(s.extra))
+		for _, f := range s.files {
+			items = append(items, tree.Item{Path: treePath(f), Status: f.Status})
+		}
 	}
 	for _, p := range s.extra {
 		items = append(items, tree.Item{Path: p})
@@ -686,13 +729,14 @@ func (s *diffScreen) openFile(a *Model, path string) tea.Cmd {
 	}
 	s.tr.SetCurrent(path)
 	s.fileBusy = true
-	rp, ctxLines := s.rp, a.cfg.Diff.Context
+	rp := s.rp
 	extra := slices.Contains(s.extra, path) && change.Status == 0
+	read := s.fileReader(a)
 	return load(a, s.key("file"), func(ctx context.Context) (fileResult, error) {
 		if extra {
 			return a.readUnchanged(ctx, rp, change), nil
 		}
-		return a.readFile(ctx, rp, change, ctxLines), nil
+		return read(ctx, change), nil
 	})
 }
 
@@ -716,21 +760,8 @@ func (a *Model) readFile(ctx context.Context, rp git.Resolved, change git.FileCh
 			raw, err = a.repo.FileDiff(ctx, rp, change, contextLines)
 		}
 	}
-	switch {
-	case errors.Is(err, git.ErrTooLarge):
-		return largeFile(res, size)
-	case errors.Is(err, git.ErrUnmerged):
-		res.msg = "Unmerged file"
-		return res
-	case errors.Is(err, git.ErrNestedRepository):
-		res.msg = "Nested repository"
-		return res
-	case errors.Is(err, git.ErrNotRegular):
-		res.msg = "Not a regular file"
-		return res
-	case err != nil:
-		res.err = err
-		return res
+	if err != nil {
+		return readFailure(res, err, size)
 	}
 	f, err := diff.Parse(raw)
 	if err != nil {
@@ -751,6 +782,23 @@ func (a *Model) readFile(ctx context.Context, rp git.Resolved, change git.FileCh
 		res.msg = "No changes"
 	}
 	res.file = f
+	return res
+}
+
+// readFailure maps the error of a diff read to a message of the body, or keeps it as an error.
+func readFailure(res fileResult, err error, size int64) fileResult {
+	switch {
+	case errors.Is(err, git.ErrTooLarge):
+		return largeFile(res, size)
+	case errors.Is(err, git.ErrUnmerged):
+		res.msg = "Unmerged file"
+	case errors.Is(err, git.ErrNestedRepository):
+		res.msg = "Nested repository"
+	case errors.Is(err, git.ErrNotRegular):
+		res.msg = "Not a regular file"
+	default:
+		res.err = err
+	}
 	return res
 }
 
@@ -813,7 +861,7 @@ func (s *diffScreen) onFile(a *Model, m loaded[fileResult]) tea.Cmd {
 	keep := s.hasFile && s.path == path
 	s.firstLoading, s.fileBusy = false, false
 	s.path, s.hasFile = path, true
-	s.mark, s.markCtx, s.markChange = r.mark, r.ctxArg, r.change
+	s.merged, s.stamp = r.merged, r.stamp
 	s.tr.SetCurrent(path)
 	if s.pin != 0 && a.op == nil {
 		if keep {
@@ -832,7 +880,7 @@ func (s *diffScreen) onFile(a *Model, m loaded[fileResult]) tea.Cmd {
 	switch {
 	case s.haveWant && s.wantPath == path && s.wantCard != "" && s.dv.GoToCard(s.wantCard):
 	case s.haveWant && s.wantPath == path && s.wantLine > 0:
-		s.dv.GoToNewLine(s.wantLine)
+		s.goToWantedLine()
 	case !keep && s.land == landLast:
 		s.dv.GoToLastHunk()
 	case !keep && s.land == landFirstCard:
@@ -840,48 +888,34 @@ func (s *diffScreen) onFile(a *Model, m loaded[fileResult]) tea.Cmd {
 	case !keep && s.land == landLastCard:
 		noCard = !s.dv.GoToLastCard()
 	}
-	if n := s.anchor(); n != nil {
+	var move tea.Cmd
+	if g := s.anchor(); g != nil {
 		s.after = nil
-		switch {
-		case !keep || n.path != path || n.lastInFile:
-		case n.before:
-			if n.pick != nil && s.dv.GoToChangeAt(n.pick.line, n.pick.down, n.line, n.down > 0) || s.dv.GoToHunkAbove(n.line, n.down) {
-				break
-			}
-			if p, ok := s.tr.Step(-1); ok {
-				s.haveWant, s.wantCard, s.land = false, "", landLast
-				return s.openFile(a, p)
-			}
-			if len(s.dv.File().Hunks) > 0 {
-				s.dv.GoToFirstHunk()
-			}
-		case n.remaining:
-			var ok bool
-			if n.at != nil {
-				ok = s.dv.GoToChangeAt(n.at.line, n.at.down, 0, false)
-			} else {
-				ok = s.dv.GoToChangeBefore(n.line, n.back)
-			}
-			s.landOnChange(n, ok)
-		default:
-			ok := s.dv.GoToHunkAtNewLine(n.line)
-			s.landOnChange(n, ok)
+		if next := s.landGoal(g, path); next != "" {
+			move = s.openFile(a, next)
 		}
 	}
 	s.haveWant, s.wantCard, s.land = false, "", landFirst
-	cmds := tea.Batch(s.endRefresh(a), s.loadHighlight(a, r))
+	cmds := tea.Batch(s.endRefresh(a), s.loadHighlight(a, r), move)
 	if noCard {
 		return tea.Batch(cmds, a.warn("No comment card in this file"))
 	}
 	return cmds
 }
 
-// landOnChange is the safety net of s and u on a selection: a landing that fails or is not a changed line goes to the changed line nearest to the place.
-func (s *diffScreen) landOnChange(n *nextHunk, landed bool) {
-	if n.place == nil || landed && s.dv.OnChange() {
+// goToWantedLine puts the cursor on the row that has the wanted line number, in the numbering that the want names.
+func (s *diffScreen) goToWantedLine() {
+	if !s.wantIndex {
+		s.dv.GoToNewLine(s.wantLine)
 		return
 	}
-	s.dv.GoToChangeNear(n.place.line, n.place.down, n.nearUp)
+	num := indexNumber(s.origins())
+	for i, l := range s.dv.File().Lines {
+		if l.Kind != diff.Gap && num(i, l) == s.wantLine {
+			s.dv.GoToIndex(i)
+			return
+		}
+	}
 }
 
 func (s *diffScreen) loadHighlight(a *Model, r fileResult) tea.Cmd {
@@ -930,7 +964,7 @@ func (s *diffScreen) setCards() {
 	if !s.hasFile {
 		return
 	}
-	cards := s.app.cardsFor(s.rp, s.dv.File(), s.path)
+	cards := s.app.cardsWith(s.rp, s.dv.File(), s.origins(), s.path)
 	s.ageSig = cardAges(cards)
 	s.dv.SetCards(cards)
 }
@@ -949,7 +983,7 @@ func (s *diffScreen) refreshAges() {
 	if !s.hasFile {
 		return
 	}
-	cards := s.app.cardsFor(s.rp, s.dv.File(), s.path)
+	cards := s.app.cardsWith(s.rp, s.dv.File(), s.origins(), s.path)
 	if sig := cardAges(cards); sig != s.ageSig {
 		s.ageSig = sig
 		s.dv.SetCards(cards)
@@ -957,7 +991,7 @@ func (s *diffScreen) refreshAges() {
 }
 
 func (s *diffScreen) openPath(a *Model, path string, newLine int) tea.Cmd {
-	s.wantPath, s.wantLine, s.haveWant = path, newLine, true
+	s.wantPath, s.wantLine, s.wantIndex, s.haveWant = path, newLine, false, true
 	if !s.listed || !s.hasChange(path) {
 		return nil
 	}
@@ -1208,6 +1242,9 @@ func headDisplay(h git.Head) string {
 }
 
 func (s *diffScreen) baseText() string {
+	if s.inChanges() {
+		return "HEAD"
+	}
 	if s.headBase {
 		return s.branchName()
 	}
@@ -1259,6 +1296,8 @@ func (s *diffScreen) updateTreeTitle() {
 	switch {
 	case s.treeTitle != "":
 		title = s.treeTitle
+	case s.inChanges():
+		title = changesTitle
 	case p.Kind == git.PairCommit && p.Base.Kind == git.SideRef && p.Base.Ref != "":
 		title = "Commits"
 		if s.rp.CompareRev != "" {
@@ -1269,12 +1308,6 @@ func (s *diffScreen) updateTreeTitle() {
 		if s.rp.CompareRev != "" {
 			title += " " + shortHash(s.rp.CompareRev)
 		}
-	case s.inUnstagedView():
-		s.tr.SetTabs(changeTabs[:], 0)
-		return
-	case s.inStagedView():
-		s.tr.SetTabs(changeTabs[:], 1)
-		return
 	default:
 		title = "Base " + s.baseText()
 	}
@@ -1310,16 +1343,13 @@ func (s *diffScreen) legendSpecs(*Model) [][]hintSpec {
 	}
 	var write []hintSpec
 	switch {
-	case s.inUnstagedView():
-		write = []hintSpec{hintOf(keys.Commit, ""), hintOf(keys.Push, ""), hintOf(keys.ShowStaged, "")}
+	case s.inChanges():
+		write = []hintSpec{hintOf(keys.Commit, ""), hintOf(keys.Push, "")}
 		if !card {
-			write = append(write, hintOf(keys.Stage, ""))
+			write = append(write, hintOf(keys.Stage, ""), hintOf(keys.Unstage, ""))
 		}
 	case s.inStagedView():
-		write = []hintSpec{hintOf(keys.Commit, ""), hintOf(keys.Push, ""), hintOf(keys.ShowUnstaged, "")}
-		if !card {
-			write = append(write, hintOf(keys.Unstage, ""))
-		}
+		write = []hintSpec{hintOf(keys.Commit, ""), hintOf(keys.Push, ""), hintOf(keys.Fetch, "")}
 	default:
 		write = []hintSpec{{}, hintOf(keys.Push, ""), hintOf(keys.Fetch, "")}
 	}

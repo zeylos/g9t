@@ -220,6 +220,11 @@ func TestDiffReloadsOnlyWhenItsSidesChange(t *testing.T) {
 	t.Parallel()
 	r := branchRepo(t)
 	h := newHarness(t, r, 120, 36)
+	changes := h.diff()
+	if !changes.inChanges() || !changes.reloadsOn(refreshRefs) || !changes.reloadsOn(refreshStatus) || !changes.reloadsOn(refreshFull) {
+		t.Error("the changes view must reload on status, refs and full")
+	}
+	h.command("diff INDEX WORKTREE")
 	unstaged := h.diff()
 	if unstaged.reloadsOn(refreshRefs) || !unstaged.reloadsOn(refreshStatus) || !unstaged.reloadsOn(refreshFull) {
 		t.Error("a diff of the index and the working tree must reload on status and full only")

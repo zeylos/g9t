@@ -43,8 +43,7 @@ func queueable(act keys.Action) bool {
 // readsView reports whether the action reads the state of the diff view that a refresh is about to replace.
 func readsView(act keys.Action) bool {
 	switch act {
-	case keys.Discard, keys.Open, keys.Yank, keys.Comment, keys.EditComment, keys.ResolveComment, keys.DeleteComment,
-		keys.ShowUnstaged, keys.ShowStaged:
+	case keys.Discard, keys.Open, keys.Yank, keys.Comment, keys.EditComment, keys.ResolveComment, keys.DeleteComment:
 		return true
 	}
 	return false
@@ -121,8 +120,7 @@ func (a *Model) shown(s *diffScreen) bool {
 // guardKey refuses a key that would act on a view that is not ready.
 func (a *Model) guardKey(act keys.Action) (tea.Cmd, bool) {
 	switch act {
-	case keys.Stage, keys.Unstage, keys.StageBack, keys.UnstageBack, keys.Discard, keys.Reword, keys.ResetAuthors, keys.ResetMixed, keys.RebaseInteractive, keys.DropStash, keys.DeleteBranch, keys.Pull, keys.SwitchBranch, keys.RebaseBranch, keys.DeleteTag, keys.RemoveRemote,
-		keys.ShowUnstaged, keys.ShowStaged:
+	case keys.Stage, keys.Unstage, keys.StageBack, keys.UnstageBack, keys.Discard, keys.Reword, keys.ResetAuthors, keys.ResetMixed, keys.RebaseInteractive, keys.DropStash, keys.DeleteBranch, keys.Pull, keys.SwitchBranch, keys.RebaseBranch, keys.DeleteTag, keys.RemoveRemote:
 		if _, loading := a.waiting(); loading || len(a.ahead) > 0 {
 			return a.warn(viewLoadingText), true
 		}
