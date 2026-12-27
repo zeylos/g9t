@@ -7,6 +7,8 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Added
 
 - The changes view shows one merged diff for each file: `HEAD` against the working tree. A mark in front of the sign of each changed row shows its state: `●` staged, `○` unstaged, `◐` staged, then changed in the working tree. The file tree shows the name, the status letter and a mark of each file, for example `log.go M ◐`. The top box shows `Base: HEAD` and `Compare: working tree (<branch>)`.
@@ -106,6 +108,8 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - GoReleaser builds the archives, the checksums and the container image of a release.
 - The documentation of the model, the forges, the raw git command and the configuration is in `docs/`.
 
-[Unreleased]: https://github.com/zeylos/g9t/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/zeylos/g9t/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/zeylos/g9t/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/zeylos/g9t/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/zeylos/g9t/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zeylos/g9t/releases/tag/v0.1.0
