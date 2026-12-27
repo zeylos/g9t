@@ -18,7 +18,7 @@ import (
 	"github.com/zeylos/g9t/internal/ui/overlay"
 )
 
-var errFileChanged = errors.New("The file changed. Try again.")
+var errFileChanged = git.ErrFileChanged
 
 const fileChangedText = "The file changed. Try again."
 
@@ -69,6 +69,8 @@ type stageTarget struct {
 	back bool
 	// done is the success message, when it is not the verb and the object.
 	done string
+	// revert is set for a discard of staged lines: they leave the index and the working tree.
+	revert *diff.Revert
 }
 
 // discardPrep is the data of a discard confirmation. A load command reads it.
@@ -226,13 +228,22 @@ func (s *diffScreen) endSelection() {
 	s.dv.ClearSelection()
 }
 
+// stagedStopText tells the state of a discard that the user stopped between its two writes.
+func stagedStopText(err error) string {
+	if errors.Is(err, git.ErrWorktreeOnly) {
+		return err.Error()
+	}
+	return "stopped"
+}
+
 func (s *diffScreen) stageOp(a *Model, k stageKind, t stageTarget, info git.DiscardInfo) op {
 	repo := a.repo
 	seen := a.userSeq
 	o := op{
-		label:   k.label(),
-		refresh: refreshStatus,
-		queue:   true,
+		label:    k.label(),
+		refresh:  refreshStatus,
+		queue:    true,
+		stopText: stagedStopText,
 		success: func(a *Model, _ string) tea.Cmd {
 			if a.userSeq == seen {
 				s.after = t.after
@@ -248,6 +259,8 @@ func (s *diffScreen) stageOp(a *Model, k stageKind, t stageTarget, info git.Disc
 	}
 	var write func(ctx context.Context) (string, error)
 	switch {
+	case t.revert != nil:
+		write = func(ctx context.Context) (string, error) { return repo.DiscardStaged(ctx, *t.revert) }
 	case t.patch != "":
 		cached, reverse := k != doDiscard, k != doStage
 		write = func(ctx context.Context) (string, error) { return repo.ApplyPatch(ctx, t.patch, cached, reverse) }
@@ -302,7 +315,12 @@ func (s *diffScreen) onDiscardPrep(a *Model, m loaded[discardPrep]) tea.Cmd {
 
 func (a *Model) confirmDiscard(s *diffScreen, t stageTarget, info git.DiscardInfo) {
 	yes := func() tea.Cmd { return s.changesBegin(a, doDiscard, t, info) }
-	if t.patch != "" {
+	switch {
+	case t.revert != nil:
+		lines := append(patchConfirmLines(s, t), "These lines leave the index and the working tree.")
+		a.askConfirm("Discard staged lines?", lines, "Discard", yes)
+		return
+	case t.patch != "":
 		a.askConfirm("Discard?", patchConfirmLines(s, t), "Discard", yes)
 		return
 	}

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -83,6 +84,8 @@ func (s *diffScreen) changesRange(a *Model, f diff.File) (r diff.Range, selected
 	return diff.Range{Start: f.Hunks[h].Start, End: f.Hunks[h].End}, false, true
 }
 
+const noWorktreeFileText = "No patch for these lines: the file is not in the working tree"
+
 func changesPatch(m *diff.Merged, k stageKind, r diff.Range) (string, int, error) {
 	switch k {
 	case doUnstage:
@@ -91,6 +94,21 @@ func changesPatch(m *diff.Merged, k stageKind, r diff.Range) (string, int, error
 		return m.DiscardPatch(r)
 	}
 	return m.StagePatch(r)
+}
+
+// stagedOnly tells that r has at least one staged row and no unstaged or index only row. A discard of such a range is the level 2 discard.
+func stagedOnly(f diff.File, r diff.Range) bool {
+	r.Start, r.End = max(r.Start, 0), min(r.End, len(f.Lines))
+	found := false
+	for i := r.Start; i < r.End; i++ {
+		switch f.Lines[i].Stage {
+		case diff.Unstaged, diff.IndexOnly:
+			return false
+		case diff.Staged:
+			found = true
+		}
+	}
+	return found
 }
 
 func (s *diffScreen) changesLines(a *Model, k stageKind, back bool) tea.Cmd {
@@ -105,10 +123,23 @@ func (s *diffScreen) changesLines(a *Model, k stageKind, back bool) tea.Cmd {
 	if k == doDiscard && s.deletesUntracked(f, m, rng) {
 		return s.changesFile(a, k, back)
 	}
-	patch, n, err := changesPatch(m, k, rng)
+	staged := k == doDiscard && stagedOnly(m.File, rng)
+	var rv diff.Revert
+	var patch string
+	var n int
+	var err error
+	if staged {
+		rv, err = m.RevertPatch(rng)
+		patch, n = rv.Index, rv.N
+	} else {
+		patch, n, err = changesPatch(m, k, rng)
+	}
 	if err != nil {
-		if e, ok := changeEntry(s.chg, s.path); ok && wholeFileEquals(e, m, k, rng) {
+		if e, ok := changeEntry(s.chg, s.path); ok && !staged && wholeFileEquals(e, m, k, rng) {
 			return s.changesFile(a, k, back)
+		}
+		if errors.Is(err, diff.ErrNoWorktreeFile) {
+			return a.warn(noWorktreeFileText)
 		}
 		return a.warn("No patch for these lines: " + plainError(err))
 	}
@@ -124,12 +155,15 @@ func (s *diffScreen) changesLines(a *Model, k stageKind, back bool) tea.Cmd {
 		return a.warn(fileChangedText)
 	}
 	t := stageTarget{patch: patch, preview: []string{s.path}, paths: []string{s.path}, check: check, done: doneText(k, selected, n), back: back}
+	if staged {
+		t.revert = &rv
+	}
 	if selected {
 		t.object = s.linesText(f, rng)
 	} else {
 		t.object = "the hunk at line " + strconv.Itoa(s.firstLine(f, rng))
 	}
-	if g := s.linesGoal(k, back, f, rng); g != nil {
+	if g := s.linesGoal(k, back, f, rng, staged); g != nil {
 		t.after = g
 	}
 	return s.stageRun(a, k, t)
@@ -313,9 +347,9 @@ func (s *diffScreen) fileGoal(k stageKind, back bool) *changeGoal {
 }
 
 // linesGoal chooses the cursor target before the action starts, on the rows that the user sees.
-func (s *diffScreen) linesGoal(k stageKind, back bool, f diff.File, r diff.Range) *changeGoal {
+func (s *diffScreen) linesGoal(k stageKind, back bool, f diff.File, r diff.Range, staged bool) *changeGoal {
 	if k == doDiscard {
-		return s.discardGoal(f, r)
+		return s.discardGoal(f, r, staged)
 	}
 	takes := takesOf(k)
 	vanishes := func(i int) bool { return i >= r.Start && i < r.End && f.Lines[i].Stage == diff.IndexOnly }
@@ -363,17 +397,17 @@ func (s *diffScreen) stayGoal(f diff.File, vanishes func(int) bool) *changeGoal 
 }
 
 // discardGoal keeps the cursor on the nearest row that stays in the file after the discard. On a tie, the row below wins.
-func (s *diffScreen) discardGoal(f diff.File, r diff.Range) *changeGoal {
+func (s *diffScreen) discardGoal(f diff.File, r diff.Range, staged bool) *changeGoal {
 	c, ok := s.dv.CursorLine()
 	if !ok {
 		return nil
 	}
 	for d := 0; d < len(f.Lines); d++ {
 		for _, i := range []int{c + d, c - d} {
-			if i < 0 || i >= len(f.Lines) || f.Lines[i].Kind == diff.Gap || discardTakesRow(f, r, i) {
+			if i < 0 || i >= len(f.Lines) || f.Lines[i].Kind == diff.Gap || discardTakesRow(f, r, i, staged) {
 				continue
 			}
-			if ref, ok := rowAfterDiscard(f, r, i); ok {
+			if ref, ok := rowAfterDiscard(f, r, i, staged); ok {
 				return &changeGoal{path: s.path, row: &ref, exact: true}
 			}
 		}
@@ -383,24 +417,31 @@ func (s *diffScreen) discardGoal(f diff.File, r diff.Range) *changeGoal {
 
 // discardTakesRow tells that the discard of r removes row i from the file: the added rows of the working tree go.
 // The other rows of the range stay: a removed row comes back, and an index only row becomes a staged row.
-func discardTakesRow(f diff.File, r diff.Range, i int) bool {
+// A staged discard takes the staged added rows instead, and its staged removed rows come back.
+func discardTakesRow(f diff.File, r diff.Range, i int, staged bool) bool {
 	l := f.Lines[i]
-	return i >= r.Start && i < r.End && l.Stage == diff.Unstaged && l.Kind == diff.Added
+	if !staged {
+		return i >= r.Start && i < r.End && l.Stage == diff.Unstaged && l.Kind == diff.Added
+	}
+	return i >= r.Start && i < r.End && l.Stage == diff.Staged && l.Kind == diff.Added
 }
 
 // rowAfterDiscard names row i in the file as it is after the discard of r. A HEAD number does not change.
 // A working tree number moves by the rows of r that leave before the row, and by the rows that come back.
-func rowAfterDiscard(f diff.File, r diff.Range, i int) (diff.RowRef, bool) {
+func rowAfterDiscard(f diff.File, r diff.Range, i int, staged bool) (diff.RowRef, bool) {
 	l := f.Lines[i]
 	if l.Old > 0 {
 		return diff.RowRef{Base: true, Num: l.Old}, true
 	}
-	shift := discardShift(f, r, i)
+	shift := discardShift(f, r, i, staged)
 	if l.New > 0 {
 		return diff.RowRef{Num: l.New + shift}, true
 	}
-	if l.Stage != diff.IndexOnly || i < r.Start || i >= r.End {
+	if l.Stage != diff.IndexOnly {
 		return diff.RowRef{}, false
+	}
+	if i < r.Start || i >= r.End {
+		return indexOnlyRowRef(f, r, i, staged)
 	}
 	// An index only row of r comes back as a staged row, after the numbered row before it.
 	base := 0
@@ -416,14 +457,47 @@ func rowAfterDiscard(f diff.File, r diff.Range, i int) (diff.RowRef, bool) {
 	return diff.RowRef{Num: base + shift + 1}, true
 }
 
+// indexOnlyRowRef names an index only row that the discard does not touch. The row has no number, so the ref counts the rows that stay
+// from the nearest numbered row that stays: the one before the row, or the one after it when no such row comes before.
+func indexOnlyRowRef(f diff.File, r diff.Range, i int, staged bool) (diff.RowRef, bool) {
+	stays := func(j int) bool { return !discardTakesRow(f, r, j, staged) }
+	numbered := func(j int) (diff.RowRef, bool) {
+		return diff.RowRef{Num: f.Lines[j].New + discardShift(f, r, j, staged)}, f.Lines[j].New > 0 && stays(j)
+	}
+	off := 0
+	for j := i; j >= 0 && f.Lines[j].Kind != diff.Gap; j-- {
+		if ref, ok := numbered(j); ok {
+			ref.Off = off
+			return ref, true
+		}
+		if stays(j) {
+			off++
+		}
+	}
+	off = 0
+	for j := i; j < len(f.Lines) && f.Lines[j].Kind != diff.Gap; j++ {
+		if ref, ok := numbered(j); ok {
+			ref.Off = -off
+			return ref, true
+		}
+		if stays(j) {
+			off++
+		}
+	}
+	return diff.RowRef{}, false
+}
+
 // discardShift counts how far the discard of r moves the working tree number of row i: the rows that leave before it, and the rows that come back.
-func discardShift(f diff.File, r diff.Range, i int) int {
+func discardShift(f diff.File, r diff.Range, i int, staged bool) int {
 	shift := 0
 	for j := r.Start; j < min(i, r.End); j++ {
+		l := f.Lines[j]
 		switch {
-		case discardTakesRow(f, r, j):
+		case discardTakesRow(f, r, j, staged):
 			shift--
-		case f.Lines[j].Stage == diff.IndexOnly || f.Lines[j].Stage == diff.Unstaged && f.Lines[j].Kind == diff.Removed:
+		case staged && l.Stage == diff.Staged && l.Kind == diff.Removed:
+			shift++
+		case !staged && (l.Stage == diff.IndexOnly || l.Stage == diff.Unstaged && l.Kind == diff.Removed):
 			shift++
 		}
 	}

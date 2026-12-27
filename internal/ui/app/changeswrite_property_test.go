@@ -400,6 +400,10 @@ func randomRangeCase(t *testing.T, seed uint64, k stageKind) bool {
 			}
 		}
 	}
+	if k == doDiscard && !any && stagedOnly(f, rg) {
+		checkStagedDiscard(t, r, h, f, rg)
+		return true
+	}
 	allIndex, work, head := r.Git("ls-files", "-s"), workBytes(t, r, files), r.Git("rev-parse", "HEAD")
 	h.keys(key)
 	if k == doDiscard && any {

@@ -649,7 +649,10 @@ func TestScenarioBurstStagesThreeHunks(t *testing.T) {
 	s := startScenario(t, r)
 	s.see("X10")
 	s.keys("s", "s", "s")
-	s.see("Staged hunk (3 lines)")
+	// Each stage shows the same message, so the wait ends when the third hunk is in the index. Three stages take long under a heavy load.
+	s.waitWithin(3*scenarioWait, "the third staged hunk", func(screen string) bool {
+		return strings.Contains(squash(screen), "Staged hunk (3 lines)") && strings.Contains(cachedText(r), "+X40")
+	})
 	got := cachedText(r)
 	for _, want := range []string{"+X10", "+X25", "+X40"} {
 		if !strings.Contains(got, want) {

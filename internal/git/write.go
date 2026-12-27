@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/zeylos/g9t/internal/diff"
 )
 
 const killDelay = 2 * time.Second
@@ -533,6 +535,10 @@ func checkParents(root *os.Root, dir string) error {
 
 // ApplyPatch applies a patch to the index (cached) or to the working tree, in reverse when asked.
 func (r *Repo) ApplyPatch(ctx context.Context, patch string, cached, reverse bool) (string, error) {
+	return r.runIndexWrite(ctx, patch, applyArgs(cached, reverse)...)
+}
+
+func applyArgs(cached, reverse bool, extra ...string) []string {
 	args := []string{"apply", "--whitespace=nowarn"}
 	if cached {
 		args = append(args, "--cached")
@@ -540,7 +546,130 @@ func (r *Repo) ApplyPatch(ctx context.Context, patch string, cached, reverse boo
 	if reverse {
 		args = append(args, "--reverse")
 	}
-	return r.runIndexWrite(ctx, patch, append(args, "-")...)
+	return append(append(args, extra...), "-")
+}
+
+// ErrConversion tells that git changes the working tree file outside the lines of a patch when it writes the file.
+var ErrConversion = errors.New("No patch for these lines: git changes the line ends or the content of this file when it writes it")
+
+// discardApplyArgs adds to applyArgs the option that stops a configured whitespace match: a hunk goes only to the place that the check found.
+func discardApplyArgs(cached, reverse bool, extra ...string) []string {
+	return append([]string{"-c", "apply.ignoreWhitespace=no"}, applyArgs(cached, reverse, extra...)...)
+}
+
+// ErrSpecialMode tells that a restore would bring back a file with a mode that g9t does not restore.
+var ErrSpecialMode = errors.New("No restore of a file with a special mode.")
+
+// ErrFileChanged tells that the working tree file is not as the patch needs.
+var ErrFileChanged = errors.New("The file changed. Try again.")
+
+// DiscardStaged reverts the staged rows of a patch pair to HEAD: first in the working tree, then in the index.
+// Both applies are checked before the first write, and git must write the working tree file that checkWorktree predicted.
+// If the index write fails, the index keeps the rows and the working tree has lost them.
+func (r *Repo) DiscardStaged(ctx context.Context, rv diff.Revert) (string, error) {
+	mode, err := r.restoreMode(ctx, rv)
+	if err != nil {
+		return "", err
+	}
+	if mode != "" {
+		rv.Worktree, rv.Index = diff.SetFileMode(rv.Worktree, mode), diff.SetFileMode(rv.Index, mode)
+	}
+	if err := r.requireWholeLink(ctx, rv); err != nil {
+		return "", err
+	}
+	want, err := r.checkWorktree(ctx, rv)
+	if err != nil {
+		return "", err
+	}
+	if out, err := r.runIndexWrite(ctx, rv.Worktree, discardApplyArgs(false, false, "--check")...); err != nil {
+		return out, err
+	}
+	if out, err := r.runIndexWrite(ctx, rv.Index, discardApplyArgs(true, true, "--check")...); err != nil {
+		return out, err
+	}
+	if out, err := r.requireNoIndexLock(ctx); err != nil {
+		return out, err
+	}
+	if out, err := r.writeWorktree(ctx, rv, want); err != nil {
+		return out, err
+	}
+	if r.betweenDiscardWrites != nil {
+		r.betweenDiscardWrites()
+	}
+	if out, err := r.runIndexWrite(ctx, rv.Index, discardApplyArgs(true, true)...); err != nil {
+		return out, indexWriteError(err)
+	}
+	return "", nil
+}
+
+// ErrWorktreeOnly tells that DiscardStaged wrote the working tree and did not write the index.
+var ErrWorktreeOnly = errors.New("The working tree changed, but the index did not")
+
+func worktreeOnlyError(reason string) error {
+	return fmt.Errorf("%w: %s", ErrWorktreeOnly, reason)
+}
+
+func indexWriteError(err error) error {
+	reason := err.Error()
+	var ge *Error
+	switch {
+	case errors.Is(err, context.Canceled):
+		reason = "stopped"
+	case errors.As(err, &ge) && ge.FirstLine() != "":
+		reason = ge.FirstLine()
+	}
+	return worktreeOnlyError(reason)
+}
+
+// requireNoIndexLock refuses before the first write when a lock holds the index. It waits and tells as the apply does.
+func (r *Repo) requireNoIndexLock(ctx context.Context) (string, error) {
+	lock := filepath.Join(r.gitDir, "index.lock")
+	sleep := r.sleep
+	if sleep == nil {
+		sleep = sleepContext
+	}
+	text := "fatal: Unable to create '" + lock + "': File exists.\n\n" +
+		"Another git process seems to be running in this repository, e.g.\n" +
+		"an editor opened by 'git commit'. Please make sure all processes\n" +
+		"are terminated then try again. If it still fails, a git process\n" +
+		"may have crashed in this repository earlier:\n" +
+		"remove the file manually to continue."
+	res, err := retryLocked(ctx, sleep, func() (execResult, error) {
+		if _, err := os.Lstat(lock); err != nil {
+			return execResult{}, nil
+		}
+		return execResult{Stderr: []byte(text), ExitCode: 128}, nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if res.ExitCode != 0 {
+		return text, newError([]string{"apply", "--cached"}, res)
+	}
+	return "", nil
+}
+
+// restoreMode returns the mode of the file that a patch makes come back, or "" when no patch makes a file come back or the mode is 100644.
+// Only a regular file comes back: a link or another special entry has a patch with no mode.
+func (r *Repo) restoreMode(ctx context.Context, rv diff.Revert) (string, error) {
+	if !rv.WorktreeCreates && !rv.IndexCreates {
+		return "", nil
+	}
+	out, err := r.run(ctx, "ls-tree", "-z", "HEAD", "--", rv.HeadPath)
+	if err != nil {
+		return "", err
+	}
+	entry := strings.TrimRight(string(out), "\x00")
+	if !strings.HasSuffix(entry, "\t"+rv.HeadPath) || !strings.Contains(entry, " blob ") {
+		return "", ErrSpecialMode
+	}
+	switch mode, _, _ := strings.Cut(entry, " "); mode {
+	case "100644":
+		return "", nil
+	case "100755":
+		return mode, nil
+	}
+	return "", ErrSpecialMode
 }
 
 // HasStaged reports whether the index differs from HEAD.

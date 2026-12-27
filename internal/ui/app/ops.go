@@ -32,6 +32,8 @@ func refusalOf(err error) string {
 		return noTracking.Error()
 	case errors.Is(err, errFileChanged):
 		return fileChangedText
+	case errors.Is(err, git.ErrSpecialMode), errors.Is(err, git.ErrConversion):
+		return err.Error()
 	case errors.Is(err, git.ErrPushTargetChanged):
 		return git.ErrPushTargetChanged.Error()
 	case firstPushRefused(err):

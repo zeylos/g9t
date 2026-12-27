@@ -98,6 +98,11 @@ type Repo struct {
 	diffCap   int64
 	blobCap   int64
 
+	// betweenDiscardWrites is a test seam: DiscardStaged calls it after the working tree write.
+	betweenDiscardWrites func()
+	// afterWorktreeApply is a test seam: DiscardStaged calls it after the working tree apply. It can change the file and the result.
+	afterWorktreeApply func(out string, err error) (string, error)
+
 	algoMu   sync.Mutex
 	algo     string
 	algoRead bool

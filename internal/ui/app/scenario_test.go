@@ -149,10 +149,16 @@ func (w waitTB) Fatal(args ...any) {
 // waitFor waits for a frame that satisfies ok.
 func (s *scenario) waitFor(what string, ok func(screen string) bool) {
 	s.t.Helper()
+	s.waitWithin(scenarioWait, what, ok)
+}
+
+// waitWithin waits like waitFor, with a budget of its own.
+func (s *scenario) waitWithin(budget time.Duration, what string, ok func(screen string) bool) {
+	s.t.Helper()
 	teatest.WaitFor(waitTB{s.t, s, what}, &frameReader{s: s}, func(b []byte) bool {
 		frame := b[bytes.LastIndexByte(b, frameMark)+1:]
 		return ok(string(frame))
-	}, teatest.WithDuration(scenarioWait), teatest.WithCheckInterval(10*time.Millisecond))
+	}, teatest.WithDuration(budget), teatest.WithCheckInterval(10*time.Millisecond))
 }
 
 // see waits for a frame that has all the texts, with the spaces of each line reduced to one.

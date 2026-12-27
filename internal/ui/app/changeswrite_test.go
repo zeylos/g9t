@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"slices"
 	"testing"
 
@@ -53,6 +54,8 @@ type writeCase struct {
 	want map[string]trio
 	// idle means that no action starts.
 	idle bool
+	// title is the title of the confirmation of a discard; "Discard?" when empty.
+	title string
 }
 
 func runWriteCase(t *testing.T, c writeCase) {
@@ -76,7 +79,7 @@ func runWriteCase(t *testing.T, c writeCase) {
 	discard := slices.Contains(c.keys, "<C-x>")
 	h.keys(c.keys...)
 	if discard && !c.idle {
-		h.wantDialog("Discard?")
+		h.wantDialog(cmp.Or(c.title, "Discard?"))
 		h.noOp()
 		h.keys("y")
 	}
@@ -151,8 +154,10 @@ func TestChangesWriteOnLines(t *testing.T) {
 			want: map[string]trio{"m.txt": {work: stageLines(20, map[int]string{3: "S3", 10: "S10", 15: "W15", 18: ""})}}},
 		{name: "ctrl-x on a selection of one row", at: "+UW15", to: "+UW15", keys: []string{"<C-x>"}, msg: "Discarded 1 line",
 			want: map[string]trio{"m.txt": {work: stageLines(20, map[int]string{3: "S3", 10: "W10", 15: "", 18: ""})}}},
-		{name: "ctrl-x on a staged hunk", at: "-Sl03", keys: []string{"<C-x>"}, idle: true, msg: "Nothing to discard in this hunk"},
-		{name: "ctrl-x on a staged selection", at: "-Sl03", to: "+SS3", keys: []string{"<C-x>"}, idle: true, msg: "Nothing to discard in the selection"},
+		{name: "ctrl-x on a staged hunk", at: "-Sl03", keys: []string{"<C-x>"}, title: "Discard staged lines?", msg: "Discarded hunk (2 lines)",
+			want: map[string]trio{"m.txt": {index: idx(map[int]string{10: "S10"}), work: stageLines(20, map[int]string{10: "W10", 15: "W15", 18: ""})}}},
+		{name: "ctrl-x on a staged selection", at: "-Sl03", to: "+SS3", keys: []string{"<C-x>"}, title: "Discard staged lines?", msg: "Discarded 2 lines",
+			want: map[string]trio{"m.txt": {index: idx(map[int]string{10: "S10"}), work: stageLines(20, map[int]string{10: "W10", 15: "W15", 18: ""})}}},
 	}
 	for _, c := range cases {
 		c.files, c.open = map[string]trio{"m.txt": mixedFile()}, "m.txt"
