@@ -10,6 +10,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - After a tag save fails because `HEAD` changed, g9t drops the kept keys. They no longer act on the view below the box.
+- The file tree keeps one blank column after the mark. A terminal that draws `●`, `○` or `◐` wider than one cell drew the mark over the tree edge.
 
 ## [0.4.0] - 2026-12-27
 

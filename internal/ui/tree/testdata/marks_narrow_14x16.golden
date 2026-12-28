@@ -1,16 +1,16 @@
  Changes ─────
  ▾ src        
- │ clash.… U ○
- │ dirty.… M ○
- │ gone.go D ●
- │ half.go D ◐
- │ log.go  M ◐
- │ lost.go D ○
- │ mod.go  M ●
- │ moved.… R ●
- │ moved2… R ◐
- │ new.go  A ●
- │ newer.… A ◐
+ │ clash… U ○ 
+ │ dirty… M ○ 
+ │ gone.… D ● 
+ │ half.… D ◐ 
+ │ log.go M ◐ 
+ │ lost.… D ○ 
+ │ mod.go M ● 
+ │ moved… R ● 
+ │ moved… R ◐ 
+ │ new.go A ● 
+ │ newer… A ◐ 
  │ plain.go   
- │ scratc… ? ○
+ │ scrat… ? ○ 
               

@@ -715,8 +715,8 @@ func (m *Model) renderRow(r row, isCursor, selected bool) string {
 	letterW := 0
 	if letter != 0 && w >= 2 {
 		letterW = 2
-		if m.marked && w >= 6 {
-			letterW = 4
+		if m.marked && w >= 7 {
+			letterW = 5
 		}
 	}
 	avail := w - letterW
@@ -751,13 +751,15 @@ func (m *Model) renderRow(r row, isCursor, selected bool) string {
 	if letterW > 0 {
 		b.WriteString(pad.Render(" "))
 		b.WriteString(style(statusStyle(th, letter)).Render(string(rune(letter))))
-		if letterW == 4 {
+		if letterW == 5 {
 			b.WriteString(pad.Render(" "))
 			if g := mark.glyph(); g != "" {
 				b.WriteString(style(statusStyle(th, letter)).Render(g))
 			} else {
 				b.WriteString(pad.Render(" "))
 			}
+			// Ambiguous-width glyphs can draw two cells wide: keep one cell free.
+			b.WriteString(pad.Render(" "))
 		}
 	}
 	return b.String()

@@ -211,8 +211,8 @@ func TestMarkedRowsKeepLettersInOneColumn(t *testing.T) {
 			m.SetItems(items)
 			marked := name != "plain"
 			col := w - 1
-			if marked && w >= 6 {
-				col = w - 3
+			if marked && w >= 7 {
+				col = w - 4
 			}
 			lines := strings.Split(view(t, m), "\n")[1:]
 			for i, it := range items {
@@ -223,8 +223,8 @@ func TestMarkedRowsKeepLettersInOneColumn(t *testing.T) {
 				if got := cellAt(lines[i], col); got != string(rune(it.Status)) {
 					t.Errorf("%s: cell %d is %q, want the letter %c", id, col, got, it.Status)
 				}
-				if g := it.Mark.glyph(); g != "" && w >= 6 && cellAt(lines[i], w-1) != g {
-					t.Errorf("%s: no mark %q in the last cell", id, g)
+				if g := it.Mark.glyph(); g != "" && w >= 7 && cellAt(lines[i], w-2) != g {
+					t.Errorf("%s: no mark %q in the last cell but one", id, g)
 				}
 			}
 		}

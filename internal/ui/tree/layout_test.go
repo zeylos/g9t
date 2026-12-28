@@ -25,7 +25,7 @@ func TestDuplicatePathKeepsTheMarkOfTheConflict(t *testing.T) {
 	m := New(theme.Default(true))
 	m.SetSize(12, 3)
 	m.SetItems([]Item{{"a.go", 'M', MarkStaged}, {"a.go", 'U', MarkUnstaged}})
-	if got := rowsOf(t, m)[0]; got != " a.go    U ○" {
+	if got := rowsOf(t, m)[0]; got != " a.go   U ○" {
 		t.Errorf("row %q", got)
 	}
 }
@@ -52,7 +52,7 @@ func TestMarkNeedsOneCellForTheName(t *testing.T) {
 			t.Errorf("%s: cell width %d", id, text.Width(line))
 		}
 		switch {
-		case w < 6:
+		case w < 7:
 			if cellAt(line, w-1) != "M" || strings.Contains(line, "●") {
 				t.Errorf("%s: want the letter only", id)
 			}
@@ -63,7 +63,7 @@ func TestMarkNeedsOneCellForTheName(t *testing.T) {
 			if !strings.HasSuffix(strings.TrimRight(line, " "), "M ●") {
 				t.Errorf("%s: want the letter and the mark", id)
 			}
-			if strings.TrimSpace(line[:len(line)-4]) == "" {
+			if strings.TrimSpace(line[:len(line)-5]) == "" {
 				t.Errorf("%s: no cell for the name", id)
 			}
 		}
