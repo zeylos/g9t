@@ -696,3 +696,31 @@ func TestAddTagSignedFlow(t *testing.T) {
 	}
 	h.wantExactMessage("Added tag v3 on " + shortOf(r, "HEAD"))
 }
+
+func TestAddTagHeadMovedDropsTheKeptKeys(t *testing.T) {
+	t.Parallel()
+	r := addTagRepo(t)
+	h := tagsAt(t, r)
+	start := h.cursorIndex()
+	h.keys("a")
+	h.typeText("v3")
+	h.keys("<CR>")
+	h.typeText("text")
+	r.Write("c.txt", "three\n")
+	r.Commit("third")
+	h.keys("<C-s>")
+	if tb := tagBox(h); !tb.saving {
+		t.Fatal("the box does not save")
+	}
+	h.keys("j", "j", "G")
+	h.finishAllOps()
+	if h.a.input != nil {
+		t.Fatalf("input %T", h.a.input)
+	}
+	if got := h.cursorIndex(); got != start {
+		t.Errorf("a kept key moved the cursor from %d to %d", start, got)
+	}
+	if !strings.Contains(h.message(), textTypedDropped) {
+		t.Errorf("message %q", h.message())
+	}
+}

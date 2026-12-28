@@ -135,13 +135,14 @@ func (a *Model) onTagSaveCheck(m loaded[tagSaveCheck]) tea.Cmd {
 	return a.startOp(o)
 }
 
-// tagBoxAfterFailure keeps the box with its text after a failed add. After HEAD changed, the title names the old commit, so the box closes.
+// tagBoxAfterFailure keeps the box with its text after a failed add. After HEAD changed, the title names the old commit, so the box closes and the kept keys drop.
 func (a *Model) tagBoxAfterFailure(key string, err error) tea.Cmd {
 	tb := a.textBox()
 	ours := tb != nil && tb.saving && tb.key == key
 	a.boxResult(key, err)
 	if ours && errors.Is(err, git.ErrHeadChanged) {
 		a.closeInput()
+		return a.dropTypedNote()
 	}
 	return nil
 }

@@ -7,6 +7,10 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- After a tag save fails because `HEAD` changed, g9t drops the kept keys. They no longer act on the view below the box.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added
